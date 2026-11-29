@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "django_filters",
     # Your own apps go above ``mvp`` so their templates win; ``daisy_cotton`` goes below it.
     "mvp",
+    "mvp_layout",
     "daisy_cotton",
     "crispy_forms",
     "mvp_forms",

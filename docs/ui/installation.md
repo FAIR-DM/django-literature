@@ -31,6 +31,7 @@ Django keeps the core and cannot install the extra.
        "django_tables2",
        "django_filters",
        "mvp",
+       "mvp_layout",
        "daisy_cotton",
        "crispy_forms",
        "mvp_forms",
@@ -39,7 +40,8 @@ Django keeps the core and cannot install the extra.
    ]
    ```
 
-   `daisy_cotton` comes directly after `mvp`, because both ship an `icon` component and the first
+   `mvp_layout` comes directly after `mvp`: the page shell and the card load its template tags and
+   stylesheet. `daisy_cotton` follows it, because both ship an `icon` component and the first
    app listed wins. `django_tomselect` comes after `mvp_forms`, so that django-mvp-forms' template
    for its controls wins.
 

@@ -1,6 +1,8 @@
 {% load i18n %}
-<c-mvp.card>
-  <c-literature.item :item="object" abstract>
-    <c-mvp.text size="xs" muted tight class="mt-1">{% translate "Cite key" %}: {{ object.citation_key }}</c-mvp.text>
-  </c-literature.item>
-</c-mvp.card>
+<c-card>
+  <c-card.body>
+    <c-literature.item :item="object" abstract>
+      <c-mvp.text size="xs" muted tight class="mt-1">{% translate "Cite key" %}: {{ object.citation_key }}</c-mvp.text>
+    </c-literature.item>
+  </c-card.body>
+</c-card>

@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     # Your own apps go above ``mvp`` so their templates win; ``daisy_cotton``
     # goes directly below it (django-mvp's getting-started guide).
     "mvp",
+    "mvp_layout",
     "daisy_cotton",
     "crispy_forms",
     "mvp_forms",
