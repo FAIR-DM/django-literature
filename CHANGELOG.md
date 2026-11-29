@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Requires django-mvp 0.41 (`>=0.41.0,<0.42`) and django-mvp-forms 0.11 (`>=0.11.2,<0.12`). The catalogue's card list is drawn with django-mvp's card parts, because 0.41 removed the old card component. Add `mvp_layout` directly after `mvp` in `INSTALLED_APPS`: the card loads its template tags.
+
 ## [v0.4.0] - 2026-11-02
 
 ### Changed
