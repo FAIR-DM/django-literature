@@ -24,7 +24,8 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
-# django-mvp keeps each person's preferences on the user model, so the demo has its own (demo/models.py).
+# django-mvp keeps each person's preferences on the user model, so the demo has
+# its own (demo/models.py).
 AUTH_USER_MODEL = "demo.User"
 
 # DEMO_DB_PATH points the destructive seed_demo command at a scratch file in a test run (FS-007).
