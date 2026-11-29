@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.4.1] - 2026-11-29
+
 ### Changed
 
 - Requires django-mvp 0.41 (`>=0.41.0,<0.42`) and django-mvp-forms 0.11 (`>=0.11.2,<0.12`). The catalogue's card list is drawn with django-mvp's card parts, because 0.41 removed the old card component. Add `mvp_layout` directly after `mvp` in `INSTALLED_APPS`: the card loads its template tags. django-mvp 0.41 also stores each person's timezone and language on the user model: add `object_preferences` to `INSTALLED_APPS`, `mvp.middleware.PreferencesMiddleware` directly below `AuthenticationMiddleware`, and `mvp.models.PreferencesMixin` to your user model. The demo does all three.
