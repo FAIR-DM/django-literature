@@ -61,7 +61,8 @@ INSTALLED_APPS = [
     "crispy_forms",
     "mvp_forms",
     "django_tomselect",
-    # Stores the preferences django-mvp keeps for each signed-in person (docs/ui/installation.md).
+    # Stores the preferences django-mvp keeps for each signed-in person
+    # (docs/ui/installation.md).
     "object_preferences",
     "literature.ui",
 ]
