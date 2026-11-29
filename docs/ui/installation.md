@@ -36,6 +36,7 @@ Django keeps the core and cannot install the extra.
        "crispy_forms",
        "mvp_forms",
        "django_tomselect",
+       "object_preferences",
        "literature.ui",
    ]
    ```
@@ -84,10 +85,16 @@ Django keeps the core and cannot install the extra.
 
    MIDDLEWARE = [
        # ...
+       "django.contrib.auth.middleware.AuthenticationMiddleware",
+       "mvp.middleware.PreferencesMiddleware",
        "django.contrib.sites.middleware.CurrentSiteMiddleware",
        "django_tomselect.middleware.TomSelectMiddleware",
    ]
    ```
+
+   django-mvp keeps each person's timezone and language on the user model. Add
+   `mvp.models.PreferencesMixin` to your user model and run `makemigrations`, or the project
+   fails its system check. `PreferencesMiddleware` goes directly below `AuthenticationMiddleware`.
 
    Without the crispy-forms pack, the first form page raises an error. Without `EASY_ICONS` or
    `FLEX_MENUS`, every page does.
