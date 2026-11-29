@@ -24,6 +24,10 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
+# django-mvp keeps each person's preferences on the user model, so the demo has
+# its own (demo/models.py).
+AUTH_USER_MODEL = "demo.User"
+
 # DEMO_DB_PATH points the destructive seed_demo command at a scratch file in a test run (FS-007).
 DATABASES = {
     "default": {
@@ -53,10 +57,14 @@ INSTALLED_APPS = [
     "django_filters",
     # Your own apps go above ``mvp`` so their templates win; ``daisy_cotton`` goes below it.
     "mvp",
+    "mvp_layout",
     "daisy_cotton",
     "crispy_forms",
     "mvp_forms",
     "django_tomselect",
+    # Stores the preferences django-mvp keeps for each signed-in person
+    # (docs/ui/installation.md).
+    "object_preferences",
     "literature.ui",
 ]
 
@@ -84,6 +92,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "mvp.middleware.PreferencesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.contrib.sites.middleware.CurrentSiteMiddleware",
