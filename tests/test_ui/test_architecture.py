@@ -13,6 +13,7 @@ UI_ROOT = LITERATURE_ROOT / "ui"
 
 FORBIDDEN_ROOTS = (
     "mvp",
+    "mvp_tables",
     "django_cotton",
     "crispy_forms",
     "easy_icons",

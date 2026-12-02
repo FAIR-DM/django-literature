@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     # The search and filter controls, reached through django-mvp's integration
     # (docs/ui/installation.md).
     "django_filters",
+    # The table page and its template pack, above ``mvp`` (docs/ui/installation.md).
+    "mvp_tables",
     # Your own apps go above ``mvp`` so their templates win; ``daisy_cotton`` goes below it.
     "mvp",
     "mvp_layout",

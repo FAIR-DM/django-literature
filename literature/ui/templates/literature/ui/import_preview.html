@@ -28,7 +28,7 @@
     </c-mvp.text>
     <div x-data="{ outcome: 'all' }">
       <c-filter :outcomes="outcome_choices" class="mb-4" />
-      <c-mvp.addons.django-table :table="table" />
+      <c-mvp-tables.django-table :table="table" />
     </div>
     <c-mvp.group collapse wrap class="mt-4">
       <c-button href="{% url 'literature:item-list' %}" text="{% trans 'Back to the catalogue' %}" icon="arrow-left" />

@@ -21,6 +21,9 @@ INSTALLED_APPS = [
     # django-filter, reached through django-mvp's own guarded integration
     # (FS-006).
     "django_filters",
+    # The table page and its template pack, above ``mvp`` as django-mvp-tables
+    # asks.
+    "mvp_tables",
     # Your own apps go above ``mvp`` so their templates win; ``daisy_cotton``
     # goes directly below it (django-mvp's getting-started guide).
     "mvp",
