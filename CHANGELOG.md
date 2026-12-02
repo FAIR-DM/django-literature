@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.4.3] - 2026-12-02
+
 ### Changed
 
 - Requires django-mvp 0.45 (`>=0.45.2,<0.46`) and django-mvp-tables 0.1 (`>=0.1.2,<0.2`). django-mvp 0.43 moved the table page into django-mvp-tables, which the `ui` extra now installs. Add `mvp_tables` to `INSTALLED_APPS` directly above `mvp`. The demo does this.
