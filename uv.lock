@@ -683,7 +683,7 @@ requires-dist = [
     { name = "django", specifier = ">=5.2" },
     { name = "django-crispy-forms", marker = "extra == 'ui'", specifier = ">=2.7,<3" },
     { name = "django-filter", marker = "extra == 'ui'", specifier = ">=26.1,<27" },
-    { name = "django-mvp", marker = "extra == 'ui'", specifier = ">=0.41.0,<0.42" },
+    { name = "django-mvp", marker = "extra == 'ui'", specifier = ">=0.42.0,<0.43" },
     { name = "django-mvp-forms", marker = "extra == 'ui'", specifier = ">=0.11.2,<0.12" },
     { name = "django-partial-dates", specifier = ">=0.1.0,<0.2" },
     { name = "django-tables2", marker = "extra == 'ui'", specifier = ">=3.0,<4" },
@@ -715,7 +715,7 @@ wheels = [
 
 [[package]]
 name = "django-mvp"
-version = "0.41.0"
+version = "0.42.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "coloraide" },
@@ -735,9 +735,9 @@ dependencies = [
     { name = "modelsearch" },
     { name = "tinycss2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/90/e0/a23ae3e3471075a7bc851fcfe231a352381237140321afda1ad789dc8c10/django_mvp-0.41.0.tar.gz", hash = "sha256:f8934b59b61e2c8b271e1211d41bd4043826698c1fe85571aa0d0215ddc44142", size = 413852, upload-time = "2026-11-28T23:54:31.132Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/75/ecfe8c633b3ad8e61fbad55d239eeeb38f0d87f64181df161c4186f7d8f3/django_mvp-0.42.0.tar.gz", hash = "sha256:017a011d9890d03e2113d711311a6ded0929fc34dfd18038e09e5def0f51d71a", size = 413407, upload-time = "2026-12-01T22:04:45.548Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/66/c8/e88c718825d6fa6d88989ec03721d222cb4ccba883136fe70e19840fe89b/django_mvp-0.41.0-py3-none-any.whl", hash = "sha256:1f0927bb19f430f286b93392be0896b772c27179122f05cd22f486774dddeb31", size = 492612, upload-time = "2026-11-28T23:54:29.726Z" },
+    { url = "https://files.pythonhosted.org/packages/77/94/53a42f70d1e32733cf088f0dc8807a628f25e3092581c91019c4a94d89a0/django_mvp-0.42.0-py3-none-any.whl", hash = "sha256:cf19c37cb658e039101efa682c248bcc4231cb9d9223d9a62b0d71baf84ea56d", size = 492108, upload-time = "2026-12-01T22:04:44.186Z" },
 ]
 
 [[package]]
@@ -1033,7 +1033,7 @@ wheels = [
 [[package]]
 name = "fairdm-docs"
 version = "0.0.1"
-source = { git = "https://github.com/FAIR-DM/fairdm-docs#a356989456d2e25204df93a09b6eb3e59382ad2a" }
+source = { git = "https://github.com/FAIR-DM/fairdm-docs#6c8a1642d7c557aa67501b4e6b5016ef14b155a4" }
 dependencies = [
     { name = "docutils" },
     { name = "jinja2" },
