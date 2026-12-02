@@ -233,7 +233,7 @@ FR-009 requires that any component built locally because django-mvp has none is 
 
 One template stands in for something django-mvp does not yet offer, filed upstream as django-mvp/django-mvp#579:
 
-- `literature/ui/templates/literature/ui/item_table_page.html` — redraws the `page.panel` block of django-mvp's `table_view.html` as it ships, adding the Import action at the end of the toolbar row and drawing the hidden sort field inside the filter form.
+- `literature/ui/templates/literature/ui/item_table_page.html` — redraws the `page.panel` block of django-mvp-tables' `table_view.html` as it ships, adding the Import action at the end of the toolbar row and drawing the hidden sort field inside the filter form.
 
 django-mvp's table page offers no block in the toolbar row under the title, so the only way to put Import at the end of that row is to redraw the row. The card list renders django-mvp's `list_view.html` with no template of the package's own over it. The redrawn block is deleted when django-mvp's table page offers a block in that row.
 

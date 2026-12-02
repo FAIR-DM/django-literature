@@ -15,7 +15,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django_tomselect.autocompletes import AutocompleteModelView
-from mvp.integrations.django_tables.views import MVPTableView
 from mvp.views import (
     MVPCreateView,
     MVPDeleteView,
@@ -25,6 +24,7 @@ from mvp.views import (
     MVPUpdateView,
     PageWidth,
 )
+from mvp_tables.views import MVPTableView
 
 from literature.choices import ItemType, NameRole
 from literature.importers import get_format

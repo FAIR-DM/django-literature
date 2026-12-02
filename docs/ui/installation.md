@@ -30,6 +30,7 @@ Django keeps the core and cannot install the extra.
        "flex_menu",
        "django_tables2",
        "django_filters",
+       "mvp_tables",
        "mvp",
        "mvp_layout",
        "daisy_cotton",
@@ -41,6 +42,7 @@ Django keeps the core and cannot install the extra.
    ]
    ```
 
+   `mvp_tables` comes directly above `mvp`, so the catalogue's table page and its template win.
    `mvp_layout` comes directly after `mvp`: the page shell and the card load its template tags and
    stylesheet. `daisy_cotton` follows it, because both ship an `icon` component and the first
    app listed wins. `django_tomselect` comes after `mvp_forms`, so that django-mvp-forms' template
