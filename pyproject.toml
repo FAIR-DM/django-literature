@@ -151,7 +151,7 @@ classifiers = [
 # are named here because literature.ui imports them directly: the write form's
 # layout is built from django-crispy-forms and django-mvp-forms.
 ui = [
-    "django-mvp (>=0.41.0,<0.42)",
+    "django-mvp (>=0.42.0,<0.43)",
     "django-mvp-forms (>=0.11.2,<0.12)",
     "django-crispy-forms (>=2.7,<3)",
     "django-tables2 (>=3.0,<4)",

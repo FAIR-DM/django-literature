@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Requires django-mvp 0.42 (`>=0.42.0,<0.43`).
+
 ## [v0.4.1] - 2026-11-29
 
 ### Changed
