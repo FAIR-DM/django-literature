@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.4.4] - 2026-12-10
+
 ### Changed
 
 - Requires django-mvp 0.48 (`>=0.48.0,<0.49`), django-mvp-forms 0.11.3 (`>=0.11.3,<0.12`) and django-mvp-tables 0.2 (`>=0.2.0,<0.3`). The catalogue table's Import button now sits before the Filters button, in the toolbar's actions slot, and a filter field's id starts `id_filter_`.
