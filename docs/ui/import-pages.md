@@ -8,7 +8,7 @@ will happen to every entry before anything is stored.
 People holding the `literature.add_item` permission can import from
 the catalogue:
 
-1. On the table catalogue, choose **Import** at the end of the toolbar.
+1. On the table catalogue, choose **Import** in the toolbar.
 2. Choose the file's format, attach the file, and submit. The format is chosen, never worked out
    from the file.
 3. Read the preview. It lists every entry with what would happen to it: created, skipped or failed,
@@ -25,7 +25,7 @@ as cards links to the `literature:item-import` route from its own navigation.
 
 ## Reaching the import form
 
-The table catalogue carries an Import action at the end of its toolbar, after the filters. The
+The table catalogue carries an Import action in its toolbar, beside the Filters button. The
 card list carries no Import action, so a project serving the catalogue as cards links to the
 `literature:item-import` route from its own navigation.
 

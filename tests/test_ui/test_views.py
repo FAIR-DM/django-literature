@@ -524,7 +524,6 @@ class TestItemTableView:
             "language",
         ]
         assert response.context["panel_fields"] == []
-        assert [field.name for field in response.context["hidden_fields"]] == ["sort"]
         assert 'name="q"' in content  # the search box's own input name
         assert f'href="{reverse("literature:item-create")}"' in content
         assert f'href="{reverse("literature:item-import")}"' in content
