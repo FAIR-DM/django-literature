@@ -88,9 +88,8 @@ filters, which belong to the catalogue alone.
 
 `ItemTableView` draws the search box and every filter in its toolbar, and leaves out a
 choice filter the catalogue holds nothing for, such as Language when no reference
-records one. Its template, `literature/ui/item_table_page.html`, redraws django-mvp-tables'
-toolbar row to put Import at the end of it, since django-mvp-tables offers no block in that row
-(django-mvp/django-mvp#579). `ItemListView` renders django-mvp's list page as it ships,
+records one. Its template, `literature/ui/item_table_page.html`, declares django-mvp-tables'
+toolbar with an Import button in its `actions` slot, which puts Import before the Filters button. `ItemListView` renders django-mvp's list page as it ships,
 with the filters in a drawer opened from the toolbar at every screen width.
 
 `ItemImportView` serves the import page, reached from the Import action on the table

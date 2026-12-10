@@ -311,7 +311,7 @@ class ItemTableView(MVPTableView):
 
     page_title = CATALOGUE_TITLE
 
-    # Adds Import to the end of the toolbar row, after the Filters button.
+    # Adds Import to the toolbar row, before the Filters button.
     template_name = "literature/ui/item_table_page.html"
     toolbar_filters = ["q", "type", "issued_year", "language"]
     directory: list[str] = ["create", "import"]
@@ -358,7 +358,7 @@ class ItemTableView(MVPTableView):
         }
 
     def get_context_data(self, **kwargs):
-        """Leave out empty choices, and draw the hidden ``sort`` field in the toolbar's form."""
+        """Leave out empty choices and the hidden fields the filter panel would otherwise count."""
         context = super().get_context_data(**kwargs)
         # A choice with no stored values (Language, say) offers nothing to pick. A panel
         # holding only the hidden field would add a Filters button that opens nothing.
@@ -369,9 +369,6 @@ class ItemTableView(MVPTableView):
                 if f["kind"] not in ("choice", "multichoice") or f["choices"]
             ]
         if "panel_fields" in context:
-            context["hidden_fields"] = [
-                f for f in context["panel_fields"] if f.is_hidden
-            ]
             context["panel_fields"] = [
                 f for f in context["panel_fields"] if not f.is_hidden
             ]
