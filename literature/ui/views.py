@@ -358,7 +358,7 @@ class ItemTableView(MVPTableView):
         }
 
     def get_context_data(self, **kwargs):
-        """Leave out empty choices and the hidden fields the filter panel would otherwise count."""
+        """Leave out empty choices and the hidden fields a filter panel would count."""
         context = super().get_context_data(**kwargs)
         # A choice with no stored values (Language, say) offers nothing to pick. A panel
         # holding only the hidden field would add a Filters button that opens nothing.
