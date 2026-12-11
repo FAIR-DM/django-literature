@@ -672,7 +672,7 @@ class ItemDetailView(MVPDetailView):
 
     model = Item
     template_name = "literature/ui/item_detail.html"
-    page_width = PageWidth.MEDIUM
+    page_width = PageWidth.WIDE
 
     list_view_title = CATALOGUE_TITLE
 
@@ -703,6 +703,10 @@ class ItemDetailView(MVPDetailView):
         item = self.object
         context["field_sections"] = field_sections(item)
         context["year"] = item.year
+        from literature.ui import kinds
+
+        context["type_variant"] = kinds.variant(item.type)
+        context["type_icon"] = kinds.icon(item.type)
 
         groups = contributor_groups(item)
         context["byline"] = groups[0] if groups else None

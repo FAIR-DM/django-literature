@@ -87,3 +87,5 @@ dist
 #no migration files except __init__.py
 # **/migrations/*
 # !**/migrations/__init__.py
+demo/assets/node_modules/
+demo/assets/_apps.css

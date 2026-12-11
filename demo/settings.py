@@ -107,7 +107,7 @@ if LIVE_RELOAD:
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "demo" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -162,3 +162,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
 USE_I18N = True
+
+# The demo builds its own stylesheet from every installed app that names one
+# (django-mvp 0.50): `python manage.py mvp_tailwind build`.
+MVP_TAILWIND = {"input": "demo/assets/tailwind.css", "output": "demo/static/css/app.css"}
+STATICFILES_DIRS = [BASE_DIR / "demo" / "static"]
