@@ -1,0 +1,2 @@
+<a href="{{ record.get_absolute_url }}" class="font-medium link link-hover text-base-content leading-snug">{{ title }}</a>
+{% if record.citation_key and record.citation_key != title %}<div class="font-mono text-xs text-base-content/50 mt-0.5">{{ record.citation_key }}</div>{% endif %}

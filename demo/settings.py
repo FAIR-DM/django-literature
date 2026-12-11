@@ -142,7 +142,7 @@ EASY_ICONS = {
     "default": {
         "renderer": "easy_icons.renderers.ProviderRenderer",
         "config": {"tag": "i"},
-        "packs": ["mvp.utils.BS5_ICONS"],
+        "packs": ["mvp.utils.BS5_ICONS", "literature.ui.kinds.ICONS"],
     },
 }
 
@@ -151,7 +151,6 @@ EASY_ICONS = {
 FLEX_MENUS = {
     "renderers": {
         "sidebar": "mvp.renderers.SidebarRenderer",
-        "dock": "mvp.renderers.MobileFooterNavRenderer",
     },
 }
 

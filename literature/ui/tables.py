@@ -6,6 +6,8 @@ from django.utils.translation import gettext_lazy as _
 
 from literature.choices import DateType, NameRole
 from literature.importers.results import Outcome
+from literature.ui import kinds
+from mvp_tables.columns import ChoiceBadgeColumn
 
 
 class ContributorsColumn(tables.TemplateColumn):
@@ -69,32 +71,22 @@ class ItemTable(tables.Table):
     must supply them too, or pay one query per row for each.
     """
 
-    citation_key = tables.Column(
-        verbose_name=_("Citation key"),
-        # Every sortable column ends on ``pk``: without a tiebreak, tied rows have no
-        # total order and a reference can appear on two pages or none (PostgreSQL).
-        order_by=("citation_key", "pk"),
-        attrs={"td": {"class": "mvp-col-shrink"}, "th": {"class": "mvp-col-shrink"}},
-    )
-    type = tables.Column(
+    type = ChoiceBadgeColumn(
         verbose_name=_("Type"),
         order_by=("type", "pk"),
-        attrs={"td": {"class": "mvp-col-shrink"}, "th": {"class": "mvp-col-shrink"}},
-        # No render_type: django-tables2 already shows get_type_display().
+        variants=kinds.variant,
+        icons=kinds.icon,
+        align="start",
     )
     title = tables.Column(
         verbose_name=_("Title"),
         # Without this, an empty title never reaches render_title and its fallback chain.
         empty_values=(),
         order_by=("title", "pk"),
-        linkify=True,
-        attrs={
-            "a": {"class": "link link-primary"},
-            "td": {"class": "mvp-col-wrap mvp-col-max-xl"},
-        },
+        attrs={"td": {"class": "mvp-col-wrap mvp-col-max-xl"}},
     )
     container_title = tables.Column(
-        verbose_name=_("Container title"),
+        verbose_name=_("Published in"),
         order_by=("container_title", "pk"),
         attrs={"td": {"class": "mvp-col-wrap mvp-col-max-md"}},
     )
@@ -120,6 +112,7 @@ class ItemTable(tables.Table):
     class Meta:
         # No model or fields: with a model, django-tables2 adds a column for every field.
         template_name = "django_tables2/bootstrap5-mvp.html"
+        sequence = ("title", "contributors", "container_title", "issued", "type")
         # A flag only: django-mvp's template shows the view's own empty-state text instead.
         empty_text = _("Nothing to show.")
         default = _("—")
@@ -137,12 +130,17 @@ class ItemTable(tables.Table):
         Returns:
             The text for the title cell.
         """
-        return (
+        from django.template.loader import render_to_string
+
+        title = (
             record.title
             or record.title_short
             or record.original_title
             or record.volume_title
             or record.citation_key
+        )
+        return render_to_string(
+            "literature/ui/table_title.html", {"record": record, "title": title}
         )
 
     def order_issued(self, queryset, is_descending):
