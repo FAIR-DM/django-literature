@@ -126,7 +126,8 @@ TEMPLATES = [
 ROOT_URLCONF = "demo.urls"
 
 # The demo has no sign-in page of its own, so visitors who are not signed in go to the admin's.
-LOGIN_URL = "admin:login"
+LOGIN_URL = "account_login"
+LOGIN_REDIRECT_URL = "literature:item-list"
 
 # mvp/base.html loads its stylesheet with {% static %}, so this must be set
 # (docs/ui/installation.md, tests/settings.py).

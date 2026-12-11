@@ -14,6 +14,8 @@ literature = LiteratureApp()
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # django-mvp's own pages: the development sign-in and sign-out, and the Account Center.
+    path("", include("mvp.urls")),
     mount("catalogue/", literature, main=True),
     path("", RedirectView.as_view(pattern_name="literature:item-list"), name="home"),
 ]
