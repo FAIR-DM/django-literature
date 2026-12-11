@@ -48,17 +48,36 @@ TYPE_FAMILY = {
         "book",
     ),
     **dict.fromkeys(
-        ["report", "thesis", "manuscript", "document", "speech", "event"], "report"
+        [
+            "report",
+            "thesis",
+            "manuscript",
+            "document",
+            "speech",
+            "event",
+            "personal_communication",
+        ],
+        "report",
     ),
     **dict.fromkeys(["dataset", "software", "figure", "map"], "data"),
     **dict.fromkeys(["webpage", "post", "post-weblog"], "web"),
     **dict.fromkeys(
-        ["broadcast", "graphic", "interview", "performance", "song"], "media"
+        [
+            "broadcast",
+            "graphic",
+            "interview",
+            "motion_picture",
+            "musical_score",
+            "performance",
+            "song",
+        ],
+        "media",
     ),
     **dict.fromkeys(
         [
             "bill",
             "hearing",
+            "legal_case",
             "legislation",
             "patent",
             "regulation",
