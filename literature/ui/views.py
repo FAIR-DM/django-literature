@@ -402,7 +402,7 @@ class ItemCreateView(PermissionRequiredMixin, MVPCreateView):
     # Otherwise the breadcrumb falls back to the model's verbose_name_plural ("Items").
     list_view_title = CATALOGUE_TITLE
 
-    page_title = _("Add %(verbose_name)s")
+    page_title = _("Add a reference")
     success_message = _("%(verbose_name)s added to the catalogue.")
 
     def get_context_data(self, **kwargs):
@@ -649,7 +649,7 @@ class ItemUpdateView(PermissionRequiredMixin, MVPUpdateView):
     show_detail_action = True
     crud_views = CRUD_VIEWS
 
-    page_title = _("Edit %(verbose_name)s")
+    page_title = _("Edit reference")
     success_message = _("%(verbose_name)s updated.")
 
     def get_context_data(self, **kwargs):
@@ -750,8 +750,10 @@ class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
     show_detail_action = True
     crud_views = CRUD_VIEWS
 
-    page_title = _("Delete %(verbose_name)s")
-    success_message = _("%(verbose_name)s deleted.")
+    template_name = "literature/ui/item_confirm_delete.html"
+    page_title = _("Delete reference")
+    success_message = _("Reference deleted.")
+    list_view_title = CATALOGUE_TITLE
 
     def get_back_url(self) -> str:
         """Decline and land back on the reference, not the catalogue."""

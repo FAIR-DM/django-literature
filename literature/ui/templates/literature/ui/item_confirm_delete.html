@@ -1,0 +1,32 @@
+{% extends "delete_view.html" %}
+{% load i18n %}
+{% block before_form %}
+  {% comment %}
+    A reference's credits, dates and identifiers are parts of it, not separate
+    records, so they are summed up under the reference rather than listed as
+    records that will also be deleted.
+  {% endcomment %}
+  <c-card border size="sm" class="bg-base-100 mb-4">
+    <c-card.body>
+      <div class="flex flex-col gap-1">
+        <span class="text-sm text-base-content/60">{{ object.get_type_display }}{% if object.year %} &middot; {{ object.year }}{% endif %}</span>
+        <strong class="text-lg leading-snug">{{ object.title|default:object.citation_key }}</strong>
+        <code class="font-mono text-xs text-base-content/60">{{ object.citation_key }}</code>
+      </div>
+    </c-card.body>
+  </c-card>
+  <c-alert variant="warning" soft icon="warning" class="items-start">
+    <div class="flex flex-col gap-1">
+      <strong>{% translate "This deletes the reference for good." %}</strong>
+      <span class="text-sm">
+        {% with names=object.item_names.count dates=object.item_dates.count ids=object.item_identifiers.count %}
+          {% blocktranslate count counter=names %}Its {{ counter }} contributor credit{% plural %}Its {{ counter }} contributor credits{% endblocktranslate %},
+          {% blocktranslate count counter=dates %}{{ counter }} date{% plural %}{{ counter }} dates{% endblocktranslate %}
+          {% translate "and" %}
+          {% blocktranslate count counter=ids %}{{ counter }} identifier{% plural %}{{ counter }} identifiers{% endblocktranslate %}
+          {% translate "go with it. The contributors themselves stay in the catalogue." %}
+        {% endwith %}
+      </span>
+    </div>
+  </c-alert>
+{% endblock before_form %}

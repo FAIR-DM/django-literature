@@ -4,12 +4,17 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
+from mvp.mounted import mount
+
+from literature.ui.mounted import LiteratureApp
+
+# The catalogue is the demo's whole site, so it is mounted as the main app and
+# its menu is the sidebar.
+literature = LiteratureApp()
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("catalogue/", include("literature.ui.urls")),
-    # django-mvp's mobile footer menu points at a view named "home"; without it every
-    # render logs a reversal failure and the root address 404s (FS-007).
+    mount("catalogue/", literature, main=True),
     path("", RedirectView.as_view(pattern_name="literature:item-list"), name="home"),
 ]
 
