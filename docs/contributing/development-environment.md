@@ -51,14 +51,20 @@ The repository carries a demo project that serves the web interface over a small
 references:
 
 ```bash
+npm install
+uv run python manage.py mvp_tailwind build
 uv run python manage.py migrate
 uv run python manage.py seed_demo
 uv run python manage.py runserver
 ```
 
+`mvp_tailwind build` writes the demo's stylesheet, `demo/static/demo/app.css`; run it again, or
+`uv run python manage.py mvp_tailwind watch`, after changing a template's classes.
+
 Open `http://127.0.0.1:8000/catalogue/`. Browsing needs no account. To add, edit, delete or import
-references, sign in at `http://127.0.0.1:8000/admin/login/` as `editor.user` with the password
-`password`, the account `seed_demo` creates. `demo/seed/import-sample.bib` is there to import.
+references, sign in at `http://127.0.0.1:8000/account/login/` as `editor.user` with the password
+`password`. `seed_demo` also creates `regular.user` (no permissions), `staff.user` and `super.user`
+with the same password. `demo/seed/import-sample.bib` is there to import.
 
 `seed_demo` clears the catalogue before it loads, so running it again returns the demo to the same
 state. Once the database is seeded, `runserver` on its own is enough. The database is

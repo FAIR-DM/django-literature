@@ -147,8 +147,10 @@ class TestTypeColumn:
 
         item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         content = rendered_cell(item, "type")
-        assert str(ItemType.ARTICLE_JOURNAL.label) in content
-        assert "article-journal" not in content
+        # The stored value names the badge's class (mvp-type-article-journal), so
+        # the check is on the text a reader sees.
+        assert f">{ItemType.ARTICLE_JOURNAL.label}<" in content
+        assert ">article-journal<" not in content
 
 
 class TestContributorsColumn:

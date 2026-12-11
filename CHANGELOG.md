@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `literature.ui.mounted.LiteratureApp` declares the catalogue as a django-mvp mounted app, with its own sidebar menu: Publications, Add a reference and Import references. Mount it with `mount("literature/", LiteratureApp())` from `mvp.mounted`, and add its entry to your own menu with `AppMenu.append(literature.menu_item())`. Including `literature.ui.urls` directly still works.
+- The catalogue's app config names a Tailwind stylesheet (`tailwind_css`), so a project that builds its own stylesheet with django-mvp's `mvp_tailwind build` picks up every class the catalogue writes.
+
+### Changed
+
+- **Breaking:** the catalogue table needs your project's own stylesheet. django-mvp-tables 0.3.1 puts its table rules into the stylesheet `python manage.py mvp_tailwind build` writes, and no longer ships a file of its own, so a page that loads only django-mvp's prebuilt stylesheet draws the table unstyled. The installation guide's step 5 and the demo show the setup.
+- Requires django-mvp 0.50 (`>=0.50.0,<0.51`), django-mvp-forms 0.11.5 (`>=0.11.5,<0.12`), django-mvp-tables 0.3.1 (`>=0.3.1,<0.4`), and django-flex-menus 0.4.7 (`>=0.4.7,<0.5`), which the catalogue's menu imports directly.
+- The catalogue table shows the title first. The item type is a coloured badge with an icon, one colour for each kind of reference (articles, books, reports and theses, data and software, web, media, legal and standards), and the container title column is headed "Published in".
+- The reference page shows the item type and year above the title, the contributors and where it was published under it, and its details in cards. The citation key, identifiers and dates sit in a side panel beside the details on a wide screen and under them on a narrow one.
+- The import page explains the preview in one notice instead of three columns.
+- The delete page shows the reference being deleted and says how many contributor credits, dates and identifiers go with it, instead of listing them as separate records.
+- The add, edit and delete pages are titled "Add a reference", "Edit reference" and "Delete reference", and the delete page's breadcrumb starts at Publications.
+- The demo builds its stylesheet with `python manage.py mvp_tailwind build` (`npm install` first), serves django-mvp's development sign-in and Account Center, sends visitors who are not signed in there instead of to the admin, and seeds `regular.user`, `staff.user` and `super.user` beside `editor.user`, all with the password `password`.
+
+### Removed
+
+- The `"dock"` renderer from the demo, the test settings and the installation guide: django-mvp 0.48 removed the mobile dock.
+
 ## [v0.4.4] - 2026-12-10
 
 ### Changed

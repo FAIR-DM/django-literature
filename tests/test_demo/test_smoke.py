@@ -127,9 +127,7 @@ class TestPatternPrefix:
         # this suite avoids.
         source = DEMO_URLS.read_text(encoding="utf-8")
 
-        assert re.search(
-            r'path\(\s*"catalogue/",\s*include\(\s*"literature\.ui\.urls"\s*\)', source
-        )
+        assert re.search(r'mount\(\s*"catalogue/",\s*literature\b', source)
 
 
 class TestFailureReport:

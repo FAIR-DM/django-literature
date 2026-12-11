@@ -10,3 +10,5 @@ class LiteratureUIConfig(AppConfig):
     name = "literature.ui"
     label = "literature_ui"
     verbose_name = _("Literature UI")
+    #: Read by django-mvp's ``mvp_tailwind`` command, so a project's build styles every class the catalogue writes.
+    tailwind_css = "tailwind/index.css"

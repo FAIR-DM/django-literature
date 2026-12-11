@@ -1,0 +1,7 @@
+/* The classes django-literature's catalogue writes, for a project's Tailwind
+   build. LiteratureUIConfig.tailwind_css names this file, and django-mvp's
+   `manage.py mvp_tailwind build` imports it. */
+@source "..";
+@source not "../static";
+/* Family colours the reference page writes as text-{{ type_variant }}. */
+@source inline("text-{primary,secondary,accent,info,neutral,warning,error}");
