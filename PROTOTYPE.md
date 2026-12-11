@@ -41,10 +41,10 @@ django-mvp-tables release that accepts django-mvp 0.50.
 | Delete page | A summary card of the reference and one sentence counting the credits, dates and identifiers deleted with it, in place of three lists of "related records" | `templates/literature/ui/item_confirm_delete.html`, `views.py` |
 | Page titles | "Add a reference", "Edit reference", "Delete reference"; the delete page's breadcrumb starts at Publications, not "Items" | `views.py` |
 | Mounted app | `LiteratureApp` with its own sidebar menu: Publications, Add a reference, Import references | `literature/ui/mounted.py`, `demo/urls.py` |
-| Sign-in and Account Center | The demo includes `mvp.urls`, so django-mvp's sign-in, sign-out and Account Center are served and the shell shows its sign-in button. `LOGIN_URL` is `account_login`, not the admin login. A second account, `reader.user`, has no write permission | `demo/urls.py`, `demo/settings.py`, `demo/management/commands/seed_demo.py` |
+| Sign-in and Account Center | The demo includes `mvp.urls`, so django-mvp's sign-in, sign-out and Account Center are served and the shell shows its sign-in button. `LOGIN_URL` is `account_login`, not the admin login. The seed adds `regular.user` (no permission), `staff.user` and `super.user` beside `editor.user` | `demo/urls.py`, `demo/settings.py`, `demo/management/commands/seed_demo.py` |
 | Tailwind | The package names `tailwind/index.css` on its AppConfig; the demo builds `demo/static/css/app.css` with `manage.py mvp_tailwind build` | `literature/ui/apps.py`, `literature/ui/tailwind/index.css`, `demo/assets/`, `demo/templates/base.html`, `demo/settings.py` |
 
-Seed: `python manage.py seed_demo` (35 references; `editor.user` and `reader.user`, password `password`).
+Seed: `python manage.py seed_demo` (35 references; `editor.user`, `regular.user`, `staff.user` and `super.user`, password `password`).
 
 ## The look
 

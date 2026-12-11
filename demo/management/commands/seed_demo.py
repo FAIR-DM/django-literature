@@ -24,16 +24,26 @@ EDITOR_PASSWORD = "password"  # noqa: S105 — a published demo login, not a sec
 EDITOR_PERMISSIONS = ("add_item", "change_item", "delete_item")
 
 
-#: A second account with no write permission, to see the catalogue as a reader does.
-READER_USERNAME = "reader.user"
+def seed_standard_accounts():
+    """Create the standard development accounts, or reset them to their known password.
 
-
-def seed_reader():
-    """Create the demo's reader, or reset an existing one to its known password."""
-    reader, created = get_user_model().objects.get_or_create(username=READER_USERNAME)
-    reader.set_password(EDITOR_PASSWORD)
-    reader.save()
-    reader.user_permissions.clear()
+    ``regular.user`` holds no permission, so it sees the catalogue as a reader does;
+    ``staff.user`` is staff with no permission; ``super.user`` holds every permission.
+    """
+    model = get_user_model()
+    for username, staff, superuser in (
+        ("regular.user", False, False),
+        ("staff.user", True, False),
+        ("super.user", True, True),
+    ):
+        user, created = model.objects.get_or_create(username=username)
+        user.email = f"{username}@example.com"
+        user.is_staff = staff
+        user.is_superuser = superuser
+        user.set_password(EDITOR_PASSWORD)
+        user.save()
+        user.user_permissions.clear()
+    model.objects.filter(username="reader.user").delete()
 
 
 def seed_editor():
@@ -41,6 +51,7 @@ def seed_editor():
     editor, _created = get_user_model().objects.get_or_create(
         username=EDITOR_USERNAME, defaults={"is_staff": True}
     )
+    editor.email = "editor.user@example.com"
     editor.is_staff = True
     editor.set_password(EDITOR_PASSWORD)
     editor.save()
@@ -106,11 +117,11 @@ class Command(BaseCommand):
                 )
 
             seed_editor()
-            seed_reader()
+            seed_standard_accounts()
 
         self.stdout.write(
             self.style.SUCCESS(
                 f"seed_demo loaded {len(loaded)} references from {seed_path}, "
-                f"and {EDITOR_USERNAME} (editor) and {READER_USERNAME} (reader) can sign in with the password {EDITOR_PASSWORD!r}"
+                f"and editor.user, regular.user, staff.user and super.user can sign in with the password {EDITOR_PASSWORD!r}"
             )
         )
