@@ -107,7 +107,7 @@ if LIVE_RELOAD:
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "demo" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -125,8 +125,9 @@ TEMPLATES = [
 
 ROOT_URLCONF = "demo.urls"
 
-# The demo has no sign-in page of its own, so visitors who are not signed in go to the admin's.
-LOGIN_URL = "admin:login"
+# django-mvp's development sign-in (mvp.urls); signing in lands on the catalogue.
+LOGIN_URL = "account_login"
+LOGIN_REDIRECT_URL = "literature:item-list"
 
 # mvp/base.html loads its stylesheet with {% static %}, so this must be set
 # (docs/ui/installation.md, tests/settings.py).
@@ -151,7 +152,6 @@ EASY_ICONS = {
 FLEX_MENUS = {
     "renderers": {
         "sidebar": "mvp.renderers.SidebarRenderer",
-        "dock": "mvp.renderers.MobileFooterNavRenderer",
     },
 }
 
@@ -163,3 +163,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
 USE_I18N = True
+
+# Where `python manage.py mvp_tailwind build` reads and writes.
+MVP_TAILWIND = {
+    "input": BASE_DIR / "demo" / "assets" / "tailwind.css",
+    "output": BASE_DIR / "demo" / "static" / "demo" / "app.css",
+}

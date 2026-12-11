@@ -67,10 +67,9 @@ EASY_ICONS = {
     },
 }
 
-# Required for the shell's sidebar and mobile dock; see demo/settings.py for why.
+# Required for the shell's sidebar; see demo/settings.py for why.
 FLEX_MENUS = {
     "renderers": {
         "sidebar": "mvp.renderers.SidebarRenderer",
-        "dock": "mvp.renderers.MobileFooterNavRenderer",
     },
 }

@@ -1,0 +1,6 @@
+{% extends "mvp/base.html" %}
+{% load static %}
+{# The demo's stylesheet, built by `python manage.py mvp_tailwind build` from every installed #}
+{# app that names a Tailwind stylesheet. django-mvp-tables 0.3.1 and later ship their table #}
+{# rules only this way, so django-mvp's prebuilt stylesheet alone leaves the table unstyled. #}
+{% block styles %}<link rel="stylesheet" href="{% static 'demo/app.css' %}" />{% endblock styles %}

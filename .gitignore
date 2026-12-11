@@ -87,3 +87,8 @@ dist
 #no migration files except __init__.py
 # **/migrations/*
 # !**/migrations/__init__.py
+
+# The demo's stylesheet build (python manage.py mvp_tailwind build).
+demo/assets/_apps.css
+demo/static/demo/app.css
+package-lock.json
