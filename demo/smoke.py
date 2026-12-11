@@ -58,9 +58,12 @@ DELETE_LINK_RE = re.compile(r'href="(?P<path>/catalogue/\d+/delete/)"')
 
 IMPORT_LINK_RE = re.compile(r'href="(?P<path>/catalogue/import/)"')
 
-# The catalogue links to no sign-in page, so the walk signs in through the admin as the
+# The walk signs in through django-mvp's development sign-in, the demo's LOGIN_URL, as the
 # account ``seed_demo`` leaves behind.
-SIGN_IN_PATH = "/admin/login/"
+SIGN_IN_PATH = "/account/login/"
+# The shell draws a hidden sign-out form on every page a signed-in person sees, ahead of
+# the page's own form; the walk reads past it.
+SIGN_OUT_PATH = "/account/logout/"
 EDITOR_USERNAME = "editor.user"
 EDITOR_PASSWORD = "password"  # noqa: S105 — the demo's published login, not a secret
 
@@ -77,6 +80,9 @@ RESTART_IMPORT_RE = re.compile(
 
 class FormFieldParser(HTMLParser):
     """Collect field name to current value for the first ``<form>`` on a page (FS-008).
+
+    The shell's sign-out form, posted to ``SIGN_OUT_PATH``, is not the page's form and
+    is skipped.
 
     Walks ``input``, ``select``/``option`` and ``textarea`` tags as a browser's form
     submission would: an element with no ``name`` contributes nothing, a ``select``'s
@@ -105,7 +111,7 @@ class FormFieldParser(HTMLParser):
         """
         attr_dict = dict(attrs)
         if tag == "form":
-            if not self.first_form_done:
+            if not self.first_form_done and attr_dict.get("action") != SIGN_OUT_PATH:
                 self.in_form = True
             return
         if not self.in_form:
@@ -854,7 +860,7 @@ class DemoWalk:
             )
 
     def sign_in(self):
-        """Sign in as the demo's editor through the admin's login page.
+        """Sign in as the demo's editor through the demo's sign-in page.
 
         Uses the opener directly, as ``fetch`` fails any response that lands on a
         login page. Fails if the sign-in is refused and lands back on that page.
