@@ -19,6 +19,7 @@ from literature.ui.staging import StagedUpload
 from literature.ui.views import (
     IMPORT_FORMAT_SESSION_KEY,
     IMPORT_TOKEN_SESSION_KEY,
+    ItemImportConfirmView,
     ItemImportPreviewView,
     ItemImportView,
 )
@@ -174,5 +175,55 @@ class ImportPreviewView(ImportReportMixin, ItemImportPreviewView):
         context["rows"] = rows
         context["format_label"] = str(get_format(format_name).label)
         context["duplicates"] = sum(1 for r in rows if r["match"])
+        # Flagged entries that would be created start ticked to be left out.
+        context["skip_default"] = [str(r["position"] - 1) for r in rows if r["match"] and r["outcome"] == "created"]
         context["will_add"] = report.created
         return response
+
+
+class ImportConfirmView(ItemImportConfirmView):
+    """Confirm the import, leaving out the entries the person ticked as already held."""
+
+    def post(self, request, *args, **kwargs):
+        from django.contrib import messages
+        from django.shortcuts import redirect
+
+        from literature.ui.forms import ConfirmImportForm
+        from literature.ui.views import IMPORT_PREVIEW_SESSION_KEY
+
+        form = ConfirmImportForm(request.POST)
+        form.is_valid()
+        expected = request.session.get(IMPORT_PREVIEW_SESSION_KEY)
+        if not expected or form.cleaned_data.get("preview", "") != expected:
+            messages.warning(request, "There was nothing to confirm. The staged file is no longer available.")
+            return redirect("literature:item-list")
+        skip = {int(v) for v in request.POST.getlist("skip") if v.isdigit()}
+        token = request.session.pop(IMPORT_TOKEN_SESSION_KEY, None)
+        format_name = request.session.pop(IMPORT_FORMAT_SESSION_KEY, None)
+        request.session.pop(IMPORT_PREVIEW_SESSION_KEY, None)
+        staging = StagedUpload()
+        handle = staging.open(token) if token else None
+        if handle is None:
+            messages.warning(request, "There was nothing to confirm. The staged file is no longer available.")
+            return redirect("literature:item-list")
+        base = get_format(format_name)
+
+        class LeavingOut(base):
+            def import_entry(self, raw, index, *, dry_run):
+                if index in skip:
+                    return self.entry_skipped(index=index, handle=self.handle_for(raw), reason="Left out: already in the catalogue.")
+                return super().import_entry(raw, index, dry_run=dry_run)
+
+        with handle:
+            result = LeavingOut().import_file(handle)
+        staging.discard(token)
+        created = len(result.created)
+        left_out = len([e for e in result.entries if e.index in skip])
+        failed = len(result.failed)
+        parts = [f"{created} reference{'s' if created != 1 else ''} added"]
+        if left_out:
+            parts.append(f"{left_out} left out as already in the catalogue")
+        if failed:
+            parts.append(f"{failed} couldn't be read")
+        messages.success(request, ", ".join(parts) + ".")
+        return redirect("literature:item-list")

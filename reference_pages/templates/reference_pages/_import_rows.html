@@ -2,7 +2,8 @@
 {# The entries of an import, each as the reference it describes. `show` is the Alpine filter in scope. #}
 <ol class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300" data-ref-import-rows>
   {% for row in rows %}
-    <li class="p-3 md:p-4 flex gap-3 items-start"
+    <li class="p-3 md:p-4 flex gap-3 items-start transition-opacity"
+        {% if dry_run and row.match and row.outcome == "created" %}:class="skips.includes('{{ row.position|add:-1 }}') && 'opacity-60'"{% endif %}
         x-show="show === 'all' || show === '{{ row.outcome }}'{% if row.match %} || show === 'match'{% endif %}"
         data-ref-import-row data-outcome="{{ row.outcome }}"{% if row.match %} data-match{% endif %}>
       <span class="w-8 shrink-0 text-end text-xs tabular-nums text-base-content/40 pt-1">{{ row.position }}</span>
@@ -26,7 +27,13 @@
         {% endif %}
       </div>
       <div class="shrink-0 flex flex-col items-end gap-1">
-        {% if row.outcome == "created" %}
+        {% if dry_run and row.match and row.outcome == "created" %}
+          <label class="flex items-center gap-2 text-sm cursor-pointer" data-ref-skip-toggle>
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" name="skip" value="{{ row.position|add:-1 }}" form="confirm-form" x-model="skips">
+            {% translate "Leave out" %}
+          </label>
+          <span class="badge badge-sm badge-soft" :class="skips.includes('{{ row.position|add:-1 }}') ? '' : 'badge-success'" x-text="skips.includes('{{ row.position|add:-1 }}') ? '{% translate 'Left out' %}' : '{% translate 'Will be added' %}'"></span>
+        {% elif row.outcome == "created" %}
           <span class="badge badge-sm badge-soft badge-success">{% if dry_run %}{% translate "Will be added" %}{% else %}{% translate "Added" %}{% endif %}</span>
         {% elif row.outcome == "skipped" %}
           <span class="badge badge-sm badge-soft">{% translate "Skipped" %}</span>

@@ -1,7 +1,7 @@
 {% extends "page_view.html" %}
 {% load i18n %}
 {% block page.content-wrapper %}
-  <div class="pt-4 md:pt-8 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all' }" data-ref-import-preview-page>
+  <div class="pt-4 md:pt-8 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all', skips: {{ skip_default|default:'[]'|safe }}, base: {{ will_add|default:0 }} }" data-ref-import-preview-page>
     <header class="flex flex-col gap-2">
       <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Check the import" %}</h1>
       <p class="text-base-content/70 text-lg">{% translate "This is what the file holds. Nothing has been saved yet." %}</p>
@@ -13,10 +13,10 @@
     {% else %}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-ref-import-stats>
         <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'created' ? 'border-success ring-1 ring-success' : 'border-base-300 hover:border-success/60'" x-on:click="show = show === 'created' ? 'all' : 'created'" data-ref-stat="created">
-          <div class="text-2xl font-semibold tabular-nums text-success">{{ will_add }}</div><div class="text-sm text-base-content/70">{% translate "will be added" %}</div>
+          <div class="text-2xl font-semibold tabular-nums text-success" x-text="base - skips.length">{{ will_add }}</div><div class="text-sm text-base-content/70">{% translate "will be added" %}</div>
         </button>
         <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'match' ? 'border-warning ring-1 ring-warning' : 'border-base-300 hover:border-warning/60'" x-on:click="show = show === 'match' ? 'all' : 'match'" data-ref-stat="match">
-          <div class="text-2xl font-semibold tabular-nums text-warning">{{ duplicates }}</div><div class="text-sm text-base-content/70">{% translate "already in the catalogue" %}</div>
+          <div class="text-2xl font-semibold tabular-nums text-warning">{{ duplicates }}</div><div class="text-sm text-base-content/70">{% translate "may already be in the catalogue" %}</div>
         </button>
         <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'skipped' ? 'border-base-content/50 ring-1 ring-base-content/30' : 'border-base-300 hover:border-base-content/30'" x-on:click="show = show === 'skipped' ? 'all' : 'skipped'" data-ref-stat="skipped">
           <div class="text-2xl font-semibold tabular-nums">{{ report.skipped }}</div><div class="text-sm text-base-content/70">{% translate "skipped" %}</div>
@@ -29,6 +29,18 @@
         <span class="text-base-content/70">{% blocktranslate with n=report.total f=format_label %}{{ n }} entries, read as {{ f }}{% endblocktranslate %}</span>
         <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'">{% translate "Show all" %}</button>
       </div>
+      {% if duplicates %}
+        <div class="rounded-box border border-warning/40 bg-warning/5 p-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-ref-import-dup-bar>
+          <span class="flex items-center gap-2"><span class="text-warning"><c-icon name="warning" aria-hidden="true" /></span>
+            <span x-text="skips.length + ' of {{ duplicates }} possible duplicates will be left out.'"></span></span>
+          <span class="text-base-content/60">{% translate "Untick any that aren't the same reference." %}</span>
+          <span class="flex gap-2 ms-auto">
+            <button type="button" class="btn btn-xs btn-ghost" x-on:click="show = 'match'" x-show="show !== 'match'" data-ref-review-dups>{% translate "Review them" %}</button>
+            <button type="button" class="btn btn-xs btn-ghost" x-on:click="skips = {{ skip_default|safe }}" data-ref-skip-all>{% translate "Leave all out" %}</button>
+            <button type="button" class="btn btn-xs btn-ghost" x-on:click="skips = []" data-ref-keep-all>{% translate "Add them all" %}</button>
+          </span>
+        </div>
+      {% endif %}
       {% include "reference_pages/_import_rows.html" with dry_run=True %}
       <div class="sticky bottom-0 z-30 -mx-4 sm:mx-0" data-ref-import-actions>
         <div class="border-t sm:border sm:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center gap-2">
@@ -36,10 +48,10 @@
             <button type="submit" class="btn btn-ghost btn-sm" data-ref-import-restart><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Choose another file" %}</button>
           </form>
           {% if report.created %}
-            <form method="post" action="{% url 'literature:item-import-confirm' %}" class="ms-auto">{% csrf_token %}
+            <form id="confirm-form" method="post" action="{% url 'literature:item-import-confirm' %}" class="ms-auto">{% csrf_token %}
               {{ confirm_form.preview }}
-              <button type="submit" class="btn btn-primary btn-sm" data-ref-import-confirm><c-icon name="check" aria-hidden="true" />
-                {% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</button>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="base - skips.length < 1" data-ref-import-confirm><c-icon name="check" aria-hidden="true" />
+                <span x-text="'{% translate 'Add' %} ' + (base - skips.length) + (base - skips.length === 1 ? ' {% translate 'reference' %}' : ' {% translate 'references' %}')">{% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</span></button>
             </form>
           {% else %}
             <span class="ms-auto text-sm text-base-content/60">{% translate "Nothing in this file can be added." %}</span>
