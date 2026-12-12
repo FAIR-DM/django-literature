@@ -1,0 +1,40 @@
+{% load i18n %}
+{# The entries of an import, each as the reference it describes. `show` is the Alpine filter in scope. #}
+<ol class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300" data-ref-import-rows>
+  {% for row in rows %}
+    <li class="p-3 md:p-4 flex gap-3 items-start"
+        x-show="show === 'all' || show === '{{ row.outcome }}'{% if row.match %} || show === 'match'{% endif %}"
+        data-ref-import-row data-outcome="{{ row.outcome }}"{% if row.match %} data-match{% endif %}>
+      <span class="w-8 shrink-0 text-end text-xs tabular-nums text-base-content/40 pt-1">{{ row.position }}</span>
+      <div class="min-w-0 flex-1 flex flex-col gap-1">
+        {% if row.summary and row.summary.title %}
+          <div class="font-medium leading-snug break-words">
+            {% if row.url %}<a class="link link-hover" href="{{ row.url }}">{{ row.summary.title }}</a>{% else %}{{ row.summary.title }}{% endif %}
+          </div>
+          <div class="text-sm text-base-content/70 break-words">
+            {% if row.summary.byline %}{{ row.summary.byline }}{% endif %}{% if row.summary.year %} &middot; {{ row.summary.year }}{% endif %}{% if row.summary.container %} &middot; <span class="italic">{{ row.summary.container }}</span>{% endif %}
+          </div>
+        {% else %}
+          <div class="font-medium font-mono text-sm break-all">{% if row.url %}<a class="link link-hover" href="{{ row.url }}">{{ row.handle|default:_("Untitled entry") }}</a>{% else %}{{ row.handle|default:_("Entry without a key") }}{% endif %}</div>
+          {% if row.summary and row.summary.byline %}<div class="text-sm text-base-content/70 break-words">{{ row.summary.byline }}{% if row.summary.year %} &middot; {{ row.summary.year }}{% endif %} &middot; <span class="text-warning">{% translate "no title in the file" %}</span></div>{% endif %}
+        {% endif %}
+        {% if row.reason %}<div class="text-sm {% if row.outcome == 'failed' %}text-error{% else %}text-base-content/60{% endif %}">{{ row.reason }}</div>{% endif %}
+        {% if row.match %}
+          <div class="text-sm text-warning flex items-center gap-1" data-ref-import-match>
+            <c-icon name="warning" aria-hidden="true" /> {% translate "Already in the catalogue:" %} <a class="link" href="{{ row.match.url }}">{{ row.match.title|truncatechars:70 }}</a>
+          </div>
+        {% endif %}
+      </div>
+      <div class="shrink-0 flex flex-col items-end gap-1">
+        {% if row.outcome == "created" %}
+          <span class="badge badge-sm badge-soft badge-success">{% if dry_run %}{% translate "Will be added" %}{% else %}{% translate "Added" %}{% endif %}</span>
+        {% elif row.outcome == "skipped" %}
+          <span class="badge badge-sm badge-soft">{% translate "Skipped" %}</span>
+        {% else %}
+          <span class="badge badge-sm badge-soft badge-error">{% translate "Can't be read" %}</span>
+        {% endif %}
+        {% if row.handle and row.summary and row.summary.title %}<code class="text-xs text-base-content/50 hidden sm:block">{{ row.handle }}</code>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ol>

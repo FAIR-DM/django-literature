@@ -1,0 +1,51 @@
+{% extends "page_view.html" %}
+{% load i18n %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all' }" data-ref-import-preview-page>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Check the import" %}</h1>
+      <p class="text-base-content/70 text-lg">{% translate "This is what the file holds. Nothing has been saved yet." %}</p>
+    </header>
+    {% if nothing_staged %}
+      <c-alert variant="warning" soft icon="warning">
+        <span>{% translate "There's no file waiting to be imported." %} <a class="link" href="{% url 'literature:item-import' %}">{% translate "Choose a file" %}</a></span>
+      </c-alert>
+    {% else %}
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-ref-import-stats>
+        <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'created' ? 'border-success ring-1 ring-success' : 'border-base-300 hover:border-success/60'" x-on:click="show = show === 'created' ? 'all' : 'created'" data-ref-stat="created">
+          <div class="text-2xl font-semibold tabular-nums text-success">{{ will_add }}</div><div class="text-sm text-base-content/70">{% translate "will be added" %}</div>
+        </button>
+        <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'match' ? 'border-warning ring-1 ring-warning' : 'border-base-300 hover:border-warning/60'" x-on:click="show = show === 'match' ? 'all' : 'match'" data-ref-stat="match">
+          <div class="text-2xl font-semibold tabular-nums text-warning">{{ duplicates }}</div><div class="text-sm text-base-content/70">{% translate "already in the catalogue" %}</div>
+        </button>
+        <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'skipped' ? 'border-base-content/50 ring-1 ring-base-content/30' : 'border-base-300 hover:border-base-content/30'" x-on:click="show = show === 'skipped' ? 'all' : 'skipped'" data-ref-stat="skipped">
+          <div class="text-2xl font-semibold tabular-nums">{{ report.skipped }}</div><div class="text-sm text-base-content/70">{% translate "skipped" %}</div>
+        </button>
+        <button type="button" class="rounded-box border bg-base-100 p-3 text-start transition-colors" :class="show === 'failed' ? 'border-error ring-1 ring-error' : 'border-base-300 hover:border-error/60'" x-on:click="show = show === 'failed' ? 'all' : 'failed'" data-ref-stat="failed">
+          <div class="text-2xl font-semibold tabular-nums text-error">{{ report.failed }}</div><div class="text-sm text-base-content/70">{% translate "can't be read" %}</div>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-sm">
+        <span class="text-base-content/70">{% blocktranslate with n=report.total f=format_label %}{{ n }} entries, read as {{ f }}{% endblocktranslate %}</span>
+        <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'">{% translate "Show all" %}</button>
+      </div>
+      {% include "reference_pages/_import_rows.html" with dry_run=True %}
+      <div class="sticky bottom-0 z-30 -mx-4 sm:mx-0" data-ref-import-actions>
+        <div class="border-t sm:border sm:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center gap-2">
+          <form method="post" action="{% url 'literature:item-import-restart' %}">{% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm" data-ref-import-restart><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Choose another file" %}</button>
+          </form>
+          {% if report.created %}
+            <form method="post" action="{% url 'literature:item-import-confirm' %}" class="ms-auto">{% csrf_token %}
+              {{ confirm_form.preview }}
+              <button type="submit" class="btn btn-primary btn-sm" data-ref-import-confirm><c-icon name="check" aria-hidden="true" />
+                {% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</button>
+            </form>
+          {% else %}
+            <span class="ms-auto text-sm text-base-content/60">{% translate "Nothing in this file can be added." %}</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock page.content-wrapper %}

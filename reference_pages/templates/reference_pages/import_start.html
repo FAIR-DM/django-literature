@@ -1,0 +1,96 @@
+{% extends "page_view.html" %}
+{% load i18n %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 pb-10 max-w-3xl mx-auto w-full flex flex-col gap-8"
+       x-data="{
+         over: false,
+         file: null,
+         format: '{{ form.format.value|default:'' }}',
+         pick(files) {
+           if (!files || !files.length) return;
+           this.file = files[0];
+           const name = this.file.name.toLowerCase();
+           if (name.endsWith('.bib') || name.endsWith('.bibtex')) this.format = 'bibtex';
+           else if (name.endsWith('.ris') || name.endsWith('.enw') || name.endsWith('.txt') && !this.format) this.format = 'ris';
+         },
+         size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; },
+       }"
+       data-ref-import>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Import references" %}</h1>
+      <p class="text-base-content/70 text-lg">{% translate "Bring in a whole bibliography from your reference manager. You see every entry before anything is saved." %}</p>
+    </header>
+
+    <form method="post" enctype="multipart/form-data" action="{{ request.path }}" class="flex flex-col gap-6" novalidate data-ref-import-form>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<c-alert variant="error" soft icon="error">{{ form.non_field_errors|join:" " }}</c-alert>{% endif %}
+
+      <label for="id_file"
+             class="relative rounded-box border-2 border-dashed bg-base-100 p-8 md:p-12 flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition-colors"
+             :class="over ? 'border-primary bg-primary/5' : (file ? 'border-success/60' : '{% if form.file.errors %}border-error/60{% else %}border-base-300 hover:border-primary/60{% endif %}')"
+             x-on:dragover.prevent="over = true" x-on:dragleave.prevent="over = false"
+             x-on:drop.prevent="over = false; $refs.file.files = $event.dataTransfer.files; pick($event.dataTransfer.files)"
+             data-ref-dropzone>
+        <input type="file" id="id_file" name="file" x-ref="file" class="sr-only" accept=".bib,.bibtex,.ris,.enw,.txt" x-on:change="pick($event.target.files)" required>
+        <span class="text-4xl" :class="file ? 'text-success' : 'text-primary'" aria-hidden="true">
+          <span x-show="!file"><c-icon name="import" /></span><span x-show="file" x-cloak><c-icon name="document" /></span>
+        </span>
+        <template x-if="!file">
+          <div class="flex flex-col gap-1">
+            <span class="text-lg font-semibold">{% translate "Drop a file here, or choose one" %}</span>
+            <span class="text-sm text-base-content/60">{% translate "A .bib (BibTeX) or .ris file" %}</span>
+          </div>
+        </template>
+        <template x-if="file">
+          <div class="flex flex-col gap-1" data-ref-chosen-file>
+            <span class="text-lg font-semibold break-all" x-text="file.name"></span>
+            <span class="text-sm text-base-content/60"><span x-text="size(file.size)"></span> &middot; <span class="link link-primary">{% translate "choose another" %}</span></span>
+          </div>
+        </template>
+        {% if form.file.errors %}<span class="text-error text-sm">{{ form.file.errors|join:" " }}</span>{% endif %}
+      </label>
+
+      <fieldset class="flex flex-col gap-2">
+        <legend class="text-sm font-medium mb-2">{% translate "Read it as" %}</legend>
+        <div class="flex flex-wrap gap-2" role="radiogroup">
+          {% for value, label in formats %}
+            <label class="btn btn-sm" :class="format === '{{ value }}' ? 'btn-primary' : 'btn-outline'" data-ref-format="{{ value }}">
+              <input type="radio" name="format" value="{{ value }}" class="sr-only" x-model="format" {% if form.format.value == value %}checked{% endif %}>
+              {{ label }}
+            </label>
+          {% endfor %}
+        </div>
+        <p class="text-xs text-base-content/60" x-show="file && format" x-cloak>{% translate "Chosen from the file's name. Change it if that's wrong." %}</p>
+        {% if form.format.errors %}<p class="text-error text-sm">{{ form.format.errors|join:" " }}</p>{% endif %}
+      </fieldset>
+
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <button type="submit" class="btn btn-primary" :disabled="!file || !format" data-ref-import-preview>
+          <c-icon name="view" aria-hidden="true" /> {% translate "Preview the import" %}
+        </button>
+        <button type="submit" name="skip_preview" value="on" class="btn btn-ghost" :disabled="!file || !format" data-ref-import-now>
+          {% translate "Import without a preview" %}
+        </button>
+      </div>
+    </form>
+
+    <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <section class="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-2" aria-labelledby="export-h">
+        <h2 id="export-h" class="text-base font-semibold">{% translate "Getting the file" %}</h2>
+        <dl class="flex flex-col gap-2 text-sm">
+          {% for app, how in export_help %}
+            <div><dt class="font-medium">{{ app }}</dt><dd class="text-base-content/70">{{ how }}</dd></div>
+          {% endfor %}
+        </dl>
+      </section>
+      <section class="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3" aria-labelledby="know-h">
+        <h2 id="know-h" class="text-base font-semibold">{% translate "Good to know" %}</h2>
+        <ul class="flex flex-col gap-2 text-sm text-base-content/80">
+          <li class="flex gap-2"><span class="text-success shrink-0"><c-icon name="check" aria-hidden="true" /></span>{% translate "Nothing is saved until you confirm the preview." %}</li>
+          <li class="flex gap-2"><span class="text-warning shrink-0"><c-icon name="warning" aria-hidden="true" /></span>{% translate "The preview marks entries the catalogue already holds. Importing them adds a second copy." %}</li>
+          <li class="flex gap-2"><span class="text-info shrink-0"><c-icon name="info" aria-hidden="true" /></span><span>{% translate "Adding one or two?" %} <a class="link link-primary" href="{% url 'literature:item-create' %}">{% translate "Paste a DOI instead" %}</a></span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+{% endblock page.content-wrapper %}

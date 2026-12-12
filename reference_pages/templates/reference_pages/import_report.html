@@ -1,0 +1,17 @@
+{% extends "page_view.html" %}
+{% load i18n %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 pb-10 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all' }" data-ref-import-report-page>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Import finished" %}</h1>
+      <p class="text-lg text-base-content/70" data-ref-import-summary>
+        {% blocktranslate count n=created %}{{ n }} reference added{% plural %}{{ n }} references added{% endblocktranslate %}{% if skipped %}, {% blocktranslate %}{{ skipped }} skipped{% endblocktranslate %}{% endif %}{% if failed %}, {% blocktranslate %}{{ failed }} couldn't be read{% endblocktranslate %}{% endif %}.
+      </p>
+    </header>
+    {% include "reference_pages/_import_rows.html" with dry_run=False %}
+    <div class="flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'literature:item-list' %}">{% translate "Back to the catalogue" %}</a>
+      <a class="btn btn-ghost" href="{% url 'literature:item-import' %}">{% translate "Import another file" %}</a>
+    </div>
+  </div>
+{% endblock page.content-wrapper %}
