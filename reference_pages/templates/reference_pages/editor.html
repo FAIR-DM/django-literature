@@ -274,19 +274,17 @@
                     </div>
                   </div>
                   <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
-                    {# One menu for the row: move it (the alternative to dragging), its name parts, person or organisation. #}
-                    <div class="indicator">
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'" x-on:click="row.org = !row.org" :aria-pressed="row.org" data-ref-org-toggle
+                            :aria-label="row.org ? '{% translate 'An organisation. Switch to a person' %}' : '{% translate 'A person. Switch to an organisation' %}'"
+                            :title="row.org ? '{% translate 'Switch to a person' %}' : '{% translate 'Switch to an organisation' %}'">
+                      <span x-show="!row.org"><c-icon name="person" aria-hidden="true" /></span><span x-show="row.org" x-cloak><c-icon name="people" aria-hidden="true" /></span>
+                    </button>
+                    <div class="indicator" x-show="!row.org">
                       <span class="indicator-item status status-primary" x-show="hasDetails(row)"></span>
-                      <button type="button" class="btn btn-ghost btn-xs btn-square" :popovertarget="'rowmenu-' + row.key" :style="'anchor-name: --rowmenu-' + row.key"
-                              :aria-label="'{% translate 'More for' %} ' + (displayName(row) || '{% translate 'this name' %}')" data-ref-row-menu><c-icon name="ellipsis" aria-hidden="true" /></button>
-                      <ul class="dropdown dropdown-end menu menu-sm w-56 rounded-box bg-base-100 shadow-lg border border-base-300 p-2" popover :id="'rowmenu-' + row.key" :style="'position-anchor: --rowmenu-' + row.key" data-ref-row-menu-list>
-                        <li><button type="button" :disabled="!canMove(i, -1)" :class="!canMove(i, -1) && 'menu-disabled'" x-on:click="moveContributor(i, -1); $el.closest('[popover]').hidePopover()" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /> {% translate "Move up" %}</button></li>
-                        <li><button type="button" :disabled="!canMove(i, 1)" :class="!canMove(i, 1) && 'menu-disabled'" x-on:click="moveContributor(i, 1); $el.closest('[popover]').hidePopover()" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /> {% translate "Move down" %}</button></li>
-                        <li x-show="!row.org"><button type="button" x-on:click="$el.closest('[popover]').hidePopover(); openDetails(row)" data-ref-name-details><c-icon name="person" aria-hidden="true" /> {% translate "Particles and suffix" %}<span x-show="hasDetails(row)" class="status status-primary ms-auto"></span></button></li>
-                        <li><button type="button" x-on:click="row.org = !row.org; $el.closest('[popover]').hidePopover()" data-ref-org-toggle>
-                          <c-icon name="people" aria-hidden="true" /> <span x-text="row.org ? '{% translate 'Make it a person' %}' : '{% translate 'Make it an organisation' %}'"></span></button></li>
-                      </ul>
+                      <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="openDetails(row)" aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-ref-name-details><c-icon name="ellipsis" aria-hidden="true" /></button>
                     </div>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)" aria-label="{% translate 'Move up' %}" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)" aria-label="{% translate 'Move down' %}" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
                     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)" aria-label="{% translate 'Remove' %}" data-ref-remove-contributor><c-icon name="trash" aria-hidden="true" /></button>
                   </div>
                 </li>
