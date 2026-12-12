@@ -1,0 +1,9 @@
+{% load crispy_forms_tags i18n %}
+{# The search and the filters, each filter behind a toolbar dropdown; then how many and a way to clear. #}
+<div class="flex flex-col gap-3 mt-3" data-ref-filters>
+  {% crispy filter.form %}
+  <div class="flex items-center justify-between gap-2 text-sm">
+    <span class="text-base-content/70" data-ref-result-count>{% if paginator %}{% with total=paginator.count %}{% blocktranslate count n=total %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}{% endwith %}{% else %}{% with total=object_list|length %}{% blocktranslate count n=total %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}{% endwith %}{% endif %}</span>
+    {% if filter.chosen %}<a class="link link-primary" href="?{{ keep_query }}" data-ref-clear-filters>{% translate "Clear filters" %}</a>{% endif %}
+  </div>
+</div>

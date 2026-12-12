@@ -7,17 +7,20 @@ default.
 """
 
 from collections import Counter
+from urllib.parse import urlencode
 
+from crispy_forms.layout import HTML
 from django.db.models import Q
+from django.utils.html import format_html
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from literature.choices import ItemType, NameRole
 from literature.models import ItemName, Name
 from literature.ui import kinds
-from literature.ui.filters import ItemFilterSet
 from literature.ui.views import ContributorDetailView
 
+from .filters import ReferenceFilterSet
 from .layout import ROLE_PLURAL
 
 
@@ -36,8 +39,7 @@ def display(name: Name) -> str:
 class ContributorPageView(ContributorDetailView):
     template_name = "reference_pages/contributor.html"
     list_item_template = "reference_pages/_reference_card.html"
-    filterset_class = ItemFilterSet
-    toolbar_filters = ["q", "type", "issued_year", "language"]
+    filterset_class = ReferenceFilterSet
     page_class = ""
 
     def same_spelling(self):
@@ -86,7 +88,12 @@ class ContributorPageView(ContributorDetailView):
         for item in context["object_list"]:
             item.refpages_highlight = pks
             item.refpages_roles = sorted(role_on.get(item.pk, ()))
+        keep = {"same": "1"} if self.request.GET.get("same") == "1" else {}
+        if "filter" in context:
+            for k, v in keep.items():
+                context["filter"].form.helper.layout.append(HTML(format_html('<input type="hidden" name="{}" value="{}">', k, v)))
         context.update({
+            "keep_query": urlencode(keep),
             "contributor": self.contributor,
             "display_name": display(self.contributor),
             "initials": "".join(w[0] for w in display(self.contributor).split()[:2] if w).upper() or "?",
@@ -113,5 +120,8 @@ class ContributorPageView(ContributorDetailView):
             "same_spelling_count": len(self.same_spelling()),
             "including_same": self.request.GET.get("same") == "1",
             "role_plural": {k: str(v) for k, v in ROLE_PLURAL.items()},
+            "people_url": reverse("reference_pages:facets") + "?" + urlencode({"of": "people", "scope": "contributor", "value": self.contributor.pk, **({"same": "1"} if self.request.GET.get("same") == "1" else {})}),
+            "journals_url": reverse("reference_pages:facets") + "?" + urlencode({"of": "journal", "scope": "contributor", "value": self.contributor.pk, **({"same": "1"} if self.request.GET.get("same") == "1" else {})}),
+            "publishers_url": reverse("reference_pages:facets") + "?" + urlencode({"of": "publisher", "scope": "contributor", "value": self.contributor.pk, **({"same": "1"} if self.request.GET.get("same") == "1" else {})}),
         })
         return context
