@@ -158,6 +158,8 @@ class ImportStartView(ImportReportMixin, ItemImportView):
 
 class ImportPreviewView(ImportReportMixin, ItemImportPreviewView):
     template_name = "reference_pages/import_preview.html"
+    page_title = "Review import"
+    page_subtitle = ""
 
     def get(self, request, *args, **kwargs):
         response = super().get(request, *args, **kwargs)
@@ -211,7 +213,7 @@ class ImportConfirmView(ItemImportConfirmView):
         class LeavingOut(base):
             def import_entry(self, raw, index, *, dry_run):
                 if index in skip:
-                    return self.entry_skipped(index=index, handle=self.handle_for(raw), reason="Left out: already in the catalogue.")
+                    return self.entry_skipped(index=index, handle=self.handle_for(raw), reason="Skipped: may already be in the catalogue.")
                 return super().import_entry(raw, index, dry_run=dry_run)
 
         with handle:
@@ -222,7 +224,7 @@ class ImportConfirmView(ItemImportConfirmView):
         failed = len(result.failed)
         parts = [f"{created} reference{'s' if created != 1 else ''} added"]
         if left_out:
-            parts.append(f"{left_out} left out as already in the catalogue")
+            parts.append(f"{left_out} skipped as possible duplicates")
         if failed:
             parts.append(f"{failed} couldn't be read")
         messages.success(request, ", ".join(parts) + ".")

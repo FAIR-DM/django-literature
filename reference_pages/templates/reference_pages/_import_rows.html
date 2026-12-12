@@ -4,7 +4,7 @@
   {% for row in rows %}
     <li class="p-3 md:p-4 flex gap-3 items-start transition-opacity"
         {% if dry_run and row.match and row.outcome == "created" %}:class="skips.includes('{{ row.position|add:-1 }}') && 'opacity-60'"{% endif %}
-        x-show="show === 'all' || show === '{{ row.outcome }}'{% if row.match %} || show === 'match'{% endif %}"
+        {% if dry_run and row.match and row.outcome == "created" %}x-show="show === 'all' || show === 'match' || (show === 'created' && !skips.includes('{{ row.position|add:-1 }}')) || (show === 'skipped' && skips.includes('{{ row.position|add:-1 }}'))"{% else %}x-show="show === 'all' || show === '{{ row.outcome }}'{% if row.match %} || show === 'match'{% endif %}"{% endif %}
         data-ref-import-row data-outcome="{{ row.outcome }}"{% if row.match %} data-match{% endif %}>
       <span class="w-8 shrink-0 text-end text-xs tabular-nums text-base-content/40 pt-1">{{ row.position }}</span>
       <div class="min-w-0 flex-1 flex flex-col gap-1">
@@ -21,24 +21,23 @@
         {% endif %}
         {% if row.reason %}<div class="text-sm {% if row.outcome == 'failed' %}text-error{% else %}text-base-content/60{% endif %}">{{ row.reason }}</div>{% endif %}
         {% if row.match %}
-          <div class="text-sm text-warning flex items-center gap-1" data-ref-import-match>
-            <c-icon name="warning" aria-hidden="true" /> {% translate "Already in the catalogue:" %} <a class="link" href="{{ row.match.url }}">{{ row.match.title|truncatechars:70 }}</a>
-          </div>
+          <p class="text-sm text-warning" {% if dry_run and row.outcome == "created" %}x-show="skips.includes('{{ row.position|add:-1 }}')"{% endif %} data-ref-import-match>
+            <span class="inline-block align-[-2px]"><c-icon name="warning" aria-hidden="true" /></span> {% translate "Already in the catalogue:" %} <a class="link" href="{{ row.match.url }}">{{ row.match.title|truncatechars:70 }}</a>
+          </p>
         {% endif %}
       </div>
       <div class="shrink-0 flex flex-col items-end gap-1">
         {% if dry_run and row.match and row.outcome == "created" %}
-          <label class="flex items-center gap-2 text-sm cursor-pointer" data-ref-skip-toggle>
-            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" name="skip" value="{{ row.position|add:-1 }}" form="confirm-form" x-model="skips">
-            {% translate "Leave out" %}
+          <label class="flex items-center gap-2 cursor-pointer" data-ref-skip-toggle>
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" name="skip" value="{{ row.position|add:-1 }}" form="confirm-form" x-model="skips" aria-label="{% translate 'Skip this entry' %}">
+            <span class="badge badge-sm badge-soft" :class="skips.includes('{{ row.position|add:-1 }}') ? '' : 'badge-success'" x-text="skips.includes('{{ row.position|add:-1 }}') ? '{% translate 'Skipped' %}' : '{% translate 'New' %}'" data-ref-row-badge></span>
           </label>
-          <span class="badge badge-sm badge-soft" :class="skips.includes('{{ row.position|add:-1 }}') ? '' : 'badge-success'" x-text="skips.includes('{{ row.position|add:-1 }}') ? '{% translate 'Left out' %}' : '{% translate 'Will be added' %}'"></span>
         {% elif row.outcome == "created" %}
-          <span class="badge badge-sm badge-soft badge-success">{% if dry_run %}{% translate "Will be added" %}{% else %}{% translate "Added" %}{% endif %}</span>
+          <span class="badge badge-sm badge-soft badge-success" data-ref-row-badge>{% if dry_run %}{% translate "New" %}{% else %}{% translate "Added" %}{% endif %}</span>
         {% elif row.outcome == "skipped" %}
-          <span class="badge badge-sm badge-soft">{% translate "Skipped" %}</span>
+          <span class="badge badge-sm badge-soft" data-ref-row-badge>{% translate "Skipped" %}</span>
         {% else %}
-          <span class="badge badge-sm badge-soft badge-error">{% translate "Can't be read" %}</span>
+          <span class="badge badge-sm badge-soft badge-error" data-ref-row-badge>{% translate "Error" %}</span>
         {% endif %}
         {% if row.handle and row.summary and row.summary.title %}<code class="text-xs text-base-content/50 hidden sm:block">{{ row.handle }}</code>{% endif %}
       </div>
