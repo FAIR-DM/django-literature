@@ -1,0 +1,30 @@
+{# One date slot: `slot` is the Alpine variable naming it. Typed freely, read as a year, a month or a day. #}
+{% load i18n %}
+<div class="flex items-center justify-between gap-2 mb-1">
+  <label :for="'date-' + slot" class="label text-sm font-medium text-base-content" x-text="dateLabel(slot)"></label>
+  <div class="flex items-center gap-2 text-xs">
+    {% if today %}<button type="button" class="link link-hover text-primary" x-on:click="today(slot)">{% translate "today" %}</button>{% endif %}
+    <button type="button" class="link link-hover text-primary" x-show="!endShown[slot]" x-on:click="endShown[slot] = true; $nextTick(() => document.getElementById('date-' + slot + '-end').focus())" data-ref-add-end>{% translate "add end date" %}</button>
+  </div>
+</div>
+<div class="flex items-start gap-2">
+  <div class="flex-1 min-w-0">
+    <input type="text" inputmode="text" :id="'date-' + slot" class="input w-full tabular-nums" :value="dateInput(slot, 'begin')"
+           x-on:input="setDate(slot, 'begin', $event.target.value)" x-on:blur="tidyDate(slot, 'begin'); $event.target.value = dateInput(slot, 'begin')"
+           :placeholder="importedText(slot) || '{% translate "2017, 2017-12 or 4 Dec 2017" %}'" autocomplete="off"
+           :class="(err('dates.' + slot + '.begin') || (dateNote(slot, 'begin') || {}).bad) && 'input-error'" :data-ref-date="slot">
+    <p class="text-xs mt-1" :class="(dateNote(slot, 'begin') || {}).bad || err('dates.' + slot + '.begin') ? 'text-error' : 'text-base-content/60'"
+       x-show="dateNote(slot, 'begin') || err('dates.' + slot + '.begin') || importedText(slot)"
+       x-text="err('dates.' + slot + '.begin') || (dateNote(slot, 'begin') || {}).text || ('{% translate "Imported as text:" %} ' + importedText(slot))" data-ref-date-note></p>
+  </div>
+  <template x-if="endShown[slot]">
+    <div class="flex-1 min-w-0">
+      <label class="sr-only" :for="'date-' + slot + '-end'">{% translate "End date" %}</label>
+      <input type="text" :id="'date-' + slot + '-end'" class="input w-full tabular-nums" :value="dateInput(slot, 'end')"
+             x-on:input="setDate(slot, 'end', $event.target.value)" x-on:blur="tidyDate(slot, 'end'); $event.target.value = dateInput(slot, 'end')"
+             placeholder="{% translate 'until…' %}" autocomplete="off" :class="(err('dates.' + slot + '.end') || (dateNote(slot, 'end') || {}).bad) && 'input-error'">
+      <p class="text-xs mt-1" :class="(dateNote(slot, 'end') || {}).bad || err('dates.' + slot + '.end') ? 'text-error' : 'text-base-content/60'"
+         x-show="dateNote(slot, 'end') || err('dates.' + slot + '.end')" x-text="err('dates.' + slot + '.end') || (dateNote(slot, 'end') || {}).text"></p>
+    </div>
+  </template>
+</div>

@@ -1,0 +1,572 @@
+{% extends "page_view.html" %}
+{% load i18n static %}
+{% block head %}
+  {{ block.super }}
+  <script src="{% static 'reference_pages/cite.js' %}"></script>
+  <script src="{% static 'reference_pages/editor.js' %}"></script>
+  <style>
+    .ref-flash { outline: 3px solid var(--color-warning); outline-offset: 2px; transition: outline-color 1.5s; }
+    [x-cloak] { display: none !important; }
+  </style>
+{% endblock head %}
+{% block page.content-wrapper %}
+  {{ editor_state|json_script:"editor-state" }}
+  {{ editor_errors|json_script:"editor-errors" }}
+  {{ editor_config|json_script:"editor-config" }}
+  {{ contributor_names|json_script:"editor-names" }}
+  <div class="pt-4 md:pt-8 pb-28 lg:pb-10"
+       x-data="refEditor(JSON.parse(document.getElementById('editor-state').textContent), JSON.parse(document.getElementById('editor-errors').textContent), JSON.parse(document.getElementById('editor-config').textContent), { mode: '{{ mode }}', style: '{{ style }}', lookupUrl: '{{ lookup_url }}', createUrl: '{% url 'literature:item-create' %}', pk: {{ item.pk|default:'null' }}, names: JSON.parse(document.getElementById('editor-names').textContent) })"
+       data-ref-editor>
+
+    {# ================= START: find a reference ================= #}
+    {% if not item %}
+      <div x-show="mode === 'start'" {% if mode != 'start' %}x-cloak{% endif %} class="max-w-3xl mx-auto flex flex-col gap-8" data-ref-start>
+        <header class="flex flex-col gap-2">
+          <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Add a reference" %}</h1>
+          <p class="text-base-content/70 text-lg">{% translate "Paste what you have and the rest is filled in for you." %}</p>
+        </header>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 shadow-sm flex flex-col gap-3" aria-labelledby="find-label">
+          <label id="find-label" for="find-input" class="font-semibold">{% translate "A DOI, ISBN, PubMed or arXiv id, a link, or a BibTeX or RIS entry" %}</label>
+          <div class="flex flex-col sm:flex-row gap-2 items-stretch">
+            <c-form.textarea id="find-input" rows="1" class="flex-1 text-base resize-none field-sizing-content min-h-12 max-h-72 font-mono"
+                             placeholder="10.1038/nature14539"
+                             x-model="query" x-on:keydown="queryKey($event)" autocomplete="off" spellcheck="false" autofocus data-ref-find-input />
+            <c-button type="button" variant="primary" icon="search" text="{% translate 'Find' %}" class="sm:h-auto min-h-12" x-on:click="find()" x-bind:disabled="!query.trim()" data-ref-find />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/60">
+            <span>{% translate "Try" %}</span>
+            <template x-for="ex in examples" :key="ex.value">
+              <button type="button" class="badge badge-ghost hover:badge-primary cursor-pointer font-mono" x-on:click="useExample(ex.value)" x-text="ex.value" :title="ex.label"></button>
+            </template>
+          </div>
+          <p class="text-sm text-base-content/60">{% translate "Several at once? Put one on each line." %}</p>
+        </section>
+
+        <div x-show="entries.length" x-cloak class="flex flex-col gap-3" aria-live="polite" data-ref-results>
+          <div class="flex items-center justify-between gap-2" x-show="foundEntries.length > 1">
+            <span class="text-sm text-base-content/70" x-text="foundEntries.length + ' found'"></span>
+            <c-button type="button" size="sm" variant="primary" icon="plus" x-on:click="addAll()" data-ref-add-all><span x-text="'Add all ' + foundEntries.filter(e => !e.duplicates.length).length"></span></c-button>
+          </div>
+          <template x-for="entry in entries" :key="entry.key">
+            <article class="rounded-box border bg-base-100 p-4 flex flex-col gap-3"
+                     :class="{ 'border-base-300': entry.status !== 'error' && entry.status !== 'added', 'border-error/40': entry.status === 'error', 'border-success/40 bg-success/5': entry.status === 'added' }"
+                     data-ref-result :data-status="entry.status">
+              <div x-show="entry.status === 'searching'" class="flex flex-col gap-2">
+                <div class="flex items-center gap-2 text-sm text-base-content/70"><span class="loading loading-spinner loading-xs"></span><span>{% translate "Looking up" %} <span class="font-mono" x-text="entry.input.slice(0, 80)"></span>…</span></div>
+                <c-skeleton class="h-4 w-11/12" /><c-skeleton class="h-4 w-2/3" />
+              </div>
+              <template x-if="entry.status === 'found' || entry.status === 'adding'">
+                <div class="flex flex-col gap-3">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
+                    <span class="badge badge-soft badge-sm" x-text="entry.typeLabel"></span>
+                    <span x-text="'From ' + entry.source"></span>
+                  </div>
+                  <div class="text-sm leading-relaxed [&_i]:italic break-words" x-html="entry.html || entry.state.fields.title" data-ref-result-preview></div>
+                  <template x-if="entry.duplicates.length">
+                    <div class="alert alert-warning alert-soft py-2 text-sm" data-ref-duplicate>
+                      <c-icon name="warning" aria-hidden="true" />
+                      <div>{% translate "Already in the catalogue:" %}
+                        <template x-for="d in entry.duplicates" :key="d.pk"><a class="link font-medium" :href="d.url" x-text="d.title + (d.year ? ' (' + d.year + ')' : '')"></a></template>
+                      </div>
+                    </div>
+                  </template>
+                  <p x-show="entry.message" class="text-sm text-warning" x-text="entry.message"></p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm" :class="entry.duplicates.length ? 'btn-outline' : 'btn-primary'" x-on:click="quickAdd(entry)" :disabled="entry.status === 'adding'" data-ref-quick-add>
+                      <span x-show="entry.status === 'adding'" class="loading loading-spinner loading-xs"></span>
+                      <c-icon name="plus" aria-hidden="true" x-show="entry.status !== 'adding'" />
+                      <span x-text="entry.duplicates.length ? '{% translate 'Add anyway' %}' : '{% translate 'Add to catalogue' %}'"></span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline" x-on:click="review(entry)" data-ref-review><c-icon name="edit" aria-hidden="true" /> {% translate "Check and edit first" %}</button>
+                    <button type="button" class="btn btn-sm btn-ghost ms-auto" x-on:click="dismiss(entry)" aria-label="{% translate 'Not this one' %}"><c-icon name="x" aria-hidden="true" /></button>
+                  </div>
+                </div>
+              </template>
+              <template x-if="entry.status === 'added'">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="text-success"><c-icon name="check" aria-hidden="true" /></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="font-medium truncate" x-text="entry.state.fields.title"></div>
+                    <div class="text-sm text-base-content/60">{% translate "Added to the catalogue." %}</div>
+                  </div>
+                  <a class="btn btn-sm btn-outline" :href="entry.url" data-ref-added-open>{% translate "Open" %}</a>
+                </div>
+              </template>
+              <template x-if="entry.status === 'error'">
+                <div class="flex flex-wrap items-start gap-3">
+                  <span class="text-error mt-0.5"><c-icon name="warning" aria-hidden="true" /></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="font-mono text-sm truncate" x-text="entry.input"></div>
+                    <div class="text-sm text-base-content/70" x-text="entry.message" data-ref-error-message></div>
+                  </div>
+                  <div class="flex gap-2">
+                    <button type="button" class="btn btn-sm btn-ghost" x-on:click="dismiss(entry)">{% translate "Remove" %}</button>
+                  </div>
+                </div>
+              </template>
+            </article>
+          </template>
+        </div>
+
+        <section id="by-hand" class="flex flex-col gap-4" aria-labelledby="by-hand-h">
+          <c-divider text="{% translate 'or enter it yourself' %}" />
+          <h2 id="by-hand-h" class="sr-only">{% translate "Enter it yourself" %}</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-ref-type-tiles>
+            {% for t in common_types %}
+              <button type="button" class="group rounded-box border border-base-300 bg-base-100 p-4 text-start flex items-center gap-3 hover:border-{{ t.variant }} hover:bg-{{ t.variant }}/10 focus-visible:outline-2 focus-visible:outline-primary transition-colors"
+                      x-on:click="chooseType('{{ t.value }}')" data-ref-type="{{ t.value }}">
+                <span class="text-{{ t.variant }} text-lg shrink-0"><c-icon name="{{ t.icon }}" aria-hidden="true" /></span>
+                <span class="font-medium leading-tight">{{ t.label }}</span>
+              </button>
+            {% endfor %}
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <label for="other-type" class="text-base-content/70">{% translate "Something else:" %}</label>
+            <select id="other-type" class="select select-sm w-60" x-on:change="$event.target.value && chooseType($event.target.value)">
+              <option value="">{% translate "Choose a kind…" %}</option>
+              <template x-for="g in config.typeGroupsForSelect" :key="g.label">
+                <optgroup :label="g.label"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-text="t.label"></option></template></optgroup>
+              </template>
+            </select>
+            <span class="text-base-content/40 hidden sm:inline">&middot;</span>
+            <c-link href="{% url 'literature:item-import' %}" hover class="text-primary">{% translate "Import a whole file instead" %}</c-link>
+          </div>
+        </section>
+      </div>
+    {% endif %}
+
+    {# ================= EDIT: the editor ================= #}
+    <form x-ref="form" method="post" action="{{ request.path }}" novalidate x-show="mode === 'edit'" {% if mode != 'edit' %}x-cloak{% endif %} x-on:submit.prevent="submit()" data-ref-form>
+      {% csrf_token %}
+      <input type="hidden" name="state" x-ref="stateInput">
+
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,46rem)_20rem] lg:justify-center items-start">
+        <div class="flex flex-col gap-6 min-w-0">
+          <header class="flex flex-col gap-2">
+            {% if not item %}
+              <button type="button" class="self-start btn btn-ghost btn-sm -ms-3 text-base-content/70" x-on:click="startOver()" data-ref-start-over><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Start over" %}</button>
+            {% endif %}
+            <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">{% if item %}{% translate "Edit reference" %}{% else %}{% translate "Add a reference" %}{% endif %}</h1>
+            <div x-show="filledFrom" x-cloak class="alert alert-info alert-soft text-sm py-2" data-ref-filled-from>
+              <c-icon name="info" aria-hidden="true" />
+              <span>{% translate "Filled in from" %} <strong x-text="filledFrom"></strong>. {% translate "Check it over, then save." %}</span>
+            </div>
+          </header>
+
+          <div id="editor-problems" tabindex="-1" x-show="errorList.length" x-cloak class="alert alert-error alert-soft items-start" role="alert" data-ref-problems>
+            <c-icon name="error" aria-hidden="true" />
+            <div class="flex flex-col gap-1">
+              <strong x-text="errorList.length === 1 ? '{% translate 'One thing needs fixing before this can be saved.' %}' : errorList.length + ' {% translate 'things need fixing before this can be saved.' %}'"></strong>
+              <ul class="list-disc ps-5 text-sm">
+                <template x-for="e in errorList" :key="e.path">
+                  <li><button type="button" class="link" x-on:click="focusPath(e.path)"><span x-text="e.label"></span>: <span x-text="e.message"></span></button></li>
+                </template>
+              </ul>
+            </div>
+          </div>
+
+          {# phone preview #}
+          <details class="lg:hidden rounded-box border border-base-300 bg-base-100 group" data-ref-preview-phone>
+            <summary class="cursor-pointer list-none p-3 flex items-center justify-between gap-2 text-sm font-medium">
+              <span class="flex items-center gap-2"><c-icon name="view" aria-hidden="true" /> {% translate "How it will be cited" %}</span>
+              <c-icon name="chevron-down" aria-hidden="true" class="transition-transform group-open:rotate-180" />
+            </summary>
+            <div class="px-3 pb-3 text-sm leading-relaxed [&_i]:italic break-words" x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'"></div>
+          </details>
+
+          {# ---------- 1. What it is ---------- #}
+          <section id="sec-what" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-what-h">
+            <h2 id="sec-what-h" class="font-semibold text-lg">{% translate "What it is" %}</h2>
+            <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+              <div class="col-span-12 sm:col-span-7">
+                <label for="field-type" class="label text-sm font-medium text-base-content mb-1">{% translate "Kind of reference" %}</label>
+                <div class="flex items-center gap-2">
+                  <span class="text-lg shrink-0 w-5" :class="typeInfo ? 'text-' + typeInfo.variant : 'text-base-content/40'" aria-hidden="true">
+                    <span x-show="!typeInfo"><c-icon name="document" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'document'" x-cloak><c-icon name="document" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'bookmark'" x-cloak><c-icon name="bookmark" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'folder'" x-cloak><c-icon name="folder" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'database'" x-cloak><c-icon name="database" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'globe'" x-cloak><c-icon name="globe" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'video'" x-cloak><c-icon name="video" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'archive'" x-cloak><c-icon name="archive" /></span>
+                  </span>
+                  <select id="field-type" class="select w-full" x-model="state.type" :class="err('type') && 'select-error'" data-ref-field="type">
+                    <option value="">{% translate "Choose…" %}</option>
+                    <template x-for="g in config.typeGroupsForSelect" :key="g.label">
+                      <optgroup :label="g.label"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-text="t.label" :selected="t.value === state.type"></option></template></optgroup>
+                    </template>
+                  </select>
+                </div>
+                <p x-show="err('type')" class="text-error text-sm mt-1" x-text="err('type')"></p>
+              </div>
+              <div class="col-span-12 sm:col-span-5">
+                <label for="field-citation_key" class="label text-sm font-medium text-base-content mb-1 w-full justify-between">
+                  <span>{% translate "Citation key" %}</span>
+                  <span x-show="state.citation_key_auto" class="badge badge-ghost badge-xs" title="{% translate 'Made from the first author and the year' %}">{% translate "automatic" %}</span>
+                  <button type="button" x-show="!state.citation_key_auto" x-cloak class="link link-hover text-xs text-primary" x-on:click="resetKey()">{% translate "make automatic" %}</button>
+                </label>
+                <c-form.input id="field-citation_key" class="w-full font-mono" x-model="state.citation_key" x-on:input="editKey()" placeholder="Vaswani2017" autocomplete="off" spellcheck="false" x-bind:class="err('citation_key') && 'input-error'" data-ref-field="citation_key" />
+                <p x-show="err('citation_key')" class="text-error text-sm mt-1" x-text="err('citation_key')"></p>
+              </div>
+              <div class="col-span-12">
+                <label for="field-title" class="label text-sm font-medium text-base-content mb-1">{% translate "Title" %}</label>
+                <c-form.textarea id="field-title" rows="1" class="w-full font-serif text-lg leading-snug resize-none field-sizing-content min-h-12" x-model="state.fields.title" x-bind:class="err('fields.title') && 'textarea-error'" placeholder="{% translate 'The full title, with its subtitle' %}" data-ref-field="title" />
+                <p x-show="err('fields.title')" class="text-error text-sm mt-1" x-text="err('fields.title')"></p>
+              </div>
+            </div>
+          </section>
+
+          {# ---------- 2. Who made it ---------- #}
+          <section id="sec-who" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-who-h">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="sec-who-h" class="font-semibold text-lg">{% translate "Who made it" %}</h2>
+              <span class="text-sm text-base-content/60" x-text="contributorSummary"></span>
+            </div>
+            <p class="text-sm text-base-content/60 -mt-2">{% translate "In the order the work lists them. Paste a whole author list into a name box to add everyone at once." %}</p>
+
+            <datalist id="ref-known-names"><template x-for="n in opts.names" :key="n"><option :value="n"></option></template></datalist>
+            <ol class="flex flex-col gap-2" id="contributors" data-ref-contributors aria-label="{% translate 'Contributors' %}">
+              <template x-for="(row, i) in state.contributors" :key="row.key">
+                <li class="rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
+                    :class="dragFrom === i && 'opacity-50 border-dashed border-primary'"
+                    :data-row="row.key" data-ref-contributor
+                    x-on:dragover="dragOver(i, $event)" x-on:drop.prevent="dragEnd()">
+                  <div class="order-2 sm:order-1 flex items-center gap-1">
+                    <button type="button" class="btn btn-ghost btn-xs btn-square cursor-grab text-base-content/40 hidden sm:inline-flex mt-1" draggable="true" data-handle
+                            x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)"
+                            :aria-label="'{% translate 'Move' %} ' + (displayName(row) || '{% translate 'this name' %}') + '. {% translate 'Alt and the arrow keys move it.' %}'"><c-icon name="drag" aria-hidden="true" /></button>
+                    <span class="text-xs tabular-nums text-base-content/40 w-5 text-end hidden sm:inline" x-text="i + 1"></span>
+                    <label class="sr-only" :for="'contributor-' + row.key + '-role'">{% translate "Role" %}</label>
+                    <select :id="'contributor-' + row.key + '-role'" class="select select-sm w-32" x-model="row.role" data-ref-role>
+                      <template x-for="r in roleChoices.first" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template>
+                      <optgroup label="{% translate 'Other roles' %}"><template x-for="r in roleChoices.rest" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template></optgroup>
+                    </select>
+                  </div>
+                  <div class="order-1 sm:order-2 basis-full sm:basis-auto sm:flex-1 min-w-0">
+                    <div class="grid grid-cols-2 gap-2" x-show="!row.org">
+                      <div>
+                        <label class="sr-only" :for="'contributor-' + row.key + '-family'">{% translate "Family name" %}</label>
+                        <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-family'" placeholder="{% translate 'Family name' %}" list="ref-known-names" autocomplete="off"
+                               x-model="row.family" x-on:change="familyChanged(row)" x-on:paste="familyPasted(row, $event)" x-on:keydown.enter="enterNext(i, $event)"
+                               :class="rowErr(i, 'family') && 'input-error'" data-ref-family>
+                        <p x-show="rowErr(i, 'family')" class="text-error text-xs mt-1" x-text="rowErr(i, 'family')"></p>
+                      </div>
+                      <div>
+                        <label class="sr-only" :for="'contributor-' + row.key + '-given'">{% translate "Given names" %}</label>
+                        <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-given'" placeholder="{% translate 'Given names' %}" autocomplete="off"
+                               x-model="row.given" x-on:keydown.enter="enterNext(i, $event)" data-ref-given>
+                      </div>
+                    </div>
+                    <div x-show="row.org" x-cloak>
+                      <label class="sr-only" :for="'contributor-' + row.key + '-literal'">{% translate "Organisation" %}</label>
+                      <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-literal'" placeholder="{% translate 'Organisation, exactly as it should be printed' %}"
+                             x-model="row.literal" x-on:keydown.enter="enterNext(i, $event)" :class="rowErr(i, 'literal') && 'input-error'" data-ref-literal>
+                      <p x-show="rowErr(i, 'literal')" class="text-error text-xs mt-1" x-text="rowErr(i, 'literal')"></p>
+                    </div>
+                  </div>
+                  <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'" x-on:click="row.org = !row.org" :aria-pressed="row.org" data-ref-org-toggle
+                            :aria-label="row.org ? '{% translate 'An organisation. Switch to a person' %}' : '{% translate 'A person. Switch to an organisation' %}'"
+                            :title="row.org ? '{% translate 'Switch to a person' %}' : '{% translate 'Switch to an organisation' %}'">
+                      <span x-show="!row.org"><c-icon name="person" aria-hidden="true" /></span><span x-show="row.org" x-cloak><c-icon name="people" aria-hidden="true" /></span>
+                    </button>
+                    <div class="indicator" x-show="!row.org">
+                      <span class="indicator-item status status-primary" x-show="hasDetails(row)"></span>
+                      <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="openDetails(row)" aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-ref-name-details><c-icon name="more" aria-hidden="true" /></button>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="i === 0" aria-label="{% translate 'Move up' %}" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="i === state.contributors.length - 1" aria-label="{% translate 'Move down' %}" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)" aria-label="{% translate 'Remove' %}" data-ref-remove-contributor><c-icon name="trash" aria-hidden="true" /></button>
+                  </div>
+                </li>
+              </template>
+            </ol>
+            <div x-show="!state.contributors.length" class="rounded-field border border-dashed border-base-300 p-4 text-sm text-base-content/60 text-center">{% translate "No one credited yet." %}</div>
+            <div class="flex flex-wrap gap-2">
+              <c-button type="button" size="sm" outline icon="plus" text="{% translate 'Add author' %}" x-on:click="addContributor('author')" data-ref-add-author />
+              <template x-for="r in suggestedRoles" :key="r.value">
+                <button type="button" class="btn btn-sm btn-ghost" x-on:click="addContributor(r.value)"><c-icon name="plus" aria-hidden="true" /> <span x-text="r.label"></span></button>
+              </template>
+              <c-button type="button" size="sm" ghost icon="copy" text="{% translate 'Paste a list of names' %}" x-on:click="openPaste('author')" data-ref-open-paste />
+            </div>
+          </section>
+
+          {# ---------- 3. Where and when ---------- #}
+          <section id="sec-where" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-where-h">
+            <h2 id="sec-where-h" class="font-semibold text-lg">{% translate "Where and when it appeared" %}</h2>
+            <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+              <template x-for="slot in mainDates" :key="slot">
+                <div class="col-span-12 sm:col-span-6">
+                  {% include "reference_pages/_date_field.html" %}
+                </div>
+              </template>
+            </div>
+            <template x-for="(row, r) in primaryRows" :key="state.type + r">
+              <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+                <template x-for="f in row" :key="f.name">
+                  <div :class="f.cls">{% include "reference_pages/_field.html" with name_expr="f.name" %}</div>
+                </template>
+              </div>
+            </template>
+            <p x-show="!primaryRows.length" class="text-sm text-base-content/60">{% translate "Anything else this kind of reference holds is under More details." %}</p>
+          </section>
+
+          {# ---------- 4. Find it ---------- #}
+          <section id="sec-find" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-find-h">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="sec-find-h" class="font-semibold text-lg">{% translate "Links and identifiers" %}</h2>
+              {% if item %}
+                <button type="button" class="btn btn-sm btn-soft btn-primary" x-show="doiRow" x-cloak x-on:click="refillFromDoi()" data-ref-refill>
+                  <c-icon name="refresh" aria-hidden="true" /> {% translate "Check against the DOI" %}
+                </button>
+              {% endif %}
+            </div>
+            <ul class="flex flex-col gap-2" id="find" data-ref-identifiers>
+              <template x-for="(row, i) in state.identifiers" :key="row.key">
+                <li class="flex flex-col gap-1" data-ref-identifier>
+                  <div class="flex gap-2 items-start">
+                    <div class="w-28 shrink-0">
+                      <template x-if="!row.custom">
+                        <select class="select select-sm w-full font-medium" x-model="row.type" :aria-label="'{% translate 'Kind of identifier' %}'" :id="'identifier-' + row.key + '-type'">
+                          <template x-for="t in config.identifierTypes" :key="t"><option :value="t" x-text="t" :selected="t === row.type"></option></template>
+                        </select>
+                      </template>
+                      <template x-if="row.custom">
+                        <input type="text" class="input input-sm w-full" x-model="row.type" placeholder="{% translate 'arXiv, Handle…' %}" :aria-label="'{% translate 'Kind of identifier' %}'" :id="'identifier-' + row.key + '-type'">
+                      </template>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <input type="text" class="input input-sm w-full font-mono" :id="'identifier-' + row.key" x-model="row.value" x-on:blur="tidyIdentifier(row)"
+                             :placeholder="identifierPlaceholder(row.type)" :aria-label="row.type || '{% translate 'Identifier' %}'" autocomplete="off" spellcheck="false"
+                             :class="(err('identifiers.' + i + '.value') || (row.value && identifierProblem(row))) ? 'input-error' : (row.value && !identifierProblem(row) && ['DOI','ISBN','ISSN'].includes(row.type) ? 'input-success' : '')" data-ref-identifier-value>
+                    </div>
+                    <template x-if="row.type === 'URL' && row.value && !identifierProblem(row)">
+                      <a :href="row.value" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="{% translate 'Open the link' %}"><c-icon name="external-link" aria-hidden="true" /></a>
+                    </template>
+                    <template x-if="row.type === 'DOI' && row.value && !identifierProblem(row)">
+                      <a :href="'https://doi.org/' + row.value" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="{% translate 'Open the DOI' %}"><c-icon name="external-link" aria-hidden="true" /></a>
+                    </template>
+                    <button type="button" class="btn btn-ghost btn-sm btn-square text-error" x-on:click="removeIdentifier(i)" aria-label="{% translate 'Remove' %}"><c-icon name="trash" aria-hidden="true" /></button>
+                  </div>
+                  <p class="text-xs ps-30" :class="'text-error'" x-show="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || (row.value && identifierProblem(row))"
+                     x-text="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || identifierProblem(row)" data-ref-identifier-problem></p>
+                </li>
+              </template>
+            </ul>
+            <div class="flex flex-wrap items-center gap-2">
+              <template x-for="t in missingIdentifierTypes" :key="t">
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier(t)" :data-ref-add-identifier="t"><c-icon name="plus" aria-hidden="true" /> <span x-text="t"></span></button>
+              </template>
+              <button type="button" class="btn btn-sm btn-ghost" x-on:click="addIdentifier('')"><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
+            </div>
+            <template x-if="showAccessed">
+              <div class="grid grid-cols-12 gap-4">
+                <div class="col-span-12 sm:col-span-6" x-data="{ slot: 'accessed' }">
+                  {% include "reference_pages/_date_field.html" with today=True %}
+                </div>
+              </div>
+            </template>
+          </section>
+
+          {# ---------- 5. Abstract and keywords ---------- #}
+          <section id="sec-abstract" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-abstract-h">
+            <h2 id="sec-abstract-h" class="font-semibold text-lg">{% translate "Abstract and keywords" %}</h2>
+            <div>
+              <label for="field-abstract" class="label text-sm font-medium text-base-content mb-1">{% translate "Abstract" %}</label>
+              <c-form.textarea id="field-abstract" rows="4" class="w-full leading-relaxed field-sizing-content min-h-28 max-h-[32rem]" x-model="state.fields.abstract" data-ref-field="abstract" />
+            </div>
+            <div>
+              <label for="keyword-input" class="label text-sm font-medium text-base-content mb-1">{% translate "Keywords" %}</label>
+              <div class="input w-full h-auto min-h-10 flex flex-wrap items-center gap-1.5 py-1.5" x-on:click="$refs.kw.focus()" data-ref-keywords>
+                <template x-for="(k, i) in keywords" :key="k + i">
+                  <span class="badge badge-soft gap-1">
+                    <span x-text="k"></span>
+                    <button type="button" class="opacity-60 hover:opacity-100" x-on:click.stop="removeKeyword(i)" :aria-label="'{% translate 'Remove' %} ' + k">&times;</button>
+                  </span>
+                </template>
+                <input id="keyword-input" x-ref="kw" type="text" class="flex-1 min-w-32 bg-transparent outline-none text-sm" x-model="keywordDraft" x-on:keydown="keywordKey($event)" x-on:blur="addKeyword()" placeholder="{% translate 'Type and press Enter' %}">
+              </div>
+            </div>
+          </section>
+
+          {# ---------- 6. More details ---------- #}
+          <section id="sec-more" class="rounded-box border border-base-300 bg-base-100 scroll-mt-20" aria-labelledby="sec-more-h" data-ref-more-details>
+            <button type="button" class="w-full flex items-center justify-between gap-2 p-4 md:px-6 text-start" x-on:click="moreOpen = !moreOpen" :aria-expanded="moreOpen" aria-controls="more-body">
+              <span class="flex flex-col">
+                <span id="sec-more-h" class="font-semibold text-lg">{% translate "More details" %}</span>
+                <span class="text-sm text-base-content/60">{% translate "Series, other titles, notes, archive, other dates" %}</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <span x-show="moreFilled" class="badge badge-sm badge-soft badge-primary" x-text="moreFilled + ' filled'"></span>
+                <span class="transition-transform" :class="moreOpen && 'rotate-180'"><c-icon name="chevron-down" aria-hidden="true" /></span>
+              </span>
+            </button>
+            <div id="more-body" x-show="moreOpen" x-cloak class="px-4 pb-4 md:px-6 md:pb-6 flex flex-col gap-6 border-t border-base-300 pt-4">
+              <template x-for="g in moreGroups" :key="g.group">
+                <fieldset class="flex flex-col gap-3">
+                  <legend class="text-sm font-semibold mb-2" x-text="g.label"></legend>
+                  <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+                    <template x-for="name in g.fields" :key="name">
+                      <div :class="spanFor(name)">{% include "reference_pages/_field.html" with name_expr="name" %}</div>
+                    </template>
+                  </div>
+                </fieldset>
+              </template>
+              <fieldset class="flex flex-col gap-3" x-show="otherDates.length">
+                <legend class="text-sm font-semibold mb-2">{% translate "Other dates" %}</legend>
+                <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+                  <template x-for="slot in otherDates" :key="slot">
+                    <div class="col-span-12 sm:col-span-6">{% include "reference_pages/_date_field.html" %}</div>
+                  </template>
+                </div>
+              </fieldset>
+              <label class="flex items-center gap-3 text-sm cursor-pointer border-t border-base-300 pt-4">
+                <input type="checkbox" class="toggle toggle-sm" x-model="showAll" data-ref-show-all>
+                <span>{% translate "Show fields other kinds of reference use" %}</span>
+              </label>
+            </div>
+          </section>
+
+          {% if item and delete_url %}
+            <div class="flex justify-end">
+              <c-link href="{{ delete_url }}" hover class="text-sm text-error">{% translate "Delete this reference" %}</c-link>
+            </div>
+          {% endif %}
+        </div>
+
+        {# ---------- the rail: preview, sections, save ---------- #}
+        <aside class="hidden lg:flex flex-col gap-4 sticky top-20" aria-label="{% translate 'Preview and save' %}" data-ref-rail>
+          <section class="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3" data-ref-preview>
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">{% translate "How it will be cited" %}</h2>
+              <select class="select select-xs w-24" x-model="previewStyle" aria-label="{% translate 'Citation style' %}">
+                {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="text-sm leading-relaxed [&_i]:italic break-words min-h-16" x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
+          </section>
+          <nav class="rounded-box border border-base-300 bg-base-100 p-2" aria-label="{% translate 'Sections' %}">
+            <ul class="menu menu-sm w-full p-0">
+              <template x-for="s in [['what','{% translate 'What it is' %}'],['who','{% translate 'Who made it' %}'],['where','{% translate 'Where and when' %}'],['find','{% translate 'Links and identifiers' %}'],['abstract','{% translate 'Abstract and keywords' %}'],['more','{% translate 'More details' %}']]" :key="s[0]">
+                <li><a :href="'#sec-' + s[0]" x-on:click.prevent="s[0] === 'more' && (moreOpen = true); go('sec-' + s[0])" class="flex justify-between">
+                  <span x-text="s[1]"></span>
+                  <span x-show="sectionDone(s[0])" class="text-success"><c-icon name="check" aria-hidden="true" /></span>
+                </a></li>
+              </template>
+            </ul>
+          </nav>
+          <div class="flex flex-col gap-2">
+            <button type="submit" class="btn btn-primary w-full" :disabled="saving" data-ref-save>
+              <span x-show="saving" class="loading loading-spinner loading-sm"></span>
+              {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
+            </button>
+            <div class="flex items-center justify-between text-xs text-base-content/60 px-1">
+              <span x-show="dirty" class="flex items-center gap-1"><span class="status status-warning"></span> {% translate "Unsaved changes" %}</span>
+              <span x-show="!dirty">{% translate "No changes yet" %}</span>
+              <span><c-kbd size="xs" text="Ctrl" /> <c-kbd size="xs" text="S" /></span>
+            </div>
+            <c-button href="{{ cancel_url }}" ghost size="sm" text="{% translate 'Cancel' %}" />
+          </div>
+        </aside>
+      </div>
+
+      {# phone save bar #}
+      <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3" data-ref-savebar>
+        <a href="{{ cancel_url }}" class="btn btn-ghost">{% translate "Cancel" %}</a>
+        <span x-show="dirty" class="status status-warning" aria-label="{% translate 'Unsaved changes' %}"></span>
+        <button type="submit" class="btn btn-primary flex-1" :disabled="saving" data-ref-save-phone>
+          <span x-show="saving" class="loading loading-spinner loading-sm"></span>
+          {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
+        </button>
+      </div>
+    </form>
+
+    {# ---------- dialogs ---------- #}
+    <dialog x-ref="pasteDialog" class="modal modal-bottom sm:modal-middle" data-ref-paste-dialog>
+      <div class="modal-box flex flex-col gap-4">
+        <h3 class="font-semibold text-lg">{% translate "Paste a list of names" %}</h3>
+        <p class="text-sm text-base-content/70">{% translate "One per line, or separated by semicolons or “and”. “Family, Given” and “Given Family” both work." %}</p>
+        <textarea x-ref="pasteArea" class="textarea w-full h-32 font-mono text-sm" x-model="pasteText" placeholder="Vaswani, Ashish; Shazeer, Noam; Parmar, Niki" data-ref-paste-area></textarea>
+        <div class="flex items-center gap-2 text-sm">
+          <label for="paste-role">{% translate "Add them as" %}</label>
+          <select id="paste-role" class="select select-sm w-40" x-model="pasteRole">
+            <template x-for="r in config.roles" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === pasteRole"></option></template>
+          </select>
+        </div>
+        <div x-show="pastePreview.length" class="flex flex-col gap-1">
+          <div class="text-xs text-base-content/60" x-text="pastePreview.length + ' {% translate 'names' %}'"></div>
+          <ol class="flex flex-wrap gap-1.5 max-h-40 overflow-auto" data-ref-paste-preview>
+            <template x-for="(n, i) in pastePreview" :key="i">
+              <li class="badge badge-soft gap-1 h-auto py-1">
+                <template x-if="!n.org"><span><strong x-text="n.family"></strong><span x-show="n.given" x-text="', ' + n.given"></span></span></template>
+                <template x-if="n.org"><span class="italic" x-text="n.literal"></span></template>
+              </li>
+            </template>
+          </ol>
+        </div>
+        <div class="modal-action">
+          <button type="button" class="btn btn-ghost" x-on:click="$refs.pasteDialog.close()">{% translate "Cancel" %}</button>
+          <button type="button" class="btn btn-primary" x-on:click="applyPaste()" :disabled="!pastePreview.length" data-ref-paste-apply x-text="pastePreview.length ? '{% translate 'Add' %} ' + pastePreview.length : '{% translate 'Add' %}'"></button>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+    </dialog>
+
+    <dialog x-ref="nameDialog" class="modal modal-bottom sm:modal-middle" data-ref-name-dialog>
+      <div class="modal-box flex flex-col gap-4">
+        <h3 class="font-semibold text-lg">{% translate "Parts of the name" %}</h3>
+        <template x-if="detailsRow">
+          <div class="flex flex-col gap-3">
+            <p class="text-sm text-base-content/70">{% translate "Only for names that need them. Styles place and sort these parts differently." %}</p>
+            <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle kept with the family name" %}</span><input class="input input-sm w-full" x-model="detailsRow.non_dropping_particle" placeholder="van, de, von"></label>
+            <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle dropped when sorting" %}</span><input class="input input-sm w-full" x-model="detailsRow.dropping_particle" placeholder="de (in Charles de Gaulle)"></label>
+            <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Suffix" %}</span><input class="input input-sm w-full" x-model="detailsRow.suffix" placeholder="Jr., III"></label>
+            <div class="rounded-field bg-base-200 p-3 text-sm"><span class="text-base-content/60">{% translate "Reads as" %}</span> <strong x-text="displayName(detailsRow)"></strong></div>
+          </div>
+        </template>
+        <div class="modal-action"><button type="button" class="btn btn-primary" x-on:click="$refs.nameDialog.close()">{% translate "Done" %}</button></div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+    </dialog>
+
+    {% if item %}
+      <dialog x-ref="refillDialog" class="modal modal-bottom sm:modal-middle" data-ref-refill-dialog>
+        <div class="modal-box sm:max-w-2xl flex flex-col gap-4">
+          <h3 class="font-semibold text-lg">{% translate "Check against the DOI" %}</h3>
+          <div x-show="refill.busy" class="flex items-center gap-2 text-sm"><span class="loading loading-spinner loading-sm"></span> {% translate "Asking the DOI registry…" %}</div>
+          <p x-show="refill.message" class="text-sm text-error" x-text="refill.message"></p>
+          <template x-if="!refill.busy && !refill.message && !refill.rows.length">
+            <div class="alert alert-success alert-soft text-sm"><c-icon name="check" aria-hidden="true" /> {% translate "Everything matches what the registry holds." %}</div>
+          </template>
+          <template x-if="refill.rows.length">
+            <div class="flex flex-col gap-2">
+              <p class="text-sm text-base-content/70">{% translate "The registry differs on these. Empty fields are ticked; choose which others to take." %}</p>
+              <ul class="flex flex-col divide-y divide-base-300 border border-base-300 rounded-box max-h-[55vh] overflow-auto" data-ref-refill-rows>
+                <template x-for="(row, i) in refill.rows" :key="row.kind + row.name">
+                  <li class="p-3">
+                    <label class="flex gap-3 items-start cursor-pointer">
+                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" x-model="row.take">
+                      <div class="min-w-0 flex-1 text-sm flex flex-col gap-1">
+                        <span class="font-medium" x-text="row.label"></span>
+                        <span class="break-words" x-show="row.current"><span class="text-base-content/50">{% translate "Now" %}</span> <span class="line-through decoration-error/50" x-text="row.current.length > 220 ? row.current.slice(0, 220) + '…' : row.current"></span></span>
+                        <span class="break-words"><span class="text-base-content/50" x-text="row.current ? '{% translate 'Registry' %}' : '{% translate 'Add' %}'"></span> <span class="text-success" x-text="row.found.length > 220 ? row.found.slice(0, 220) + '…' : row.found"></span></span>
+                      </div>
+                    </label>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+          <div class="modal-action">
+            <button type="button" class="btn btn-ghost" x-on:click="$refs.refillDialog.close()">{% translate "Close" %}</button>
+            <button type="button" class="btn btn-primary" x-show="refill.rows.length" x-on:click="applyRefill()" :disabled="!refillChosen" data-ref-refill-apply x-text="'{% translate 'Apply' %} ' + refillChosen"></button>
+          </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+      </dialog>
+    {% endif %}
+  </div>
+  {% include "reference_pages/_toasts.html" %}
+{% endblock page.content-wrapper %}

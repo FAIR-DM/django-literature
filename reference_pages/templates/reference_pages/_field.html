@@ -1,0 +1,12 @@
+{# One scalar field, drawn by its name: {{ name_expr }} is the Alpine expression holding it. #}
+<label :for="'field-' + {{ name_expr }}" class="label text-sm font-medium text-base-content mb-1 w-full" x-text="label({{ name_expr }})"></label>
+<template x-if="isLong({{ name_expr }})">
+  <textarea :id="'field-' + {{ name_expr }}" rows="3" class="textarea w-full field-sizing-content min-h-20" x-model="state.fields[{{ name_expr }}]"
+            :class="err('fields.' + {{ name_expr }}) && 'textarea-error'" :data-ref-field="{{ name_expr }}"></textarea>
+</template>
+<template x-if="!isLong({{ name_expr }})">
+  <input type="text" :id="'field-' + {{ name_expr }}" class="input w-full" x-model="state.fields[{{ name_expr }}]" :placeholder="placeholder({{ name_expr }})"
+         :class="err('fields.' + {{ name_expr }}) && 'input-error'" :data-ref-field="{{ name_expr }}" autocomplete="off">
+</template>
+<p x-show="err('fields.' + {{ name_expr }})" class="text-error text-xs mt-1" x-text="err('fields.' + {{ name_expr }})"></p>
+<p x-show="help({{ name_expr }}) && !err('fields.' + {{ name_expr }})" class="text-xs text-base-content/60 mt-1" x-text="help({{ name_expr }})"></p>
