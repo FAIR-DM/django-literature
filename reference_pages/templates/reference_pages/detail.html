@@ -10,6 +10,9 @@
   <div class="flex flex-col gap-8 lg:grid lg:gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
     {# Side column first, so on a phone the citation sits straight under the title. #}
     <aside class="contents lg:flex lg:flex-col lg:gap-5 lg:order-2 lg:sticky lg:top-20" aria-label="{% translate 'Cite and find' %}">
+      <div class="hidden lg:flex flex-col gap-2" data-ref-side-actions>
+        {% include "reference_pages/_detail_actions.html" with stacked=True %}
+      </div>
 
 
       {% if identifiers or object.citation_key %}
@@ -87,22 +90,8 @@
         {% endfor %}
       </p>
     {% endif %}
-    <div class="flex flex-wrap items-center gap-2 pt-2" data-ref-actions>
-      {% if open_link %}
-        <c-button href="{{ open_link.href }}" target="_blank" rel="noopener" variant="primary" icon="external-link" text="{{ open_label }}" data-ref-open />
-      {% endif %}
-      {% if can_edit %}
-        <c-button href="{% url 'literature:item-update' pk=object.pk %}" outline icon="edit" text="{% translate 'Edit' %}" data-ref-edit />
-      {% endif %}
-      <c-dropdown id="ref-more" placement="bottom end" content_class="menu bg-base-100 rounded-box shadow-lg border border-base-300 w-60 p-2 z-20">
-        <c-slot name="button">
-          <button type="button" class="btn btn-ghost btn-square" popovertarget="ref-more" style="anchor-name: --ref-more" aria-label="{% translate 'More actions' %}" data-ref-more><c-icon name="ellipsis" aria-hidden="true" /></button>
-        </c-slot>
-        <li x-data="refCopy(window.location.href, '{% translate 'Link' %}')"><button type="button" x-on:click="copy()" data-ref-copy-link><c-icon name="copy-link" aria-hidden="true" /> {% translate "Copy link to this page" %}</button></li>
-        {% if can_delete %}
-          <li class="mt-1 pt-1 border-t border-base-300"><a href="{% url 'literature:item-delete' pk=object.pk %}" class="text-error" data-ref-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete reference" %}</a></li>
-        {% endif %}
-      </c-dropdown>
+    <div class="lg:hidden flex flex-wrap items-center gap-2 pt-2" data-ref-actions>
+      {% include "reference_pages/_detail_actions.html" with stacked=False %}
     </div>
   </header>
 

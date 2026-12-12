@@ -14,7 +14,7 @@
   {{ editor_errors|json_script:"editor-errors" }}
   {{ editor_config|json_script:"editor-config" }}
   {{ contributor_names|json_script:"editor-names" }}
-  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-0{% endif %}"
+  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-12{% endif %}"
        x-data="refEditor(JSON.parse(document.getElementById('editor-state').textContent), JSON.parse(document.getElementById('editor-errors').textContent), JSON.parse(document.getElementById('editor-config').textContent), { mode: '{{ mode }}', style: '{{ style }}', lookupUrl: '{{ lookup_url }}', createUrl: '{% url 'literature:item-create' %}', pk: {{ item.pk|default:'null' }}, showHelp: {{ show_help_text|yesno:'true,false' }}, names: JSON.parse(document.getElementById('editor-names').textContent) })"
        data-ref-editor>
 
@@ -274,17 +274,19 @@
                     </div>
                   </div>
                   <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'" x-on:click="row.org = !row.org" :aria-pressed="row.org" data-ref-org-toggle
-                            :aria-label="row.org ? '{% translate 'An organisation. Switch to a person' %}' : '{% translate 'A person. Switch to an organisation' %}'"
-                            :title="row.org ? '{% translate 'Switch to a person' %}' : '{% translate 'Switch to an organisation' %}'">
-                      <span x-show="!row.org"><c-icon name="person" aria-hidden="true" /></span><span x-show="row.org" x-cloak><c-icon name="people" aria-hidden="true" /></span>
-                    </button>
-                    <div class="indicator" x-show="!row.org">
+                    {# One menu for the row: move it (the alternative to dragging), its name parts, person or organisation. #}
+                    <div class="indicator">
                       <span class="indicator-item status status-primary" x-show="hasDetails(row)"></span>
-                      <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="openDetails(row)" aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-ref-name-details><c-icon name="ellipsis" aria-hidden="true" /></button>
+                      <button type="button" class="btn btn-ghost btn-xs btn-square" :popovertarget="'rowmenu-' + row.key" :style="'anchor-name: --rowmenu-' + row.key"
+                              :aria-label="'{% translate 'More for' %} ' + (displayName(row) || '{% translate 'this name' %}')" data-ref-row-menu><c-icon name="ellipsis" aria-hidden="true" /></button>
+                      <ul class="dropdown dropdown-end menu menu-sm w-56 rounded-box bg-base-100 shadow-lg border border-base-300 p-2" popover :id="'rowmenu-' + row.key" :style="'position-anchor: --rowmenu-' + row.key" data-ref-row-menu-list>
+                        <li><button type="button" :disabled="!canMove(i, -1)" :class="!canMove(i, -1) && 'menu-disabled'" x-on:click="moveContributor(i, -1); $el.closest('[popover]').hidePopover()" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /> {% translate "Move up" %}</button></li>
+                        <li><button type="button" :disabled="!canMove(i, 1)" :class="!canMove(i, 1) && 'menu-disabled'" x-on:click="moveContributor(i, 1); $el.closest('[popover]').hidePopover()" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /> {% translate "Move down" %}</button></li>
+                        <li x-show="!row.org"><button type="button" x-on:click="$el.closest('[popover]').hidePopover(); openDetails(row)" data-ref-name-details><c-icon name="person" aria-hidden="true" /> {% translate "Particles and suffix" %}<span x-show="hasDetails(row)" class="status status-primary ms-auto"></span></button></li>
+                        <li><button type="button" x-on:click="row.org = !row.org; $el.closest('[popover]').hidePopover()" data-ref-org-toggle>
+                          <c-icon name="people" aria-hidden="true" /> <span x-text="row.org ? '{% translate 'Make it a person' %}' : '{% translate 'Make it an organisation' %}'"></span></button></li>
+                      </ul>
                     </div>
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)" aria-label="{% translate 'Move up' %}" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)" aria-label="{% translate 'Move down' %}" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
                     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)" aria-label="{% translate 'Remove' %}" data-ref-remove-contributor><c-icon name="trash" aria-hidden="true" /></button>
                   </div>
                 </li>
@@ -482,8 +484,8 @@
               <span><c-kbd size="xs" text="Ctrl" /> <c-kbd size="xs" text="S" /></span>
             </div>
             <div class="flex items-center gap-2 mt-1">
-              {% if item and delete_url %}<a href="{{ delete_url }}" class="btn btn-sm btn-ghost text-error flex-1" data-ref-rail-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete" %}</a>{% endif %}
               <a href="{{ cancel_url }}" class="btn btn-sm btn-ghost flex-1" data-ref-rail-cancel>{% translate "Cancel" %}</a>
+              {% if item and delete_url %}<a href="{{ delete_url }}" class="btn btn-sm btn-ghost text-error flex-1" data-ref-rail-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete" %}</a>{% endif %}
             </div>
           </div>
         </aside>

@@ -11,9 +11,8 @@
         <input type="search" name="q" value="{{ q }}" placeholder="{% blocktranslate with k=info.title|lower %}Search {{ k }}{% endblocktranslate %}" aria-label="{% translate 'Search' %}" data-ref-venue-search></label>
       <button class="btn btn-neutral">{% translate "Search" %}</button>
     </form>
-    <div class="flex items-center justify-between text-sm text-base-content/70">
+    <div class="text-sm text-base-content/70">
       <span>{% blocktranslate count n=total %}{{ n }} found{% plural %}{{ n }} found{% endblocktranslate %}</span>
-      <a class="link link-primary" href="{% url 'refpages-'|add:other|add:'s' %}">{% if other == "journal" %}{% translate "Journals" %}{% else %}{% translate "Publishers" %}{% endif %} &rarr;</a>
     </div>
     {% if venues %}
       <ul class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300" data-ref-venue-list>

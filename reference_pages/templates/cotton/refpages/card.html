@@ -13,6 +13,7 @@
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
       {% include "reference_pages/_type_badge.html" with type=item.type label=item.get_type_display %}
       {% if item.year %}<span class="sm:hidden font-medium tabular-nums">{{ item.year }}</span>{% endif %}
+      {% if item.citation_key %}<code class="text-xs text-base-content/60 bg-base-200 rounded px-1.5 py-0.5" title="{% translate 'Citation key' %}" data-ref-card-key>{{ item.citation_key }}</code>{% endif %}
       {% for r in roles %}{% if r != "author" %}<span class="badge badge-sm badge-outline">{% if r == "editor" %}{% translate "Editor" %}{% elif r == "translator" %}{% translate "Translator" %}{% else %}{{ r|capfirst }}{% endif %}</span>{% endif %}{% endfor %}
     </div>
     <h3 class="font-serif text-lg leading-snug font-semibold break-words">

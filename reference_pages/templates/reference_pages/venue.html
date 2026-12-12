@@ -38,7 +38,7 @@
           </ul>
         </section>
       {% endif %}
-      {% translate "Frequent contributors" as t %}{% translate "Search contributors" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=people_url placeholder=ph data_attr="data-ref-venue-people" %}
+      {% translate "Contributors" as t %}{% translate "Search contributors" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=people_url placeholder=ph data_attr="data-ref-venue-people" %}
       {% if other_count %}{% include "reference_pages/_side_picker.html" with title=other_info.title url=others_url placeholder="Search" row_class="" data_attr="data-ref-venue-others" %}{% endif %}
     </div>
   </c-mvp.page.side>

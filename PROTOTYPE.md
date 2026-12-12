@@ -111,11 +111,14 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 - A title block: the kind of reference and year, the title in a serif face, the full byline with
   every name linked (the first eight, then "and 33 more"), other roles under it ("Translated by",
   "Edited by"), and where it appeared on one line.
-- Actions beside it: "Read online", "Edit", and a menu (horizontal dots, as every action menu
-  in the prototype) holding "Copy link" and "Delete reference".
+- Four actions as plain buttons, no menu: "Read online", "Edit", "Copy link" and "Delete". On a
+  wide screen they are stacked at the top of the sidebar; on a phone they are a row under the
+  title (`_detail_actions.html`). Menus use horizontal dots wherever the prototype has one.
 - A preview bar along the foot of the window, the same as the editor's (`_preview_bar.html`): the
   citation in a chosen style with Copy, and the in-text form with its own copy button. It is the
-  only place to copy a citation. The header folds it.
+  only place to copy a citation. The header folds it, and the browser remembers whether it is
+  open or folded across pages and reloads (local storage; it is layout, not something stored for
+  the person).
 - "Complete this record", for editors only: what a reference of this kind usually holds and this
   one lacks, each as a button that opens the editor on that field (`#field-page`,
   `#identifier-DOI`, `#date-accessed`, `#contributors-editor`).
@@ -140,7 +143,7 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 - A rail beside it on a wide screen: the sections with a tick for each one filled, and Save with
   an unsaved-changes marker and Ctrl+S.
 - The page title sits above the form and the rail, so the rail starts level with the first card.
-- The rail ends with a large Save, then Delete and Cancel side by side. Delete stays at the foot of
+- The rail ends with a large Save, then Cancel and Delete side by side, Cancel first. Delete stays at the foot of
   the form on a phone, where there is no rail.
 - The live citation sits in a bar along the foot of the window, the bar itself full width and its
   content in the form's column. It is called "Preview"; pressing anywhere on its header opens or
@@ -164,6 +167,12 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   focused. A new row joins the end of its role's group, so a third author lands under the second.
   The roles each type offers are this prototype's own table (`layout.py` `TYPE_ROLES`, all 45
   types, from the CSL role definitions; a thesis credits its author alone).
+- Each row holds the drag handle (wide screens), the role, the names, one menu (horizontal dots)
+  and remove. The menu holds Move up, Move down, Particles and suffix, and Make it a person or an
+  organisation; a dot on it marks a row with particles or a suffix. Up and down stay, in the menu:
+  WCAG 2.2 success criterion 2.5.7 (Dragging Movements, level AA) asks for a way to reorder with a
+  single pointer and no drag, and keyboard moves on the handle do not meet it. Moving them into
+  the menu frees the row's width.
 - Rows stay grouped by role. A thin line separates one group from the next, move up and down stop
   at the group's edge, dragging only lands within the group, and changing a row's role moves it to
   the end of that role's group.
@@ -192,13 +201,17 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   buttons to change it, "Preview the import" and "Import without a preview". Beside it, how to get
   the file out of Zotero, Mendeley, EndNote and Google Scholar, and a link to the add page for one
   or two references.
-- Preview: four counts (will be added, may already be in the catalogue, skipped, can't be read)
-  that filter the list when pressed; each entry shown as its reference (title, names, year, journal)
+- Review import (title and breadcrumb): four counts, "N new", "N flagged", "N skipped",
+  "N errors", that filter the list when pressed (pointer cursor), then "14 entries"; each entry shown as its reference (title, names, year, journal)
   rather than its citation key, with the reason when it can't be read and a link to the
   reference the catalogue already holds; a bar at the foot with "Add N references" and "Choose
   another file".
-- Each flagged entry has a "Leave out" tick, on by default; a bar says how many will be left out,
-  with "Review them", "Leave all out" and "Add them all". "Add N references" counts what will
+- Each entry's badge reads New, Skipped or Error. A flagged entry has a tick beside its badge, on
+  by default: ticked it reads Skipped and shows "Already in the catalogue: …"; unticked it reads New
+  and the note goes. An alert with a title ("3 of 3 possible duplicates will be skipped") holds
+  "Review them", "Skip them all" and "Add them all" at its start. The title is drawn by hand with
+  the markup daisy-cotton's `c-alert` gains from its next release (its `title` prop is merged but
+  not released); the port uses the prop. "Add N references" counts what will
   really be added, and confirming leaves the ticked entries out (`ImportConfirmView`, which skips
   them by position while the rest import as before) and says how many were left out.
 - Finished (import without a preview): the same list, each entry linking to what was made.
@@ -220,18 +233,22 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 - A heading with the name's initials (or an organisation mark), the name, and how many references
   over which years.
 - The filters in a toolbar of django-mvp-forms toolbar dropdowns (`reference_pages/filters.py`,
-  `ReferenceFilterSet`): the search box, then Type (a searchable list that stays open, counted),
-  Year (From and To) and Language (a searchable list that stays open), each behind a button with
-  Apply and Clear, as the toolbar dropdown's documentation recommends for Tom Select. The journal and
-  publisher pages use the same toolbar.
+  `ReferenceFilterSet`), full-size buttons in line with the search: the search and its button
+  joined (`Join` with a `StrictButton`); Type and Language as ticks listing only the values the
+  references on the page hold, each with its count; Year as From – To in one joined row (`Join`
+  with `HTML("–")`), placeholders and no labels. Each opens a panel with Apply and Clear. The
+  journal and publisher pages use the same toolbar. (A Tom Select list was tried for Type and
+  Language and set aside: with the handful of values a contributor or journal has, a search box
+  over a short list was more control than the choice needs.)
 - A sidebar: "Credited as" with counts, "Reference types" as bars, "Frequent co-contributors" and
-  "Published in" as django-mvp nav pickers (searchable, "Show more"), fed by one JSON view
+  "Published in" ("Co-contributors" on the contributor page, "Contributors" on a journal or
+  publisher page) as django-mvp nav pickers (searchable, "Show more"), fed by one JSON view
   (`FacetsView`, `/catalogue/x/facets/`). No Add button. When other name
   records have exactly the same spelling it says so, and "Include their references" widens the
   list to them; names are still never merged.
 - References as a new card (`templates/cotton/refpages/card.html`, `<c-refpages.card>`), used by
   every list of references: the contributor, journal and publisher pages, the catalogue's card
-  list and the reference page's related lists: year at
+  list and the reference page's related lists. It shows the citation key beside the type: year at
   the side, type badge, any role other than author as a badge, the title in the serif reading
   face, the names with this contributor in bold (named even when past the sixth, "name 12"),
   where it appeared, two lines of abstract, and a DOI link. The whole card opens the reference.
@@ -305,8 +322,8 @@ as `editor.user` and as `regular.user`.
 | Add, by hand | `/catalogue/add/?type=thesis` | Thesis labels and placeholders |
 | Add, by hand, event | `/catalogue/add/?type=event` | Chair and Organizer buttons, no Author |
 | Import, start | `/catalogue/import/` | Drop zone, format buttons |
-| Import, preview | `/catalogue/import/` with `demo/seed/batch-import-sample.bib` | 13 entries: 8 new, 3 flagged (DOI as a link, DOI, exact title), 1 near-duplicate exact matching misses, 1 unreadable |
-| Journals | `/catalogue/journals/`, then Earth System Science Data | Index, journal page, pickers |
+| Import, review | `/catalogue/import/` with `demo/seed/batch-import-sample.bib` | 13 entries and a comment: 8 new, 3 flagged (DOI as a link, DOI, exact title), 1 near-duplicate exact matching misses, 1 error (a place of publication too long to store) |
+| Journals | `/catalogue/journals/`, then Earth System Science Data | Index (no link across to publishers), journal page, pickers |
 | Publishers | `/catalogue/publishers/` | Index, publisher page |
 | Contributor | Lena Larsen (credited on two references, 12th of 41 on one) | Sidebar, toolbar, cards, bold name past the sixth |
 
@@ -342,6 +359,13 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 - 2026-12-12: Journals and publishers get pages, without models, addressed by a query parameter.
 - 2026-12-12: Contributor sidebar: "Frequent co-contributors" and "Published in", as nav pickers with search; no Add button.
 - 2026-12-12: Filters use django-mvp-forms toolbar dropdowns: a year range, Tom Select lists that stay open.
+- 2026-12-12: Editor: space under the last card; Cancel before Delete; no up and down buttons on rows (kept in a row menu for WCAG 2.5.7).
+- 2026-12-12: The preview bar remembers whether it is open.
+- 2026-12-12: Reference page: no actions menu; Read online, Edit, Copy link and Delete as buttons, stacked at the top of the sidebar on a wide screen, a row on a phone.
+- 2026-12-12: Filters: full-size buttons, a joined search, Year as one joined From – To row; Type and Language without Tom Select.
+- 2026-12-12: The card shows the citation key. "Co-contributors", not "Frequent co-contributors".
+- 2026-12-12: No link across between the journals and publishers indexes.
+- 2026-12-12: Import: "Review import"; counts "new", "flagged", "skipped", "errors", in line and clickable-looking; "N entries" alone; badges New / Skipped beside the tick, the duplicate note hidden once unticked; the alert's buttons at its start.
 - 2026-12-12: Exact DOI and title matching is enough for now; looser matching is https://github.com/FAIR-DM/django-literature/issues/214.
 
 ## Faked or skipped

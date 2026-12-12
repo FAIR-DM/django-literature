@@ -42,7 +42,7 @@
           </ul>
         </section>
       {% endif %}
-      {% if together %}{% translate "Frequent co-contributors" as t %}{% translate "Search co-contributors" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=people_url placeholder=ph data_attr="data-ref-contributor-together" %}{% endif %}
+      {% if together %}{% translate "Co-contributors" as t %}{% translate "Search co-contributors" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=people_url placeholder=ph data_attr="data-ref-contributor-together" %}{% endif %}
       {% if venues %}{% translate "Published in" as t %}{% translate "Search journals" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=journals_url placeholder=ph row_class="italic" data_attr="data-ref-contributor-venues" %}{% endif %}
       {% if same_spelling_count %}
         <section class="rounded-box border border-info/40 bg-info/5 p-4 text-sm flex flex-col gap-2" data-ref-same-spelling>

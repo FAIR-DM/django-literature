@@ -116,6 +116,18 @@
     window.dispatchEvent(new CustomEvent("refpages-toast", { detail: message }));
   }
 
+  // Whether the preview bar is open is remembered in the browser, across pages and reloads.
+  // It is how the page is laid out, not something a person has stored, so it stays local.
+  const PREVIEW_KEY = "refpages.preview.open";
+  window.refPreviewOpen = function () {
+    const saved = localStorage.getItem(PREVIEW_KEY);
+    if (saved === null) return window.innerWidth >= 1024;
+    return saved === "1";
+  };
+  window.refPreviewRemember = function (open) {
+    localStorage.setItem(PREVIEW_KEY, open ? "1" : "0");
+  };
+
   window.refCite = { format: format, exportAs: exportAs, copyRich: copyRich, download: download, toast: toast, loadEngine: loadEngine };
 
   document.addEventListener("alpine:init", function () {

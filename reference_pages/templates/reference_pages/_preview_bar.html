@@ -6,9 +6,9 @@
   mode "editor": reads the editor's state. mode "detail": formats the stored reference itself.
 {% endcomment %}
 <c-layout.footer class="sticky bottom-0 z-30">
-  <div {% if mode == "editor" %}x-data="{ open: window.innerWidth >= 1024, get ed() { return Alpine.$data(document.querySelector('[data-ref-editor]')) } }" x-show="ed.mode === 'edit'"
+  <div {% if mode == "editor" %}x-data="{ open: refPreviewOpen(), get ed() { return Alpine.$data(document.querySelector('[data-ref-editor]')) } }" x-show="ed.mode === 'edit'" x-init="$watch('open', v => refPreviewRemember(v))"
        {% else %}x-data="refCiteCard(JSON.parse(document.getElementById('ref-csl').textContent), '{{ style }}', {{ style_names_json|default:'{}' }}, '{% url 'reference_pages:cite-style' %}', '{{ csrf_token }}', '{{ object.citation_key|escapejs }}')"
-       x-init="open = window.innerWidth >= 1024" x-on:refpages-export.window="exportFile($event.detail)"{% endif %}
+       x-init="open = refPreviewOpen(); $watch('open', v => refPreviewRemember(v))" x-on:refpages-export.window="exportFile($event.detail)"{% endif %}
        class="border-t border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)]" data-ref-preview-bar>
     <div class="container mx-auto px-4 {% if mode == 'editor' %}lg:max-w-[calc(46rem+20rem+2rem)]{% endif %} pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
       <div class="flex items-center gap-3 cursor-pointer select-none py-0.5" role="button" tabindex="0"
