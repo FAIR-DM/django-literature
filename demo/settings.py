@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "demo",
+    # Prototype: the redesigned reference page and editor (PROTOTYPE.md).
+    "reference_pages",
     # The front end, wired as docs/ui/installation.md documents (FS-007).
     "literature",
     "django.contrib.sites",

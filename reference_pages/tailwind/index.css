@@ -1,0 +1,6 @@
+/* Classes the prototype's templates and scripts write. */
+@source "..";
+@source not "../static/reference_pages/vendor";
+@source inline("text-{primary,secondary,accent,info,neutral,warning,error}");
+@source inline("bg-{primary,secondary,accent,info,neutral,warning,error}/10");
+@source inline("border-{primary,secondary,accent,info,neutral,warning,error}/30");
