@@ -112,8 +112,9 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   every name linked (the first eight, then "and 33 more"), other roles under it ("Translated by",
   "Edited by"), and where it appeared on one line.
 - Four actions as plain buttons, no menu: "Read online", "Edit", "Copy link" and "Delete". On a
-  wide screen they are stacked at the top of the sidebar; on a phone they are a row under the
-  title (`_detail_actions.html`). Menus use horizontal dots wherever the prototype has one.
+  wide screen the sidebar reads: "Find it" with "Read online" as its primary button, then
+  "Export", then Edit, Copy link and Delete as one row of small buttons under a thin line. On a
+  phone they are a row under the title (`_detail_actions.html`). Menus use horizontal dots wherever the prototype has one.
 - A preview bar along the foot of the window, the same as the editor's (`_preview_bar.html`): the
   citation in a chosen style with Copy, and the in-text form with its own copy button. It is the
   only place to copy a citation. The header folds it, and the browser remembers whether it is
@@ -167,12 +168,10 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   focused. A new row joins the end of its role's group, so a third author lands under the second.
   The roles each type offers are this prototype's own table (`layout.py` `TYPE_ROLES`, all 45
   types, from the CSL role definitions; a thesis credits its author alone).
-- Each row holds the drag handle (wide screens), the role, the names, one menu (horizontal dots)
-  and remove. The menu holds Move up, Move down, Particles and suffix, and Make it a person or an
-  organisation; a dot on it marks a row with particles or a suffix. Up and down stay, in the menu:
-  WCAG 2.2 success criterion 2.5.7 (Dragging Movements, level AA) asks for a way to reorder with a
-  single pointer and no drag, and keyboard moves on the handle do not meet it. Moving them into
-  the menu frees the row's width.
+- Each row holds the drag handle (wide screens), the role, the names, then inline: person or
+  organisation, particles and suffix (a dot when set), move up, move down, remove. Up and down are
+  needed for accessibility: WCAG 2.2 success criterion 2.5.7 (Dragging Movements, level AA) asks
+  for a way to reorder with a single pointer and no drag.
 - Rows stay grouped by role. A thin line separates one group from the next, move up and down stop
   at the group's edge, dragging only lands within the group, and changing a row's role moves it to
   the end of that role's group.
@@ -359,9 +358,9 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 - 2026-12-12: Journals and publishers get pages, without models, addressed by a query parameter.
 - 2026-12-12: Contributor sidebar: "Frequent co-contributors" and "Published in", as nav pickers with search; no Add button.
 - 2026-12-12: Filters use django-mvp-forms toolbar dropdowns: a year range, Tom Select lists that stay open.
-- 2026-12-12: Editor: space under the last card; Cancel before Delete; no up and down buttons on rows (kept in a row menu for WCAG 2.5.7).
+- 2026-12-12: Editor: space under the last card; Cancel before Delete. Row controls stay inline as they were, up and down included (needed for WCAG 2.5.7); a row menu was tried and rejected.
 - 2026-12-12: The preview bar remembers whether it is open.
-- 2026-12-12: Reference page: no actions menu; Read online, Edit, Copy link and Delete as buttons, stacked at the top of the sidebar on a wide screen, a row on a phone.
+- 2026-12-12: Reference page: no actions menu; Read online, Edit, Copy link and Delete as buttons, a row on a phone. On a wide screen the stack at the top of the sidebar was replaced: Read online heads Find it, Export follows, and Edit, Copy link and Delete sit in a small row at the end.
 - 2026-12-12: Filters: full-size buttons, a joined search, Year as one joined From – To row; Type and Language without Tom Select.
 - 2026-12-12: The card shows the citation key. "Co-contributors", not "Frequent co-contributors".
 - 2026-12-12: No link across between the journals and publishers indexes.

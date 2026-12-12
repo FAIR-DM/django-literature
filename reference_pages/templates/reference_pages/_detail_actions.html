@@ -1,15 +1,15 @@
 {% load i18n %}
 {# The reference's actions: a row under the title on a phone, a stack at the top of the sidebar on a wide screen. #}
-{% if open_link %}
+{% if open_link and not stacked %}
   <a href="{{ open_link.href }}" target="_blank" rel="noopener" class="btn btn-primary {% if stacked %}w-full{% endif %}" {% if not stacked %}data-ref-open{% else %}data-ref-open-side{% endif %}><c-icon name="external-link" aria-hidden="true" /> {% translate "Read online" %}</a>
 {% endif %}
 {% if can_edit %}
-  <a href="{% url 'literature:item-update' pk=object.pk %}" class="btn btn-outline {% if stacked %}w-full{% endif %}" {% if not stacked %}data-ref-edit{% else %}data-ref-edit-side{% endif %}><c-icon name="edit" aria-hidden="true" /> {% translate "Edit" %}</a>
+  <a href="{% url 'literature:item-update' pk=object.pk %}" class="btn btn-outline {% if stacked %}btn-sm flex-1 whitespace-nowrap px-2{% endif %}" {% if not stacked %}data-ref-edit{% else %}data-ref-edit-side{% endif %}><c-icon name="edit" aria-hidden="true" /> {% translate "Edit" %}</a>
 {% endif %}
-<button type="button" class="btn btn-outline {% if stacked %}w-full{% endif %}" x-data="refCopy(window.location.href, '{% translate 'Link' %}')" x-on:click="copy()" {% if not stacked %}data-ref-copy-link{% else %}data-ref-copy-link-side{% endif %}>
+<button type="button" class="btn btn-outline {% if stacked %}btn-sm flex-1 whitespace-nowrap px-2{% endif %}" x-data="refCopy(window.location.href, '{% translate 'Link' %}')" x-on:click="copy()" {% if not stacked %}data-ref-copy-link{% else %}data-ref-copy-link-side{% endif %}>
   <span x-show="!done" class="inline-flex items-center gap-2"><c-icon name="copy-link" aria-hidden="true" /> {% translate "Copy link" %}</span>
   <span x-show="done" x-cloak class="inline-flex items-center gap-2"><c-icon name="check" aria-hidden="true" /> {% translate "Copied" %}</span>
 </button>
 {% if can_delete %}
-  <a href="{% url 'literature:item-delete' pk=object.pk %}" class="btn btn-ghost text-error {% if stacked %}w-full{% endif %}" {% if not stacked %}data-ref-delete{% else %}data-ref-delete-side{% endif %}><c-icon name="delete" aria-hidden="true" /> {% translate "Delete" %}</a>
+  <a href="{% url 'literature:item-delete' pk=object.pk %}" class="btn {% if stacked %}btn-sm flex-1 whitespace-nowrap px-2{% endif %} btn-ghost text-error" {% if not stacked %}data-ref-delete{% else %}data-ref-delete-side{% endif %}><c-icon name="delete" aria-hidden="true" /> {% translate "Delete" %}</a>
 {% endif %}

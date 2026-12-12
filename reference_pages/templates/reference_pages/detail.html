@@ -10,14 +10,13 @@
   <div class="flex flex-col gap-8 lg:grid lg:gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
     {# Side column first, so on a phone the citation sits straight under the title. #}
     <aside class="contents lg:flex lg:flex-col lg:gap-5 lg:order-2 lg:sticky lg:top-20" aria-label="{% translate 'Cite and find' %}">
-      <div class="hidden lg:flex flex-col gap-2" data-ref-side-actions>
-        {% include "reference_pages/_detail_actions.html" with stacked=True %}
-      </div>
+
 
 
       {% if identifiers or object.citation_key %}
         <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" data-ref-identifiers>
-          <h2 class="text-lg font-semibold leading-tight mb-2">{% translate "Find it" %}</h2>
+          <h2 class="text-base font-semibold leading-tight mb-2">{% translate "Find it" %}</h2>
+          {% if open_link %}<a href="{{ open_link.href }}" target="_blank" rel="noopener" class="hidden lg:flex btn btn-primary w-full mb-2" data-ref-open-side><c-icon name="external-link" aria-hidden="true" /> {% translate "Read online" %}</a>{% endif %}
           <ul class="flex flex-col divide-y divide-base-300">
             {% for ident in identifiers %}
               <li class="flex items-center gap-2 py-2" x-data="refCopy('{{ ident.value|escapejs }}', '{{ ident.type }}')">
@@ -41,7 +40,7 @@
         </section>
       {% endif %}
       <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" id="cite" data-ref-cite aria-labelledby="export-h">
-        <h2 id="export-h" class="text-lg font-semibold leading-tight mb-1">{% translate "Export" %}</h2>
+        <h2 id="export-h" class="text-base font-semibold leading-tight mb-1">{% translate "Export" %}</h2>
         <p class="text-xs text-base-content/60 mb-3">{% translate "For a reference manager" %}</p>
         <c-join class="w-full">
           <button type="button" class="btn btn-sm join-item flex-1" x-data x-on:click="$dispatch('refpages-export', 'bibtex')" data-ref-export="bibtex">BibTeX</button>
@@ -49,6 +48,9 @@
           <button type="button" class="btn btn-sm join-item flex-1" x-data x-on:click="$dispatch('refpages-export', 'csl')" data-ref-export="csl">CSL JSON</button>
         </c-join>
       </section>
+      <div class="hidden lg:flex lg:order-last flex-wrap gap-2 pt-3 border-t border-base-300" data-ref-side-actions>
+        {% include "reference_pages/_detail_actions.html" with stacked=True %}
+      </div>
     </aside>
 
     <div class="contents lg:flex lg:flex-col lg:gap-8 lg:order-1 lg:min-w-0">
