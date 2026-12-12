@@ -1,0 +1,8 @@
+{# Short confirmations for copies and downloads, read out politely. #}
+<div x-data="refToasts" class="toast toast-center toast-bottom z-50 pointer-events-none" role="status" aria-live="polite">
+  <template x-for="t in items" :key="t.id">
+    <div class="alert alert-success shadow-lg py-2 px-4 text-sm pointer-events-auto">
+      <c-icon name="check" aria-hidden="true" /><span x-text="t.text"></span>
+    </div>
+  </template>
+</div>
