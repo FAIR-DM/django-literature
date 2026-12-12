@@ -1,0 +1,40 @@
+{% load i18n refpages %}
+{# @description One reference as a card in a list: year and type at the side, the title in the reading face, the names with the given contributors in bold, where it appeared, the start of the abstract, and its DOI. The whole card opens the reference. #}
+{# @prop item:text | description:"The literature.models.Item; prefetch item_names__name, item_dates and item_identifiers." #}
+{# @prop highlight:text | description:"Name primary keys to set in bold, such as the contributor whose page this is." #}
+{# @prop roles:text | description:"Roles the highlighted contributor holds on this reference; anything but author is shown as a badge." #}
+{# @prop abstract:boolean | default:True | description:"Show the first two lines of the abstract." #}
+<c-vars item highlight=None roles=None abstract=True />
+<article class="group relative rounded-box border border-base-300 bg-base-100 p-4 flex gap-4 transition hover:border-primary/50 hover:shadow-sm focus-within:border-primary/60" data-ref-card>
+  <div class="hidden sm:flex flex-col items-center w-14 shrink-0 pt-0.5 gap-1.5 text-center">
+    {% if item.year %}<span class="text-lg font-semibold tabular-nums leading-none">{{ item.year }}</span>{% elif item.status %}<span class="text-xs font-medium text-warning leading-tight">{{ item.status }}</span>{% endif %}
+  </div>
+  <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      {% include "reference_pages/_type_badge.html" with type=item.type label=item.get_type_display %}
+      {% if item.year %}<span class="sm:hidden font-medium tabular-nums">{{ item.year }}</span>{% endif %}
+      {% for r in roles %}{% if r != "author" %}<span class="badge badge-sm badge-outline">{% if r == "editor" %}{% translate "Editor" %}{% elif r == "translator" %}{% translate "Translator" %}{% else %}{{ r|capfirst }}{% endif %}</span>{% endif %}{% endfor %}
+    </div>
+    <h3 class="font-serif text-lg leading-snug font-semibold break-words">
+      <a href="{{ item.get_absolute_url }}" class="link link-hover after:absolute after:inset-0 after:rounded-box">{{ item.title|default:item.citation_key }}</a>
+    </h3>
+    {% with names=item.authors|default:item.editors %}
+      {% if names %}
+        <p class="text-sm leading-relaxed break-words">
+          {% for name in names|slice:":6" %}<a href="{% url 'literature:contributor-detail' pk=name.pk %}" class="relative z-10 link link-hover {% if name.pk in highlight %}font-semibold text-base-content{% else %}text-base-content/80{% endif %}">{{ name|name_text }}</a>{% if not forloop.last %}<span class="text-base-content/40">, </span>{% endif %}{% endfor %}{% for pos, name in names|highlighted_after:highlight %}<span class="text-base-content/40"> … </span><a href="{% url 'literature:contributor-detail' pk=name.pk %}" class="relative z-10 link link-hover font-semibold">{{ name|name_text }}</a> <span class="text-xs text-base-content/50">({% blocktranslate %}name {{ pos }}{% endblocktranslate %})</span>{% endfor %}{% if names|length > 6 %} <span class="text-base-content/60">{% blocktranslate count n=names|length|add:"-6" %}and {{ n }} more{% plural %}and {{ n }} more{% endblocktranslate %}</span>{% endif %}
+        </p>
+      {% endif %}
+    {% endwith %}
+    {% if item.container_title or item.publisher %}
+      <p class="text-sm text-base-content/70 break-words">
+        {% if item.container_title %}<span class="italic">{{ item.container_title }}</span>{% if item.volume %}, {{ item.volume }}{% if item.issue %}({{ item.issue }}){% endif %}{% endif %}{% if item.page %}, {{ item.page }}{% endif %}{% elif item.publisher %}{{ item.publisher }}{% endif %}
+      </p>
+    {% endif %}
+    {% if abstract and item.abstract %}<p class="text-sm text-base-content/60 line-clamp-2 max-w-prose">{{ item.abstract }}</p>{% endif %}
+  </div>
+  {% if item.doi_url %}
+    <div class="hidden md:flex items-start shrink-0">
+      <a href="{{ item.doi_url }}" target="_blank" rel="noopener" class="relative z-10 btn btn-ghost btn-xs gap-1 text-primary" aria-label="{% translate 'Open the DOI' %}"><c-icon name="external-link" aria-hidden="true" /> DOI</a>
+    </div>
+  {% endif %}
+</article>

@@ -1,0 +1,83 @@
+{% extends "list_view.html" %}
+{% load i18n %}
+{% block page.title %}
+  <header class="flex items-center gap-4 pb-1" data-ref-contributor-head>
+    <div class="avatar avatar-placeholder shrink-0">
+      <div class="w-14 md:w-16 rounded-full bg-primary/10 text-primary">
+        {% if is_org %}<span class="text-2xl"><c-icon name="people" aria-hidden="true" /></span>{% else %}<span class="text-xl font-semibold">{{ initials }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="min-w-0 flex flex-col gap-0.5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{% if is_org %}{% translate "Organisation" %}{% else %}{% translate "Contributor" %}{% endif %}</div>
+      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight break-words">{{ display_name }}</h1>
+      <p class="text-sm text-base-content/70">
+        {% blocktranslate count n=reference_count %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}{% if first_year %} &middot; {% if first_year == last_year %}{{ first_year }}{% else %}{{ first_year }}–{{ last_year }}{% endif %}{% endif %}
+      </p>
+    </div>
+    <div class="ms-auto shrink-0">
+      {% if directory.create_url %}<c-button href="{{ directory.create_url }}" size="sm" variant="primary" icon="plus" text="{% translate 'Add' %}" />{% endif %}
+    </div>
+  </header>
+{% endblock page.title %}
+{% block page.side %}
+  <c-mvp.page.side label="{% translate 'About this contributor' %}" id="contributor-side" width="lg" breakpoint="lg" collapse="stack" align="title">
+    <div class="flex flex-col gap-4" data-ref-contributor-side>
+      {% if roles %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="roles-h">
+          <h2 id="roles-h" class="text-sm font-semibold mb-2">{% translate "Credited as" %}</h2>
+          <ul class="flex flex-wrap gap-2">
+            {% for r in roles %}<li class="badge badge-soft gap-1">{{ r.label }} <span class="tabular-nums text-base-content/60">{{ r.count }}</span></li>{% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+      {% if types %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="types-h" data-ref-contributor-types>
+          <h2 id="types-h" class="text-sm font-semibold mb-3">{% translate "Reference types" %}</h2>
+          <ul class="flex flex-col gap-2">
+            {% for t in types %}
+              <li class="text-sm">
+                <div class="flex justify-between gap-2"><span>{{ t.label }}</span><span class="tabular-nums text-base-content/60">{{ t.count }}</span></div>
+                <progress class="progress progress-{{ t.variant }} h-1.5 w-full" value="{{ t.percent }}" max="100" aria-label="{{ t.label }}"></progress>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+      {% if together %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="with-h" data-ref-contributor-together>
+          <h2 id="with-h" class="text-sm font-semibold mb-2">{% translate "Often credited with" %}</h2>
+          <ul class="flex flex-col">
+            {% for p in together %}
+              <li class="flex items-center justify-between gap-2 py-1 text-sm">
+                <a href="{{ p.url }}" class="link link-hover truncate">{{ p.name }}</a>
+                <span class="tabular-nums text-base-content/60 shrink-0" title="{% translate 'references together' %}">{{ p.count }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+      {% if venues %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="venues-h" data-ref-contributor-venues>
+          <h2 id="venues-h" class="text-sm font-semibold mb-2">{% translate "Published most in" %}</h2>
+          <ul class="flex flex-col">
+            {% for v in venues %}
+              <li class="flex items-center justify-between gap-2 py-1 text-sm">
+                <span class="italic truncate">{{ v.name }}</span><span class="tabular-nums text-base-content/60 shrink-0">{{ v.count }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+      {% if same_spelling_count %}
+        <section class="rounded-box border border-info/40 bg-info/5 p-4 text-sm flex flex-col gap-2" data-ref-same-spelling>
+          <p>{% blocktranslate count n=same_spelling_count %}{{ n }} other name record has exactly this spelling. It may or may not be the same person.{% plural %}{{ n }} other name records have exactly this spelling. They may or may not be the same person.{% endblocktranslate %}</p>
+          {% if including_same %}
+            <a class="link link-primary" href="?" data-ref-same-off>{% translate "Show this record's references only" %}</a>
+          {% else %}
+            <a class="link link-primary" href="?same=1" data-ref-same-on>{% translate "Include their references" %}</a>
+          {% endif %}
+        </section>
+      {% endif %}
+    </div>
+  </c-mvp.page.side>
+{% endblock page.side %}
