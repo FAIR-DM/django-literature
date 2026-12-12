@@ -236,7 +236,12 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   joined (`Join` with a `StrictButton`); Type and Language as ticks listing only the values the
   references on the page hold, each with its count; Year as From – To in one joined row (`Join`
   with `HTML("–")`), placeholders and no labels. Each opens a panel with Apply and Clear. The
-  journal and publisher pages use the same toolbar. (A Tom Select list was tried for Type and
+  journal and publisher pages use the same toolbar, and so do the publications table
+  (`table_page.html`, which keeps the chosen column order through a hidden `sort` field,
+  `ReferenceTableFilterSet`) and the catalogue's card list (`card_list_page.html`). Both catalogue
+  views are pointed at these in `reference_pages/apps.py`. django-mvp's list view is told only
+  about the search (`toolbar_filters = ["q"]`), because it refuses toolbar fields it cannot draw
+  itself, such as a number. (A Tom Select list was tried for Type and
   Language and set aside: with the handful of values a contributor or journal has, a search box
   over a short list was more control than the choice needs.)
 - A sidebar: "Credited as" with counts, "Reference types" as bars, "Frequent co-contributors" and
@@ -365,6 +370,7 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 - 2026-12-12: The card shows the citation key. "Co-contributors", not "Frequent co-contributors".
 - 2026-12-12: No link across between the journals and publishers indexes.
 - 2026-12-12: Import: "Review import"; counts "new", "flagged", "skipped", "errors", in line and clickable-looking; "N entries" alone; badges New / Skipped beside the tick, the duplicate note hidden once unticked; the alert's buttons at its start.
+- 2026-12-12: Every list of references uses the same filter toolbar, the publications table included.
 - 2026-12-12: Exact DOI and title matching is enough for now; looser matching is https://github.com/FAIR-DM/django-literature/issues/214.
 
 ## Faked or skipped

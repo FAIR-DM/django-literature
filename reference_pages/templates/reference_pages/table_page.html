@@ -1,0 +1,17 @@
+{% extends "table_view.html" %}
+{% load i18n crispy_forms_tags %}
+{% comment %}
+  The publications table with the same filter toolbar as every other list of references:
+  a joined search, then Type, Year and Language as toolbar dropdowns, then Import.
+{% endcomment %}
+{% block page.toolbar %}
+  {# The table places its parts by class, so the toolbar keeps mvp-table-toolbar; the row inside is the prototype's. #}
+  <div class="mvp-table-toolbar" data-ref-table-toolbar>
+  <div class="w-full flex flex-col md:flex-row md:items-center gap-2" data-ref-filters>
+    <div class="flex-1 min-w-0 [&_form]:w-full">{% crispy filter.form %}</div>
+    {% if directory.import_url %}
+      <a href="{{ directory.import_url }}" class="btn self-start md:self-auto" data-ref-table-import><c-icon name="import" aria-hidden="true" /> {% translate "Import" %}</a>
+    {% endif %}
+  </div>
+  </div>
+{% endblock page.toolbar %}

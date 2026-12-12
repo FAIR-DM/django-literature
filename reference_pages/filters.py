@@ -93,3 +93,16 @@ def scope_q(kind: str, value: str) -> Q:
     if kind == "journal":
         return Q(container_title__iexact=value)
     return Q(publisher__iexact=value)
+
+
+class ReferenceTableFilterSet(ReferenceFilterSet):
+    """The same filters for the table, which also carries the chosen column order in the form."""
+
+    sort = django_filters.CharFilter(method="keep_sort", widget=forms.HiddenInput(), required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.form.helper.layout.append(Field("sort"))
+
+    def keep_sort(self, queryset, name, value):
+        return queryset

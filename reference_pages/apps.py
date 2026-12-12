@@ -17,6 +17,19 @@ class ReferencePagesConfig(AppConfig):
         from literature.ui.mounted import LiteratureMenu
         from literature.ui.views import ItemListView
 
+        from literature.ui.views import ItemTableView
+
+        from .filters import ReferenceFilterSet, ReferenceTableFilterSet
+
+        # Every list of references: the card, and the same filter toolbar as the contributor,
+        # journal and publisher pages.
         ItemListView.list_item_template = "reference_pages/_reference_card.html"
+        ItemListView.filterset_class = ReferenceFilterSet
+        ItemListView.template_name = "reference_pages/card_list_page.html"
+        # The prototype draws the toolbar itself; django-mvp only needs to know about the search.
+        ItemListView.toolbar_filters = ["q"]
+        ItemTableView.filterset_class = ReferenceTableFilterSet
+        ItemTableView.template_name = "reference_pages/table_page.html"
+        ItemTableView.toolbar_filters = ["q"]
         LiteratureMenu.append(MenuItem(name="refpages-journals", view_name="refpages-journals", extra_context={"label": "Journals", "icon": "document"}))
         LiteratureMenu.append(MenuItem(name="refpages-publishers", view_name="refpages-publishers", extra_context={"label": "Publishers", "icon": "folder"}))
