@@ -1,0 +1,45 @@
+{% extends "list_view.html" %}
+{% load i18n %}
+{% block page.title %}
+  <header class="flex items-center gap-4 pb-1" data-ref-venue-head>
+    <div class="avatar avatar-placeholder shrink-0">
+      <div class="w-14 md:w-16 rounded-box bg-secondary/10 text-secondary"><span class="text-2xl"><c-icon name="{{ info.icon }}" aria-hidden="true" /></span></div>
+    </div>
+    <div class="min-w-0 flex flex-col gap-0.5">
+      <a href="{{ index_url }}" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 link link-hover">{{ info.one }}</a>
+      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight break-words {% if kind == 'journal' %}italic font-serif{% endif %}">{{ venue }}</h1>
+      <p class="text-sm text-base-content/70">
+        {% blocktranslate count n=reference_count %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}{% if first_year %} &middot; {% if first_year == last_year %}{{ first_year }}{% else %}{{ first_year }}–{{ last_year }}{% endif %}{% endif %}
+      </p>
+    </div>
+  </header>
+{% endblock page.title %}
+{% block page.toolbar %}{% include "reference_pages/_filter_toolbar.html" %}{% endblock page.toolbar %}
+{% block page.refinements %}{% endblock page.refinements %}
+{% block page.side %}
+  <c-mvp.page.side label="{% blocktranslate with k=info.one %}About this {{ k }}{% endblocktranslate %}" id="venue-side" width="lg" breakpoint="lg" collapse="stack" align="title">
+    <div class="flex flex-col gap-4" data-ref-venue-side>
+      {% if abbreviations or issns %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 text-sm flex flex-col gap-2">
+          {% if abbreviations %}<div><div class="text-xs text-base-content/60">{% translate "Abbreviated as" %}</div><div class="italic">{{ abbreviations|join:", " }}</div></div>{% endif %}
+          {% if issns %}<div><div class="text-xs text-base-content/60">ISSN</div><div class="font-mono">{{ issns|join:", " }}</div></div>{% endif %}
+        </section>
+      {% endif %}
+      {% if types %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="vtypes-h">
+          <h2 id="vtypes-h" class="text-sm font-semibold mb-3">{% translate "Reference types" %}</h2>
+          <ul class="flex flex-col gap-2">
+            {% for t in types %}
+              <li class="text-sm">
+                <div class="flex justify-between gap-2"><span>{{ t.label }}</span><span class="tabular-nums text-base-content/60">{{ t.count }}</span></div>
+                <progress class="progress progress-{{ t.variant }} h-1.5 w-full" value="{{ t.percent }}" max="100" aria-label="{{ t.label }}"></progress>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+      {% translate "Frequent contributors" as t %}{% translate "Search contributors" as ph %}{% include "reference_pages/_side_picker.html" with title=t url=people_url placeholder=ph data_attr="data-ref-venue-people" %}
+      {% if other_count %}{% include "reference_pages/_side_picker.html" with title=other_info.title url=others_url placeholder="Search" row_class="" data_attr="data-ref-venue-others" %}{% endif %}
+    </div>
+  </c-mvp.page.side>
+{% endblock page.side %}
