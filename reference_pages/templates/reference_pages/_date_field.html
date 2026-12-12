@@ -5,6 +5,7 @@
   <div class="flex items-center gap-2 text-xs">
     {% if today %}<button type="button" class="link link-hover text-primary" x-on:click="today(slot)">{% translate "today" %}</button>{% endif %}
     <button type="button" class="link link-hover text-primary" x-show="!endShown[slot]" x-on:click="endShown[slot] = true; $nextTick(() => document.getElementById('date-' + slot + '-end').focus())" data-ref-add-end>{% translate "add end date" %}</button>
+    <button type="button" class="link link-hover text-error" x-show="endShown[slot]" x-cloak x-on:click="removeEnd(slot)" data-ref-remove-end>{% translate "remove end date" %}</button>
   </div>
 </div>
 <div class="flex items-start gap-2">

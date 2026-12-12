@@ -211,8 +211,6 @@
   const MAIN_FIELDS = ["container_title", "volume", "issue", "page", "publisher", "publisher_place", "event_title", "event_place", "edition", "number", "authority", "jurisdiction", "archive", "archive_location", "reviewed_title", "dimensions", "scale", "original_publisher", "original_publisher_place", "version", "genre"];
   const NARROW = new Set(["volume", "issue", "page", "edition", "number", "version", "chapter_number", "number_of_pages", "collection_number", "section", "part", "supplement", "printing", "number_of_volumes", "page_first", "language", "status"]);
   const LONG = new Set(["abstract", "note", "annote", "references"]);
-  // Types whose works have no author in the usual sense: an event has chairs and organisers.
-  const AUTHORLESS = new Set(["event", "performance", "broadcast", "motion_picture"]);
 
   // ---------- the component ----------
 
@@ -367,11 +365,7 @@
         },
         // The roles a reference of this type usually credits, in the order they're offered.
         get typicalRoles() {
-          const own = this.config.typeRoles[this.state.type] || [];
-          const roles = AUTHORLESS.has(this.state.type) ? [] : ["author"];
-          for (const r of own) if (!roles.includes(r)) roles.push(r);
-          if (!roles.length) roles.push("contributor");
-          return roles;
+          return this.config.typeRoles[this.state.type] || ["author"];
         },
         get roleButtons() {
           return this.typicalRoles.map((r) => this.config.roles.find((x) => x.value === r)).filter(Boolean);
@@ -436,7 +430,7 @@
           let at = -1;
           for (let i = 0; i < list.length; i++) if (list[i].role === role) at = i;
           if (at >= 0) list.splice(at + 1, 0, row);
-          else if (role === "author") list.unshift(row);
+          else if (role === this.typicalRoles[0]) list.unshift(row);
           else list.push(row);
           if (focus) this.$nextTick(() => {
             const el = document.getElementById("contributor-" + row.key + (focusRole ? "-role" : "-family"));
@@ -450,9 +444,30 @@
         removeContributor(i) {
           this.state.contributors.splice(i, 1);
         },
+        // Rows stay grouped by role: a row moves only among rows of its own role.
+        canMove(i, step) {
+          const list = this.state.contributors;
+          const j = i + step;
+          return j >= 0 && j < list.length && list[j].role === list[i].role;
+        },
+        groupStart(i) {
+          return i > 0 && this.state.contributors[i - 1].role !== this.state.contributors[i].role;
+        },
+        // A row given another role moves to the end of that role's group.
+        regroup(row) {
+          const list = this.state.contributors;
+          const from = list.indexOf(row);
+          list.splice(from, 1);
+          let at = -1;
+          for (let i = 0; i < list.length; i++) if (list[i].role === row.role) at = i;
+          if (at >= 0) list.splice(at + 1, 0, row);
+          else if (row.role === this.typicalRoles[0]) list.unshift(row);
+          else list.push(row);
+          this.$nextTick(() => { const el = document.getElementById("contributor-" + row.key + "-role"); if (el) el.focus(); });
+        },
         moveContributor(i, step) {
           const j = i + step;
-          if (j < 0 || j >= this.state.contributors.length) return;
+          if (!this.canMove(i, step)) return;
           const list = this.state.contributors;
           [list[i], list[j]] = [list[j], list[i]];
           const key = list[j].key;
@@ -470,6 +485,10 @@
         },
         dragOver(i, e) {
           if (this.dragFrom === null) return;
+          if (this.state.contributors[i].role !== this.state.contributors[this.dragFrom].role) {
+            e.dataTransfer.dropEffect = "none";
+            return;
+          }
           e.preventDefault();
           if (i === this.dragFrom) return;
           const list = this.state.contributors;
@@ -535,7 +554,12 @@
           const rows = this.pastePreview.map((r) => Object.assign(r, { role: this.pasteRole }));
           // Replace a lone empty row rather than leaving it above the pasted names.
           this.state.contributors = this.state.contributors.filter((c) => c.family || c.literal || c.given);
-          this.state.contributors.push(...rows);
+          const list = this.state.contributors;
+          let at = -1;
+          for (let i = 0; i < list.length; i++) if (list[i].role === this.pasteRole) at = i;
+          if (at >= 0) list.splice(at + 1, 0, ...rows);
+          else if (this.pasteRole === this.typicalRoles[0]) list.unshift(...rows);
+          else list.push(...rows);
           this.$refs.pasteDialog.close();
           window.refCite.toast(rows.length + (rows.length === 1 ? " name added" : " names added"));
         },
@@ -631,6 +655,13 @@
         tidyDate(slot, which) {
           const parsed = parseDate(this.dateInput(slot, which));
           if (parsed.ok && parsed.iso) this.dateInputs[slot][which] = parsed.iso;
+        },
+        removeEnd(slot) {
+          this.endShown[slot] = false;
+          if (this.dateInputs[slot]) this.dateInputs[slot].end = "";
+          if (this.state.dates[slot]) this.state.dates[slot].end = "";
+          delete this.errors["dates." + slot + ".end"];
+          this.$nextTick(() => { const el = document.getElementById("date-" + slot); if (el) el.focus(); });
         },
         importedText(slot) {
           const d = this.state.dates[slot];

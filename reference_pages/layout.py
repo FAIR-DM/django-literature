@@ -7,7 +7,7 @@ the order a citation reads them. Every other type falls back to the package's ow
 from django.utils.translation import gettext_lazy as _
 
 from literature.ui import kinds
-from literature.ui.fieldgroups import GROUPS, TYPE_DATE_SLOTS, TYPE_GROUPS, TYPE_ROLES
+from literature.ui.fieldgroups import GROUPS, TYPE_DATE_SLOTS, TYPE_GROUPS
 
 #: Plain labels and a line of help, for a person rather than for CSL.
 LABELS = {
@@ -173,6 +173,58 @@ DATE_LABELS = {
     "submitted": _("Submitted"),
 }
 
+#: The roles each type usually credits, the first being the role a new row starts with. CSL
+#: publishes no such table; this one follows the role definitions in the CSL 1.0.2 specification
+#: (Appendix IV, name variables) and how citation styles print each type. A thesis credits its
+#: author alone: CSL has no supervisor or examiner role. Any role stays available under "Other".
+TYPE_ROLES = {
+    "article": ["author"],
+    "article-journal": ["author"],
+    "article-magazine": ["author"],
+    "article-newspaper": ["author"],
+    "bill": ["author"],
+    "book": ["author", "editor", "translator", "illustrator"],
+    "broadcast": ["director", "host", "guest", "producer", "script-writer"],
+    "chapter": ["author", "editor", "container-author", "translator"],
+    "classic": ["author", "editor", "translator"],
+    "collection": ["editor", "curator", "compiler"],
+    "dataset": ["author", "contributor"],
+    "document": ["author", "editor"],
+    "entry": ["author", "editor"],
+    "entry-dictionary": ["author", "editor"],
+    "entry-encyclopedia": ["author", "editor"],
+    "event": ["organizer", "chair"],
+    "figure": ["author", "illustrator"],
+    "graphic": ["author", "illustrator"],
+    "hearing": ["author"],
+    "interview": ["author", "interviewer"],
+    "legal_case": ["author"],
+    "legislation": ["author"],
+    "manuscript": ["author", "editor", "translator"],
+    "map": ["author", "editor"],
+    "motion_picture": ["director", "producer", "script-writer", "performer"],
+    "musical_score": ["composer", "editor"],
+    "pamphlet": ["author"],
+    "paper-conference": ["author", "editor"],
+    "patent": ["author"],
+    "performance": ["performer", "director", "composer"],
+    "periodical": ["editor", "editorial-director"],
+    "personal_communication": ["author", "recipient"],
+    "post": ["author"],
+    "post-weblog": ["author"],
+    "regulation": ["author"],
+    "report": ["author", "editor", "contributor"],
+    "review": ["author", "reviewed-author"],
+    "review-book": ["author", "reviewed-author"],
+    "software": ["author", "contributor"],
+    "song": ["performer", "composer", "author"],
+    "speech": ["author"],
+    "standard": ["author", "editor"],
+    "thesis": ["author"],
+    "treaty": ["author"],
+    "webpage": ["author"],
+}
+
 ROLE_PLURAL = {
     "author": _("Authors"),
     "editor": _("Edited by"),
@@ -219,7 +271,7 @@ def editor_config():
         "typeGroups": {str(t): sorted(g) for t, g in TYPE_GROUPS.items()},
         "groups": {g: list(names) for g, names in GROUPS.items()},
         "typeDates": {str(t): sorted(str(s) for s in slots) for t, slots in TYPE_DATE_SLOTS.items()},
-        "typeRoles": {str(t): sorted(str(r) for r in roles) for t, roles in TYPE_ROLES.items()},
+        "typeRoles": TYPE_ROLES,
         "types": [{"value": v, "label": str(l), "icon": kinds.icon(v), "variant": kinds.variant(v)} for v, l in ItemType.choices],
         "commonTypes": COMMON_TYPES,
         "roles": [{"value": v, "label": str(l)} for v, l in NameRole.choices],

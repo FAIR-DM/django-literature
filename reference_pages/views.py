@@ -317,6 +317,9 @@ class EditorMixin:
     show_help_text = True
     #: Where the live citation sits: "footer" (a bar along the foot of the page) or "rail" (the side column).
     preview_position = "footer"
+    # django-mvp's page wrapper leaves a 4rem margin under the content, which would hold the
+    # footer bar off the bottom of the window once the page is scrolled to its end.
+    page_class = "!mb-0"
 
     def editor_context(self, state, errors=None, item=None):
         return {

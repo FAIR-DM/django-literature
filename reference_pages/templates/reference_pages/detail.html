@@ -4,70 +4,10 @@
   {{ block.super }}
   <script src="{% static 'reference_pages/cite.js' %}"></script>
 {% endblock head %}
-{% block page.title %}
-  <header class="flex flex-col gap-3 pb-2" data-ref-hero>
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <c-badge variant="{{ type_variant }}" soft size="sm" class="font-medium">
-        <c-icon name="{{ type_icon }}" aria-hidden="true" /> {{ type_label }}
-      </c-badge>
-      {% if year %}<span class="font-medium tabular-nums">{{ year }}</span>{% endif %}
-      {% if object.status %}<c-badge variant="warning" soft size="sm" text="{{ object.status }}" />{% endif %}
-      {% if object.language %}<span class="text-base-content/60 uppercase text-xs tracking-wide">{{ object.language }}</span>{% endif %}
-    </div>
-    <h1 class="font-serif text-[1.75rem] leading-tight md:text-4xl md:leading-[1.15] font-semibold text-balance break-words" data-ref-title>
-      {{ object.title|default:object.citation_key }}
-    </h1>
-    {% if authors %}
-      <p class="text-base md:text-lg leading-relaxed" x-data="{ all: false }" data-ref-byline>
-        {% for name in authors %}<span {% if forloop.counter > 8 %}x-show="all" x-cloak{% endif %}><c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}" class="font-medium">{% if name.given %}{{ name.given }} {% endif %}{% if name.non_dropping_particle %}{{ name.non_dropping_particle }} {% endif %}{{ name.family|default:name.literal }}{% if name.suffix %} {{ name.suffix }}{% endif %}</c-link>{% if not forloop.last %}<span class="text-base-content/50">, </span>{% endif %}</span>{% endfor %}
-        {% if authors|length > 8 %}
-          <button type="button" class="link link-hover text-primary text-sm align-baseline ms-1" x-show="!all" x-on:click="all = true" data-ref-more-authors>
-            {% blocktranslate count n=authors|length|add:"-8" %}and {{ n }} more{% plural %}and {{ n }} more{% endblocktranslate %}
-          </button>
-          <button type="button" class="link link-hover text-sm align-baseline ms-1 text-base-content/60" x-show="all" x-cloak x-on:click="all = false">{% translate "show fewer" %}</button>
-        {% endif %}
-      </p>
-    {% endif %}
-    {% for group in other_roles %}
-      <p class="text-sm text-base-content/70 -mt-1">
-        {{ group.label }}
-        {% for name in group.names %}<c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}">{% if name.given %}{{ name.given }} {% endif %}{{ name.family|default:name.literal }}</c-link>{% if not forloop.last %}, {% endif %}{% endfor %}
-      </p>
-    {% endfor %}
-    {% if venue %}
-      <p class="text-base-content/80 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" data-ref-venue>
-        {% for kind, text in venue %}
-          {% if not forloop.first %}<span aria-hidden="true" class="text-base-content/30">&middot;</span>{% endif %}
-          <span class="{% if kind == 'container' %}italic font-serif text-base-content{% endif %}">{{ text }}</span>
-        {% endfor %}
-      </p>
-    {% endif %}
-    <div class="flex flex-wrap items-center gap-2 pt-2" data-ref-actions>
-      {% if open_link %}
-        <c-button href="{{ open_link.href }}" target="_blank" rel="noopener" variant="primary" icon="external-link" text="{{ open_label }}" data-ref-open />
-      {% endif %}
-      <c-button type="button" outline icon="copy" text="{% translate 'Copy citation' %}" x-data x-on:click="$dispatch('refpages-copy-citation')" data-ref-copy-citation />
-      {% if can_edit %}
-        <c-button href="{% url 'literature:item-update' pk=object.pk %}" outline icon="edit" text="{% translate 'Edit' %}" data-ref-edit />
-      {% endif %}
-      <c-dropdown id="ref-more" placement="bottom end" content_class="menu bg-base-100 rounded-box shadow-lg border border-base-300 w-60 p-2 z-20">
-        <c-slot name="button">
-          <button type="button" class="btn btn-ghost btn-square" popovertarget="ref-more" style="anchor-name: --ref-more" aria-label="{% translate 'More actions' %}" data-ref-more><c-icon name="more" aria-hidden="true" /></button>
-        </c-slot>
-        <li x-data="refCopy(window.location.href, '{% translate 'Link' %}')"><button type="button" x-on:click="copy()" data-ref-copy-link><c-icon name="copy-link" aria-hidden="true" /> {% translate "Copy link to this page" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'bibtex')"><c-icon name="export" aria-hidden="true" /> {% translate "Download BibTeX" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'ris')"><c-icon name="export" aria-hidden="true" /> {% translate "Download RIS" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'csl')"><c-icon name="export" aria-hidden="true" /> {% translate "Download CSL JSON" %}</button></li>
-        {% if can_delete %}
-          <li class="mt-1 pt-1 border-t border-base-300"><a href="{% url 'literature:item-delete' pk=object.pk %}" class="text-error" data-ref-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete reference" %}</a></li>
-        {% endif %}
-      </c-dropdown>
-    </div>
-  </header>
-{% endblock page.title %}
+{% block page.title %}{% endblock page.title %}
 {% block page.content %}
   {{ csl_json|json_script:"ref-csl" }}
-  <div class="flex flex-col gap-8 lg:grid lg:gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start pt-2">
+  <div class="flex flex-col gap-8 lg:grid lg:gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
     {# Side column first, so on a phone the citation sits straight under the title. #}
     <aside class="contents lg:flex lg:flex-col lg:gap-5 lg:order-2 lg:sticky lg:top-20" aria-label="{% translate 'Cite and find' %}">
       <section class="order-4 rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3"
@@ -142,6 +82,67 @@
     </aside>
 
     <div class="contents lg:flex lg:flex-col lg:gap-8 lg:order-1 lg:min-w-0">
+
+  <header class="order-0 flex flex-col gap-3 pb-2" data-ref-hero>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <c-badge variant="{{ type_variant }}" soft size="sm" class="font-medium">
+        <c-icon name="{{ type_icon }}" aria-hidden="true" /> {{ type_label }}
+      </c-badge>
+      {% if year %}<span class="font-medium tabular-nums">{{ year }}</span>{% endif %}
+      {% if object.status %}<c-badge variant="warning" soft size="sm" text="{{ object.status }}" />{% endif %}
+      {% if object.language %}<span class="text-base-content/60 uppercase text-xs tracking-wide">{{ object.language }}</span>{% endif %}
+    </div>
+    <h1 class="font-serif text-[1.75rem] leading-tight md:text-4xl md:leading-[1.15] font-semibold text-balance break-words" data-ref-title>
+      {{ object.title|default:object.citation_key }}
+    </h1>
+    {% if authors %}
+      <p class="text-base md:text-lg leading-relaxed" x-data="{ all: false }" data-ref-byline>
+        {% for name in authors %}<span {% if forloop.counter > 8 %}x-show="all" x-cloak{% endif %}><c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}" class="font-medium">{% if name.given %}{{ name.given }} {% endif %}{% if name.non_dropping_particle %}{{ name.non_dropping_particle }} {% endif %}{{ name.family|default:name.literal }}{% if name.suffix %} {{ name.suffix }}{% endif %}</c-link>{% if not forloop.last %}<span class="text-base-content/50">, </span>{% endif %}</span>{% endfor %}
+        {% if authors|length > 8 %}
+          <button type="button" class="link link-hover text-primary text-sm align-baseline ms-1" x-show="!all" x-on:click="all = true" data-ref-more-authors>
+            {% blocktranslate count n=authors|length|add:"-8" %}and {{ n }} more{% plural %}and {{ n }} more{% endblocktranslate %}
+          </button>
+          <button type="button" class="link link-hover text-sm align-baseline ms-1 text-base-content/60" x-show="all" x-cloak x-on:click="all = false">{% translate "show fewer" %}</button>
+        {% endif %}
+      </p>
+    {% endif %}
+    {% for group in other_roles %}
+      <p class="text-sm text-base-content/70 -mt-1">
+        {{ group.label }}
+        {% for name in group.names %}<c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}">{% if name.given %}{{ name.given }} {% endif %}{{ name.family|default:name.literal }}</c-link>{% if not forloop.last %}, {% endif %}{% endfor %}
+      </p>
+    {% endfor %}
+    {% if venue %}
+      <p class="text-base-content/80 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" data-ref-venue>
+        {% for kind, text in venue %}
+          {% if not forloop.first %}<span aria-hidden="true" class="text-base-content/30">&middot;</span>{% endif %}
+          <span class="{% if kind == 'container' %}italic font-serif text-base-content{% endif %}">{{ text }}</span>
+        {% endfor %}
+      </p>
+    {% endif %}
+    <div class="flex flex-wrap items-center gap-2 pt-2" data-ref-actions>
+      {% if open_link %}
+        <c-button href="{{ open_link.href }}" target="_blank" rel="noopener" variant="primary" icon="external-link" text="{{ open_label }}" data-ref-open />
+      {% endif %}
+      <c-button type="button" outline icon="copy" text="{% translate 'Copy citation' %}" x-data x-on:click="$dispatch('refpages-copy-citation')" data-ref-copy-citation />
+      {% if can_edit %}
+        <c-button href="{% url 'literature:item-update' pk=object.pk %}" outline icon="edit" text="{% translate 'Edit' %}" data-ref-edit />
+      {% endif %}
+      <c-dropdown id="ref-more" placement="bottom end" content_class="menu bg-base-100 rounded-box shadow-lg border border-base-300 w-60 p-2 z-20">
+        <c-slot name="button">
+          <button type="button" class="btn btn-ghost btn-square" popovertarget="ref-more" style="anchor-name: --ref-more" aria-label="{% translate 'More actions' %}" data-ref-more><c-icon name="more" aria-hidden="true" /></button>
+        </c-slot>
+        <li x-data="refCopy(window.location.href, '{% translate 'Link' %}')"><button type="button" x-on:click="copy()" data-ref-copy-link><c-icon name="copy-link" aria-hidden="true" /> {% translate "Copy link to this page" %}</button></li>
+        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'bibtex')"><c-icon name="export" aria-hidden="true" /> {% translate "Download BibTeX" %}</button></li>
+        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'ris')"><c-icon name="export" aria-hidden="true" /> {% translate "Download RIS" %}</button></li>
+        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'csl')"><c-icon name="export" aria-hidden="true" /> {% translate "Download CSL JSON" %}</button></li>
+        {% if can_delete %}
+          <li class="mt-1 pt-1 border-t border-base-300"><a href="{% url 'literature:item-delete' pk=object.pk %}" class="text-error" data-ref-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete reference" %}</a></li>
+        {% endif %}
+      </c-dropdown>
+    </div>
+  </header>
+
       {% if missing %}
         <section class="order-1 rounded-box border border-warning/40 bg-warning/5 p-4 flex flex-col gap-3" data-ref-missing>
           <div class="flex items-start gap-3">

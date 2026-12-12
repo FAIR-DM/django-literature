@@ -14,7 +14,7 @@
   {{ editor_errors|json_script:"editor-errors" }}
   {{ editor_config|json_script:"editor-config" }}
   {{ contributor_names|json_script:"editor-names" }}
-  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-4{% endif %}"
+  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-0{% endif %}"
        x-data="refEditor(JSON.parse(document.getElementById('editor-state').textContent), JSON.parse(document.getElementById('editor-errors').textContent), JSON.parse(document.getElementById('editor-config').textContent), { mode: '{{ mode }}', style: '{{ style }}', lookupUrl: '{{ lookup_url }}', createUrl: '{% url 'literature:item-create' %}', pk: {{ item.pk|default:'null' }}, showHelp: {{ show_help_text|yesno:'true,false' }}, names: JSON.parse(document.getElementById('editor-names').textContent) })"
        data-ref-editor>
 
@@ -137,7 +137,7 @@
     {% endif %}
 
     {# ================= EDIT: the editor ================= #}
-    <form x-ref="form" method="post" action="{{ request.path }}" novalidate x-show="mode === 'edit'" {% if mode != 'edit' %}x-cloak{% endif %} x-on:submit.prevent="submit()" data-ref-form>
+    <form x-ref="form" id="ref-editor-form" method="post" action="{{ request.path }}" novalidate x-show="mode === 'edit'" {% if mode != 'edit' %}x-cloak{% endif %} x-on:submit.prevent="submit()" data-ref-form>
       {% csrf_token %}
       <input type="hidden" name="state" x-ref="stateInput">
 
@@ -231,18 +231,19 @@
             <datalist id="ref-known-names"><template x-for="n in opts.names" :key="n"><option :value="n"></option></template></datalist>
             <ol class="flex flex-col gap-2" id="contributors" data-ref-contributors aria-label="{% translate 'Contributors' %}">
               <template x-for="(row, i) in state.contributors" :key="row.key">
-                <li class="rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
+                <li class="relative rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
                     x-show="peopleShown(i, row)"
-                    :class="dragFrom === i && 'opacity-50 border-dashed border-primary'"
+                    :class="[dragFrom === i ? 'opacity-50 border-dashed border-primary' : '', groupStart(i) ? 'mt-3' : '']"
                     :data-row="row.key" data-ref-contributor
                     x-on:dragover="dragOver(i, $event)" x-on:drop.prevent="dragEnd()">
+                  <span x-show="groupStart(i)" class="absolute -top-3.5 inset-x-0 border-t border-base-300" aria-hidden="true" data-ref-role-divider></span>
                   <div class="order-2 sm:order-1 flex items-center gap-1">
                     <button type="button" class="btn btn-ghost btn-xs btn-square cursor-grab text-base-content/40 hidden sm:inline-flex mt-1" draggable="true" data-handle
                             x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)"
                             :aria-label="'{% translate 'Move' %} ' + (displayName(row) || '{% translate 'this name' %}') + '. {% translate 'Alt and the arrow keys move it.' %}'"><c-icon name="drag" aria-hidden="true" /></button>
                     <span class="text-xs tabular-nums text-base-content/40 w-5 text-end hidden sm:inline" x-text="i + 1"></span>
                     <label class="sr-only" :for="'contributor-' + row.key + '-role'">{% translate "Role" %}</label>
-                    <select :id="'contributor-' + row.key + '-role'" class="select select-sm w-32" x-model="row.role" data-ref-role>
+                    <select :id="'contributor-' + row.key + '-role'" class="select select-sm w-32" x-model="row.role" x-on:change="regroup(row)" data-ref-role>
                       <template x-for="r in roleChoices.first" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template>
                       <optgroup label="{% translate 'Other roles' %}"><template x-for="r in roleChoices.rest" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template></optgroup>
                     </select>
@@ -279,8 +280,8 @@
                       <span class="indicator-item status status-primary" x-show="hasDetails(row)"></span>
                       <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="openDetails(row)" aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-ref-name-details><c-icon name="more" aria-hidden="true" /></button>
                     </div>
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="i === 0" aria-label="{% translate 'Move up' %}" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="i === state.contributors.length - 1" aria-label="{% translate 'Move down' %}" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)" aria-label="{% translate 'Move up' %}" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)" aria-label="{% translate 'Move down' %}" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
                     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)" aria-label="{% translate 'Remove' %}" data-ref-remove-contributor><c-icon name="trash" aria-hidden="true" /></button>
                   </div>
                 </li>
@@ -493,30 +494,7 @@
         </button>
       </div>
       {% else %}
-      {# The citation along the foot of the page: full width, so long author lists read easily. #}
-      <div class="sticky bottom-0 z-30 mt-6 -mx-4 sm:mx-0" x-data="{ open: window.innerWidth >= 1024 }" data-ref-cite-footer>
-        <div class="lg:max-w-[calc(46rem+20rem+2rem)] mx-auto border-t sm:border sm:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{% translate "How it will be cited" %}</h2>
-            <select class="select select-xs w-28" x-model="previewStyle" aria-label="{% translate 'Citation style' %}" data-ref-preview-style>
-              {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
-            </select>
-            <button type="button" class="btn btn-ghost btn-xs btn-square ms-auto" x-on:click="open = !open" :aria-expanded="open" aria-label="{% translate 'Show or hide the citation' %}" data-ref-preview-toggle>
-              <span class="transition-transform" :class="open ? '' : 'rotate-180'"><c-icon name="chevron-down" aria-hidden="true" /></span>
-            </button>
-          </div>
-          <div class="text-sm md:text-[0.95rem] leading-relaxed [&_i]:italic break-words" :class="open ? 'max-h-36 overflow-y-auto' : 'truncate'" aria-live="polite"
-               x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
-          <div class="lg:hidden flex items-center gap-3 pt-1 border-t border-base-300" data-ref-savebar>
-            <a href="{{ cancel_url }}" class="btn btn-ghost btn-sm">{% translate "Cancel" %}</a>
-            <span x-show="dirty" class="status status-warning" aria-label="{% translate 'Unsaved changes' %}"></span>
-            <button type="submit" class="btn btn-primary btn-sm flex-1" :disabled="saving" data-ref-save-phone>
-              <span x-show="saving" class="loading loading-spinner loading-sm"></span>
-              {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
-            </button>
-          </div>
-        </div>
-      </div>
+      {# The citation bar is drawn in the app shell's footer, below: see app.footer. #}
       {% endif %}
     </form>
 
@@ -607,3 +585,33 @@
   </div>
   {% include "reference_pages/_toasts.html" %}
 {% endblock page.content-wrapper %}
+{% block app.footer %}
+  {% if preview_position == "footer" %}
+    <c-layout.footer class="sticky bottom-0 z-30">
+      {# The citation along the foot of the page: full width, so long author lists read easily. #}
+      <div class="sticky bottom-0 z-30" x-data="{ open: window.innerWidth >= 1024, get ed() { return Alpine.$data(document.querySelector('[data-ref-editor]')) } }" x-show="ed.mode === 'edit'" data-ref-cite-footer>
+        <div class="container mx-auto sm:px-4"><div class="lg:max-w-[calc(46rem+20rem+2rem)] mx-auto border-t sm:border sm:border-b-0 sm:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{% translate "How it will be cited" %}</h2>
+            <select class="select select-xs w-28" x-model="ed.previewStyle" aria-label="{% translate 'Citation style' %}" data-ref-preview-style>
+              {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button type="button" class="btn btn-ghost btn-xs btn-square ms-auto" x-on:click="open = !open" :aria-expanded="open" aria-label="{% translate 'Show or hide the citation' %}" data-ref-preview-toggle>
+              <span class="transition-transform" :class="open ? '' : 'rotate-180'"><c-icon name="chevron-down" aria-hidden="true" /></span>
+            </button>
+          </div>
+          <div class="text-sm md:text-[0.95rem] leading-relaxed [&_i]:italic break-words" :class="open ? 'max-h-36 overflow-y-auto' : 'truncate'" aria-live="polite"
+               x-html="ed.preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
+          <div class="lg:hidden flex items-center gap-3 pt-1 border-t border-base-300" data-ref-savebar>
+            <a href="{{ cancel_url }}" class="btn btn-ghost btn-sm">{% translate "Cancel" %}</a>
+            <span x-show="ed.dirty" class="status status-warning" aria-label="{% translate 'Unsaved changes' %}"></span>
+            <button type="submit" class="btn btn-primary btn-sm flex-1" :disabled="ed.saving" form="ref-editor-form" data-ref-save-phone>
+              <span x-show="ed.saving" class="loading loading-spinner loading-sm"></span>
+              {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
+            </button>
+          </div>
+        </div>
+      </div></div>
+    </c-layout.footer>
+  {% else %}{{ block.super }}{% endif %}
+{% endblock app.footer %}
