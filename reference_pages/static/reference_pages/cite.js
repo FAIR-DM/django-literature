@@ -131,6 +131,7 @@
         busy: true,
         failed: false,
         copied: "",
+        open: true,
         async init() {
           await this.render();
           this.$watch("style", async (value) => {

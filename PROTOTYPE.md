@@ -111,17 +111,23 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 - A title block: the kind of reference and year, the title in a serif face, the full byline with
   every name linked (the first eight, then "and 33 more"), other roles under it ("Translated by",
   "Edited by"), and where it appeared on one line.
-- Actions beside it: "Read at publisher" (or "Open", for a link or dataset), "Copy citation",
-  "Edit", and a menu holding "Copy link", the three downloads and "Delete reference".
+- Actions beside it: "Read online", "Edit", and a menu (horizontal dots, as every action menu
+  in the prototype) holding "Copy link" and "Delete reference".
+- A preview bar along the foot of the window, the same as the editor's (`_preview_bar.html`): the
+  citation in a chosen style with Copy, and the in-text form with its own copy button. It is the
+  only place to copy a citation. The header folds it.
 - "Complete this record", for editors only: what a reference of this kind usually holds and this
   one lacks, each as a button that opens the editor on that field (`#field-page`,
   `#identifier-DOI`, `#date-accessed`, `#contributors-editor`).
 - The abstract set for reading, folded after about fifteen lines with "Read the whole abstract".
 - Keywords as tags; a timeline of the dates it holds (Submitted, Online first, Published, Event)
   in plain words, such as "4–9 Dec 2017"; the rest of the record under plain headings.
+- "Export" in the sidebar: BibTeX, RIS and CSL JSON downloads, the only place they appear.
 - "Find it": each identifier linked (DOI, PubMed, PMC, Open Library for ISBNs) with a copy button,
   and the citation key.
-- "More by these authors" (same spelling, since names are never merged) and "Also in <journal>".
+- "More by these authors" (same spelling, since names are never merged) and "Also in <journal>",
+  both drawn with the reference card.
+- The journal and the publisher in the title block link to their pages.
 - The sidebar (cite card, identifiers) starts level with the title and sticks to the top of the
   window as the page scrolls, as the editor's rail does.
 - On a phone, the order is title, actions, completion prompt, abstract, cite card, identifiers,
@@ -133,7 +139,12 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   identifiers, Abstract and keywords, More details (folded, with a count of filled fields).
 - A rail beside it on a wide screen: the sections with a tick for each one filled, and Save with
   an unsaved-changes marker and Ctrl+S.
-- The live citation sits in a bar along the foot of the page, full width, so long author lists and
+- The page title sits above the form and the rail, so the rail starts level with the first card.
+- The rail ends with a large Save, then Delete and Cancel side by side. Delete stays at the foot of
+  the form on a phone, where there is no rail.
+- The live citation sits in a bar along the foot of the window, the bar itself full width and its
+  content in the form's column. It is called "Preview"; pressing anywhere on its header opens or
+  folds it, and folded it shows the header alone. It was first so long author lists and
   titles read easily, with a style picker and a fold. On a phone it starts folded to one line, with
   Save and Cancel under it. It is drawn in django-mvp's own footer slot, `{% block app.footer %}`
   (the shell's footer row, `c-layout.footer`), made sticky, so it rests on the bottom edge of the
@@ -192,17 +203,35 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   them by position while the rest import as before) and says how many were left out.
 - Finished (import without a preview): the same list, each entry linking to what was made.
 
+### Journals and publishers (new pages, no new models)
+
+- `/catalogue/journals/` and `/catalogue/publishers/`: every journal (the "published in" text of
+  the article types) or publisher in the catalogue, with how many references each holds, searchable,
+  in the sidebar menu.
+- `/catalogue/journals/view/?name=…` and `/catalogue/publishers/view/?name=…`: one journal or
+  publisher, matched on its stored text ignoring case. Its references as cards with the filters, and
+  a sidebar: abbreviations and ISSN, reference types, frequent contributors and the publishers (or
+  journals) it appears with, each a nav picker.
+- `reference_pages/venues.py`. The same journal written two ways is two pages; joining them would
+  need a stored name, which this deliberately does not add.
+
 ### The contributor page (`FS-006`)
 
 - A heading with the name's initials (or an organisation mark), the name, and how many references
   over which years.
-- The toolbar the catalogue uses: search, and Type, Year and Language drop-downs, over the same
-  filters (`ItemFilterSet`).
-- A sidebar: the roles they're credited in with counts, the reference types they work on as bars,
-  who they're most often credited with, and the journals they publish in most. When other name
+- The filters in a toolbar of django-mvp-forms toolbar dropdowns (`reference_pages/filters.py`,
+  `ReferenceFilterSet`): the search box, then Type (a searchable list that stays open, counted),
+  Year (From and To) and Language (a searchable list that stays open), each behind a button with
+  Apply and Clear, as the toolbar dropdown's documentation recommends for Tom Select. The journal and
+  publisher pages use the same toolbar.
+- A sidebar: "Credited as" with counts, "Reference types" as bars, "Frequent co-contributors" and
+  "Published in" as django-mvp nav pickers (searchable, "Show more"), fed by one JSON view
+  (`FacetsView`, `/catalogue/x/facets/`). No Add button. When other name
   records have exactly the same spelling it says so, and "Include their references" widens the
   list to them; names are still never merged.
-- References as a new card (`templates/cotton/refpages/card.html`, `<c-refpages.card>`): year at
+- References as a new card (`templates/cotton/refpages/card.html`, `<c-refpages.card>`), used by
+  every list of references: the contributor, journal and publisher pages, the catalogue's card
+  list and the reference page's related lists: year at
   the side, type badge, any role other than author as a badge, the title in the serif reading
   face, the names with this contributor in bold (named even when past the sixth, "name 12"),
   where it appeared, two lines of abstract, and a DOI link. The whole card opens the reference.
@@ -276,7 +305,9 @@ as `editor.user` and as `regular.user`.
 | Add, by hand | `/catalogue/add/?type=thesis` | Thesis labels and placeholders |
 | Add, by hand, event | `/catalogue/add/?type=event` | Chair and Organizer buttons, no Author |
 | Import, start | `/catalogue/import/` | Drop zone, format buttons |
-| Import, preview | `/catalogue/import/`, then a .bib holding a reference the catalogue already has | Counts, entries, duplicate flag with Leave out, foot bar |
+| Import, preview | `/catalogue/import/` with `demo/seed/batch-import-sample.bib` | 13 entries: 8 new, 3 flagged (DOI as a link, DOI, exact title), 1 near-duplicate exact matching misses, 1 unreadable |
+| Journals | `/catalogue/journals/`, then Earth System Science Data | Index, journal page, pickers |
+| Publishers | `/catalogue/publishers/` | Index, publisher page |
 | Contributor | Lena Larsen (credited on two references, 12th of 41 on one) | Sidebar, toolbar, cards, bold name past the sixth |
 
 ## Data model
@@ -304,6 +335,14 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 - 2026-12-12: Possible duplicates in an import are each ticked to be left out, and can be unticked one by one.
 - 2026-12-12: The reference page's sidebar aligns with the title and sticks to the top.
 - 2026-12-12: The contributor page is redesigned: filters, a sidebar about the contributor, and a new reference card.
+- 2026-12-12: The editor's preview bar spans the full width, is called "Preview", folds to its header, and opens from anywhere on the header.
+- 2026-12-12: Delete moves into the rail under a large Save, beside Cancel; the rail aligns with the first card.
+- 2026-12-12: The reference page gets the same preview bar; "Copy citation" leaves the toolbar; "Read online" replaces "Read at publisher"; "In text"; exports appear once; action menus use horizontal dots.
+- 2026-12-12: Every list of references uses the reference card.
+- 2026-12-12: Journals and publishers get pages, without models, addressed by a query parameter.
+- 2026-12-12: Contributor sidebar: "Frequent co-contributors" and "Published in", as nav pickers with search; no Add button.
+- 2026-12-12: Filters use django-mvp-forms toolbar dropdowns: a year range, Tom Select lists that stay open.
+- 2026-12-12: Exact DOI and title matching is enough for now; looser matching is https://github.com/FAIR-DM/django-literature/issues/214.
 
 ## Faked or skipped
 
@@ -319,9 +358,11 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 | The editor's own text is in the script, not translated | Move it into templates or a catalogue for translation | Editor change |
 | Every stored family name is sent with the page for completion (up to 2,000) | Complete from the server as the person types | Editor change |
 | A date held only as text is kept when left blank, and replaced when a date is typed | Confirm against `docs/ui/add-and-edit-form.md` "Imported text" | Editor change |
-| Possible duplicates are found by DOI and exact title only, and left out by position in the file | Match more loosely if needed; the confirmation leaves entries out by position, so the staged file must not change between preview and confirm (it can't today) | Import change |
+| Possible duplicates are found by DOI and exact title only (looser matching: https://github.com/FAIR-DM/django-literature/issues/214), and left out by position in the file | Match more loosely if needed; the confirmation leaves entries out by position, so the staged file must not change between preview and confirm (it can't today) | Import change |
 | The contributor sidebar counts are worked out on every page view, with no caching | Fine at catalogue sizes seen so far; cache or precompute if not | Contributor change |
 | The format is suggested from the file's name (the package's own rule is that the format is chosen, never detected) | Confirm this reading of that rule: the person still sees and can change the choice | Import change |
+| There is no way to export a set of references (a list, a search, a contributor's work); each reference exports alone | A list-level export in BibTeX, RIS and CSL JSON | Not yet a feature |
+| Journals and publishers are matched on their stored text, so spelling variants are separate pages | Accept, or add a stored name later | Venue pages |
 | No tests, no documentation | Written with the features | All |
 
 ## What it replaces

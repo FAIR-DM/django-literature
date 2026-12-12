@@ -246,11 +246,7 @@ class ReferenceDetailView(MVPDetailView):
         doi = next((i for i in identifiers if i["type"] == "DOI"), None)
         url = next((i for i in identifiers if i["type"] == "URL"), None)
         context["open_link"] = (doi or url or next((i for i in identifiers if i["href"]), None))
-        context["open_label"] = (
-            _("Read at publisher") if doi and item.type.startswith(("article", "paper", "chapter", "review"))
-            else _("Open dataset") if doi and item.type == "dataset"
-            else _("Open") if (doi or url) else _("Look up")
-        )
+        context["open_label"] = _("Read online")
 
         dates = []
         date_order = ["submitted", "available-date", "issued", "event-date", "original-date", "accessed"]
@@ -304,6 +300,11 @@ class ReferenceDetailView(MVPDetailView):
                 .prefetch_related("item_names__name", "item_dates", "item_identifiers")[:4]
             )
         context["same_venue"] = venue_items
+        context["author_pks"] = [n.pk for n in authors]
+        from .venues import JOURNAL_TYPES, venue_url
+
+        context["journal_url"] = venue_url("journal", item.container_title) if item.container_title and item.type in JOURNAL_TYPES else ""
+        context["publisher_url"] = venue_url("publisher", item.publisher) if item.publisher else ""
         return context
 
 

@@ -1,0 +1,61 @@
+{% load i18n %}
+{% comment %}
+  The citation preview along the foot of the window, drawn in django-mvp's app.footer block so it
+  rests on the bottom edge. The bar spans the whole width; its content keeps to the page's column.
+  The header opens and closes it; folded, only the header shows.
+  mode "editor": reads the editor's state. mode "detail": formats the stored reference itself.
+{% endcomment %}
+<c-layout.footer class="sticky bottom-0 z-30">
+  <div {% if mode == "editor" %}x-data="{ open: window.innerWidth >= 1024, get ed() { return Alpine.$data(document.querySelector('[data-ref-editor]')) } }" x-show="ed.mode === 'edit'"
+       {% else %}x-data="refCiteCard(JSON.parse(document.getElementById('ref-csl').textContent), '{{ style }}', {{ style_names_json|default:'{}' }}, '{% url 'reference_pages:cite-style' %}', '{{ csrf_token }}', '{{ object.citation_key|escapejs }}')"
+       x-init="open = window.innerWidth >= 1024" x-on:refpages-export.window="exportFile($event.detail)"{% endif %}
+       class="border-t border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)]" data-ref-preview-bar>
+    <div class="container mx-auto px-4 {% if mode == 'editor' %}lg:max-w-[calc(46rem+20rem+2rem)]{% endif %} pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+      <div class="flex items-center gap-3 cursor-pointer select-none py-0.5" role="button" tabindex="0"
+           :aria-expanded="open ? 'true' : 'false'" aria-controls="preview-body"
+           x-on:click="open = !open" x-on:keydown.enter.prevent="open = !open" x-on:keydown.space.prevent="open = !open" data-ref-preview-toggle>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/70">{% translate "Preview" %}</h2>
+        <select class="select select-xs w-28 cursor-auto" aria-label="{% translate 'Citation style' %}" x-on:click.stop x-on:keydown.stop
+                {% if mode == "editor" %}x-model="ed.previewStyle"{% else %}x-model="style"{% endif %} data-ref-preview-style>
+          {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <span class="ms-auto text-base-content/60 transition-transform" :class="open ? '' : 'rotate-180'" aria-hidden="true"><c-icon name="chevron-down" /></span>
+      </div>
+      <div id="preview-body" x-show="open" x-cloak class="flex flex-col gap-2 pb-1" data-ref-preview-body>
+        {% if mode == "editor" %}
+          <div class="text-sm md:text-[0.95rem] leading-relaxed [&_i]:italic break-words max-h-36 overflow-y-auto" aria-live="polite"
+               x-html="ed.preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
+        {% else %}
+          <div class="flex flex-col sm:flex-row sm:items-start gap-3">
+            <div class="min-w-0 flex-1 text-sm md:text-[0.95rem] leading-relaxed [&_i]:italic break-words max-h-36 overflow-y-auto" aria-live="polite">
+              <div x-show="busy" class="flex flex-col gap-2" aria-hidden="true"><c-skeleton class="h-3 w-full" /><c-skeleton class="h-3 w-2/3" /></div>
+              <div x-show="!busy && !failed" x-html="html" data-ref-formatted></div>
+              <p x-show="failed" x-cloak class="text-error">{% translate "This style could not be drawn." %}</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="copy()" data-ref-cite-copy>
+              <span x-show="copied !== 'entry'" class="inline-flex items-center gap-2"><c-icon name="copy" aria-hidden="true" /> {% translate "Copy" %}</span>
+              <span x-show="copied === 'entry'" x-cloak class="inline-flex items-center gap-2"><c-icon name="check" aria-hidden="true" /> {% translate "Copied" %}</span>
+            </button>
+          </div>
+          <template x-if="inText">
+            <div class="flex items-center gap-2 text-sm border-t border-base-300 pt-2">
+              <span class="text-xs text-base-content/60">{% translate "In text" %}</span>
+              <span class="min-w-0 truncate" x-text="inText" data-ref-intext></span>
+              <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="copyInText()" aria-label="{% translate 'Copy the in-text citation' %}"><c-icon name="copy" aria-hidden="true" /></button>
+            </div>
+          </template>
+        {% endif %}
+      </div>
+      {% if mode == "editor" %}
+        <div class="lg:hidden flex items-center gap-3 pt-2 border-t border-base-300" data-ref-savebar>
+          <a href="{{ cancel_url }}" class="btn btn-ghost btn-sm">{% translate "Cancel" %}</a>
+          <span x-show="ed.dirty" class="status status-warning" aria-label="{% translate 'Unsaved changes' %}"></span>
+          <button type="submit" class="btn btn-primary btn-sm flex-1" :disabled="ed.saving" form="ref-editor-form" data-ref-save-phone>
+            <span x-show="ed.saving" class="loading loading-spinner loading-sm"></span>
+            {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</c-layout.footer>

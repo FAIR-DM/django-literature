@@ -10,49 +10,7 @@
   <div class="flex flex-col gap-8 lg:grid lg:gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
     {# Side column first, so on a phone the citation sits straight under the title. #}
     <aside class="contents lg:flex lg:flex-col lg:gap-5 lg:order-2 lg:sticky lg:top-20" aria-label="{% translate 'Cite and find' %}">
-      <section class="order-4 rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3"
-               id="cite"
-               x-data="refCiteCard(JSON.parse(document.getElementById('ref-csl').textContent), '{{ style }}', {{ style_names_json|default:'{}' }}, '{% url 'reference_pages:cite-style' %}', '{{ csrf_token }}', '{{ object.citation_key|escapejs }}')"
-               x-on:refpages-export.window="exportFile($event.detail)"
-               data-ref-cite>
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold leading-tight">{% translate "Cite" %}</h2>
-          <label class="sr-only" for="cite-style">{% translate "Citation style" %}</label>
-          <c-form.select id="cite-style" size="sm" class="w-36" x-model="style" data-ref-style>
-            {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
-          </c-form.select>
-        </div>
-        <div class="relative rounded-field bg-base-200/60 p-3 text-sm leading-relaxed min-h-20 break-words [&_i]:italic" aria-live="polite">
-          <div x-show="busy" class="flex flex-col gap-2" aria-hidden="true">
-            <c-skeleton class="h-3 w-full" /><c-skeleton class="h-3 w-11/12" /><c-skeleton class="h-3 w-2/3" />
-          </div>
-          <div x-show="!busy && !failed" x-html="html" data-ref-formatted></div>
-          <p x-show="failed" x-cloak class="text-error">{% translate "This style could not be drawn." %}</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <c-button type="button" size="sm" variant="primary" class="flex-1" x-on:click="copy()" data-ref-cite-copy>
-            <span x-show="copied !== 'entry'" class="inline-flex items-center gap-2"><c-icon name="copy" aria-hidden="true" /> {% translate "Copy" %}</span>
-            <span x-show="copied === 'entry'" x-cloak class="inline-flex items-center gap-2"><c-icon name="check" aria-hidden="true" /> {% translate "Copied" %}</span>
-          </c-button>
-        </div>
-        <template x-if="inText">
-          <div class="flex items-center justify-between gap-2 text-sm border-t border-base-300 pt-3">
-            <div class="min-w-0">
-              <div class="text-xs text-base-content/60">{% translate "In the text" %}</div>
-              <div class="truncate" x-text="inText" data-ref-intext></div>
-            </div>
-            <c-button type="button" size="sm" ghost square icon="copy" aria-label="{% translate 'Copy in-text citation' %}" x-on:click="copyInText()" />
-          </div>
-        </template>
-        <div class="border-t border-base-300 pt-3">
-          <div class="text-xs text-base-content/60 mb-2">{% translate "Export for a reference manager" %}</div>
-          <c-join class="w-full">
-            <button type="button" class="btn btn-sm join-item flex-1" x-on:click="exportFile('bibtex')" data-ref-export="bibtex">BibTeX</button>
-            <button type="button" class="btn btn-sm join-item flex-1" x-on:click="exportFile('ris')" data-ref-export="ris">RIS</button>
-            <button type="button" class="btn btn-sm join-item flex-1" x-on:click="exportFile('csl')" data-ref-export="csl">CSL JSON</button>
-          </c-join>
-        </div>
-      </section>
+
 
       {% if identifiers or object.citation_key %}
         <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" data-ref-identifiers>
@@ -79,6 +37,15 @@
           </ul>
         </section>
       {% endif %}
+      <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" id="cite" data-ref-cite aria-labelledby="export-h">
+        <h2 id="export-h" class="text-lg font-semibold leading-tight mb-1">{% translate "Export" %}</h2>
+        <p class="text-xs text-base-content/60 mb-3">{% translate "For a reference manager" %}</p>
+        <c-join class="w-full">
+          <button type="button" class="btn btn-sm join-item flex-1" x-data x-on:click="$dispatch('refpages-export', 'bibtex')" data-ref-export="bibtex">BibTeX</button>
+          <button type="button" class="btn btn-sm join-item flex-1" x-data x-on:click="$dispatch('refpages-export', 'ris')" data-ref-export="ris">RIS</button>
+          <button type="button" class="btn btn-sm join-item flex-1" x-data x-on:click="$dispatch('refpages-export', 'csl')" data-ref-export="csl">CSL JSON</button>
+        </c-join>
+      </section>
     </aside>
 
     <div class="contents lg:flex lg:flex-col lg:gap-8 lg:order-1 lg:min-w-0">
@@ -116,7 +83,7 @@
       <p class="text-base-content/80 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" data-ref-venue>
         {% for kind, text in venue %}
           {% if not forloop.first %}<span aria-hidden="true" class="text-base-content/30">&middot;</span>{% endif %}
-          <span class="{% if kind == 'container' %}italic font-serif text-base-content{% endif %}">{{ text }}</span>
+          {% if kind == 'container' and journal_url %}<a href="{{ journal_url }}" class="italic font-serif text-base-content link link-hover" data-ref-journal-link>{{ text }}</a>{% elif kind == 'publisher' and publisher_url %}<a href="{{ publisher_url }}" class="link link-hover" data-ref-publisher-link>{{ text }}</a>{% else %}<span class="{% if kind == 'container' %}italic font-serif text-base-content{% endif %}">{{ text }}</span>{% endif %}
         {% endfor %}
       </p>
     {% endif %}
@@ -124,18 +91,14 @@
       {% if open_link %}
         <c-button href="{{ open_link.href }}" target="_blank" rel="noopener" variant="primary" icon="external-link" text="{{ open_label }}" data-ref-open />
       {% endif %}
-      <c-button type="button" outline icon="copy" text="{% translate 'Copy citation' %}" x-data x-on:click="$dispatch('refpages-copy-citation')" data-ref-copy-citation />
       {% if can_edit %}
         <c-button href="{% url 'literature:item-update' pk=object.pk %}" outline icon="edit" text="{% translate 'Edit' %}" data-ref-edit />
       {% endif %}
       <c-dropdown id="ref-more" placement="bottom end" content_class="menu bg-base-100 rounded-box shadow-lg border border-base-300 w-60 p-2 z-20">
         <c-slot name="button">
-          <button type="button" class="btn btn-ghost btn-square" popovertarget="ref-more" style="anchor-name: --ref-more" aria-label="{% translate 'More actions' %}" data-ref-more><c-icon name="more" aria-hidden="true" /></button>
+          <button type="button" class="btn btn-ghost btn-square" popovertarget="ref-more" style="anchor-name: --ref-more" aria-label="{% translate 'More actions' %}" data-ref-more><c-icon name="ellipsis" aria-hidden="true" /></button>
         </c-slot>
         <li x-data="refCopy(window.location.href, '{% translate 'Link' %}')"><button type="button" x-on:click="copy()" data-ref-copy-link><c-icon name="copy-link" aria-hidden="true" /> {% translate "Copy link to this page" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'bibtex')"><c-icon name="export" aria-hidden="true" /> {% translate "Download BibTeX" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'ris')"><c-icon name="export" aria-hidden="true" /> {% translate "Download RIS" %}</button></li>
-        <li><button type="button" x-data x-on:click="$dispatch('refpages-export', 'csl')"><c-icon name="export" aria-hidden="true" /> {% translate "Download CSL JSON" %}</button></li>
         {% if can_delete %}
           <li class="mt-1 pt-1 border-t border-base-300"><a href="{% url 'literature:item-delete' pk=object.pk %}" class="text-error" data-ref-delete><c-icon name="delete" aria-hidden="true" /> {% translate "Delete reference" %}</a></li>
         {% endif %}
@@ -221,22 +184,18 @@
 
       {% if by_same_people %}
         <section class="order-8" aria-labelledby="people-h" data-ref-related>
-          <h2 id="people-h" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-1">{% if authors|length == 1 %}{% translate "More by this author" %}{% else %}{% translate "More by these authors" %}{% endif %}</h2>
-          <c-list class="-mx-4">
-            {% for ref in by_same_people %}
-              <c-list.row><c-literature.item :item="ref" level="3" class="list-col-grow" /></c-list.row>
-            {% endfor %}
-          </c-list>
+          <h2 id="people-h" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% if authors|length == 1 %}{% translate "More by this author" %}{% else %}{% translate "More by these authors" %}{% endif %}</h2>
+          <div class="flex flex-col gap-3">
+            {% for ref in by_same_people %}<c-refpages.card :item="ref" :highlight="author_pks" />{% endfor %}
+          </div>
         </section>
       {% endif %}
       {% if same_venue %}
         <section class="order-8" aria-labelledby="venue-h">
-          <h2 id="venue-h" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-1">{% blocktranslate with v=object.container_title %}Also in {{ v }}{% endblocktranslate %}</h2>
-          <c-list class="-mx-4">
-            {% for ref in same_venue %}
-              <c-list.row><c-literature.item :item="ref" level="3" class="list-col-grow" /></c-list.row>
-            {% endfor %}
-          </c-list>
+          <h2 id="venue-h" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% blocktranslate with v=object.container_title %}Also in {{ v }}{% endblocktranslate %}</h2>
+          <div class="flex flex-col gap-3">
+            {% for ref in same_venue %}<c-refpages.card :item="ref" />{% endfor %}
+          </div>
         </section>
       {% endif %}
 
@@ -247,3 +206,4 @@
   </div>
   {% include "reference_pages/_toasts.html" %}
 {% endblock page.content %}
+{% block app.footer %}{% include "reference_pages/_preview_bar.html" with mode="detail" %}{% endblock app.footer %}
