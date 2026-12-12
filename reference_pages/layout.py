@@ -15,7 +15,7 @@ LABELS = {
     "title_short": (_("Short title"), _("A shorter form some styles print.")),
     "original_title": (_("Original title"), _("The title in its original language, for a translation.")),
     "container_title": (_("Published in"), ""),
-    "container_title_short": (_("Short form of where it was published"), ""),
+    "container_title_short": (_("Short journal or book title"), _("As some styles print it.")),
     "journal_abbreviation": (_("Journal abbreviation"), _("As styles print it, such as Phys. Rev. Lett.")),
     "collection_title": (_("Series"), _("A series the work belongs to.")),
     "collection_number": (_("Number in series"), ""),

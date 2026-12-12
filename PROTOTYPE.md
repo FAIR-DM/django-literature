@@ -140,7 +140,8 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   an organisation per row. Particles and suffix in a small dialog, a dot marking a row that has
   them. Pasting a whole author list into a name box, or into "Paste a list of names", splits it
   into rows ("Family, Given", "Given Family", particles such as "van", suffixes such as "Jr.",
-  organisations).
+  organisations). A list of more than twelve folds after ten rows behind "Show all"; a row added
+  or with a problem always shows.
 - Dates are typed, not picked: "2017", "2017-12", "4 Dec 2017", "December 2017", "12/04/2017" are
   read and said back ("4 December 2017"). "add end date" makes a span. "Accessed" sits with the
   links and appears once there is a link, with "today".

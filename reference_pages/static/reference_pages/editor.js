@@ -243,9 +243,12 @@
         refill: { busy: false, rows: [], message: "", source: "" },
         detailsRow: null,
         saving: false,
+        peopleOpen: false,
+        initialKeys: null,
 
         init() {
           this.state = this.normalise(clone(initial));
+          this.initialKeys = new Set(this.state.contributors.map((c) => c.key));
           this.saved = JSON.stringify(this.state);
           for (const [slot, d] of Object.entries(this.state.dates)) {
             this.dateInputs[slot] = { begin: d.begin || "", end: d.end || "" };
@@ -520,6 +523,15 @@
           if (row.org) return row.literal;
           return [row.given, row.dropping_particle, row.non_dropping_particle, row.family, row.suffix].filter(Boolean).join(" ");
         },
+        // A long author list folds after ten rows; rows added or with a problem always show.
+        get peopleFolded() {
+          return !this.peopleOpen && this.state.contributors.length > 12;
+        },
+        peopleShown(i, row) {
+          if (!this.peopleFolded || i < 10) return true;
+          if (this.initialKeys && !this.initialKeys.has(row.key)) return true;
+          return !!(this.errors["contributors." + i + ".family"] || this.errors["contributors." + i + ".literal"]);
+        },
         get contributorSummary() {
           const n = this.state.contributors.filter((c) => c.family || c.literal).length;
           return n ? n + (n === 1 ? " person" : " people") : "";
@@ -737,6 +749,7 @@
             this.moreOpen = true;
             if (!this.moreGroups.some((g) => g.fields.includes(field))) this.showAll = true;
           }
+          if (id.startsWith("contributor-")) this.peopleOpen = true;
           if (id.startsWith("date-")) {
             const slot = id.slice(5).replace(/-end$/, "");
             if (!this.mainDates.includes(slot) && !(slot === "accessed" && this.showAccessed)) this.moreOpen = true;

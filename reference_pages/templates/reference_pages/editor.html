@@ -207,7 +207,7 @@
                   <span x-show="state.citation_key_auto" class="badge badge-ghost badge-xs" title="{% translate 'Made from the first author and the year' %}">{% translate "automatic" %}</span>
                   <button type="button" x-show="!state.citation_key_auto" x-cloak class="link link-hover text-xs text-primary" x-on:click="resetKey()">{% translate "make automatic" %}</button>
                 </label>
-                <c-form.input id="field-citation_key" class="w-full font-mono" x-model="state.citation_key" x-on:input="editKey()" placeholder="Vaswani2017" autocomplete="off" spellcheck="false" x-bind:class="err('citation_key') && 'input-error'" data-ref-field="citation_key" />
+                <c-form.input id="field-citation_key" class="w-full font-mono" x-model="state.citation_key" x-on:input="editKey()" placeholder="{% translate 'From the first author and year' %}" autocomplete="off" spellcheck="false" x-bind:class="err('citation_key') && 'input-error'" data-ref-field="citation_key" />
                 <p x-show="err('citation_key')" class="text-error text-sm mt-1" x-text="err('citation_key')"></p>
               </div>
               <div class="col-span-12">
@@ -230,6 +230,7 @@
             <ol class="flex flex-col gap-2" id="contributors" data-ref-contributors aria-label="{% translate 'Contributors' %}">
               <template x-for="(row, i) in state.contributors" :key="row.key">
                 <li class="rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
+                    x-show="peopleShown(i, row)"
                     :class="dragFrom === i && 'opacity-50 border-dashed border-primary'"
                     :data-row="row.key" data-ref-contributor
                     x-on:dragover="dragOver(i, $event)" x-on:drop.prevent="dragEnd()">
@@ -283,6 +284,9 @@
                 </li>
               </template>
             </ol>
+            <button type="button" x-show="peopleFolded" x-cloak class="btn btn-sm btn-ghost self-start" x-on:click="peopleOpen = true" data-ref-show-people>
+              <c-icon name="chevron-down" aria-hidden="true" /> <span x-text="'{% translate 'Show all' %} ' + state.contributors.length"></span>
+            </button>
             <div x-show="!state.contributors.length" class="rounded-field border border-dashed border-base-300 p-4 text-sm text-base-content/60 text-center">{% translate "No one credited yet." %}</div>
             <div class="flex flex-wrap gap-2">
               <c-button type="button" size="sm" outline icon="plus" text="{% translate 'Add author' %}" x-on:click="addContributor('author')" data-ref-add-author />

@@ -76,7 +76,7 @@
                x-on:refpages-export.window="exportFile($event.detail)"
                data-ref-cite>
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-semibold">{% translate "Cite" %}</h2>
+          <h2 class="text-lg font-semibold leading-tight">{% translate "Cite" %}</h2>
           <label class="sr-only" for="cite-style">{% translate "Citation style" %}</label>
           <c-form.select id="cite-style" size="sm" class="w-36" x-model="style" data-ref-style>
             {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -116,7 +116,7 @@
 
       {% if identifiers or object.citation_key %}
         <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" data-ref-identifiers>
-          <h2 class="font-semibold mb-2">{% translate "Find it" %}</h2>
+          <h2 class="text-lg font-semibold leading-tight mb-2">{% translate "Find it" %}</h2>
           <ul class="flex flex-col divide-y divide-base-300">
             {% for ident in identifiers %}
               <li class="flex items-center gap-2 py-2" x-data="refCopy('{{ ident.value|escapejs }}', '{{ ident.type }}')">
@@ -147,7 +147,7 @@
           <div class="flex items-start gap-3">
             <span class="text-warning mt-0.5"><c-icon name="info" aria-hidden="true" /></span>
             <div>
-              <h2 class="font-semibold">{% translate "Complete this record" %}</h2>
+              <h2 class="text-base font-semibold leading-tight">{% translate "Complete this record" %}</h2>
               <p class="text-sm text-base-content/70">{% blocktranslate with t=type_label|lower %}A {{ t }} usually has these. Citations print them when they're there.{% endblocktranslate %}</p>
             </div>
           </div>
