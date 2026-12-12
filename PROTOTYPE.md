@@ -1,5 +1,7 @@
 # Prototype: the reference page, and adding and editing a reference
 
+Record: [issue 213](https://github.com/FAIR-DM/django-literature/issues/213).
+
 This branch redesigns the three pages people use most after the catalogue itself: a reference's
 own page, the add page and the edit page. It is a working reference, never merged. Every screen
 listed under [The look](#the-look) is what the rebuild ports into `main`.
@@ -219,7 +221,7 @@ django-object-preferences; owned by feature 2. The editor writes the existing `I
 
 ## Decisions
 
-Sam's decisions and rejections are added here as he makes them, dated.
+The maintainer's decisions and rejections, dated, as recorded on [issue 213](https://github.com/FAIR-DM/django-literature/issues/213).
 
 ## Faked or skipped
 
