@@ -1,0 +1,250 @@
+# Prototype: the reference page, and adding and editing a reference
+
+This branch redesigns the three pages people use most after the catalogue itself: a reference's
+own page, the add page and the edit page. It is a working reference, never merged. Every screen
+listed under [The look](#the-look) is what the rebuild ports into `main`.
+
+The prototype lives in its own Django app, `reference_pages/`, mounted ahead of the catalogue at
+the catalogue's own addresses (`demo/urls.py`), so every link in the catalogue opens the new pages.
+The package's own views and templates are untouched on this branch.
+
+Seed: `python manage.py seed_reference_pages_prototype` reloads the demo catalogue and adds five
+references that exercise the edge cases (see [Screens](#screens)). Sign in as `editor.user` to
+add and edit, or as `regular.user` to read. The password is `password`.
+
+## Principles, and where they come from
+
+1. **Start from what the person already has.** Reference managers build a record from an
+   identifier rather than a form: Zotero's "Add Item by Identifier" takes a DOI, ISBN, PMID or
+   arXiv id ([Zotero documentation](https://www.zotero.org/support/adding_items_to_zotero)), and
+   Paperpile and Mendeley do the same. DOI content negotiation answers CSL JSON directly, the
+   format this package stores ([DOI Content Negotiation](https://citation.crosscite.org/docs.html)).
+   So adding is paste-first, and typing by hand is the fallback.
+2. **One page, read top to bottom, no tabs.** Tabs hide fields and the errors in them, and suit
+   content a person switches between rather than fills in
+   ([NN/g, Tabs, Used Right](https://www.nngroup.com/articles/tabs-used-right/);
+   [NN/g, Website Forms Usability](https://www.nngroup.com/articles/web-form-design/)). Problems are
+   listed above the form, each linking to its field
+   ([GOV.UK Design System, Error summary](https://design-system.service.gov.uk/components/error-summary/)).
+3. **Show what this kind of reference needs, in its own words.** A journal article asks for a
+   "Journal", a chapter for a "Book title", a thesis for a "University". Zotero scopes its item
+   pane the same way; the package's own type groups (`literature/ui/fieldgroups.py`) stay the
+   fallback for the less common types.
+4. **Show the result while it is being made.** The editor draws the citation as it will be
+   printed, in the reader's chosen style, and checks identifiers as they are typed
+   ([NN/g, inline validation](https://www.nngroup.com/articles/errors-forms-design-guidelines/)).
+5. **A reference page answers the reader's three questions first: where do I read it, how do I
+   cite it, how do I get it into my own manager.** Google Scholar's Cite dialog, Zenodo's "Cite as"
+   box and the Crossref citation formatter all lead with a formatted citation, a style choice and
+   BibTeX/RIS export.
+6. **Contributors are one list, in credited order, with a role on each row,** as in Zotero's
+   creator list, and a whole author list can be pasted at once. Entering a name still never links
+   to a stored record ([ADR 0031](docs/adr/0031-completion-suggests-a-spelling-never-a-record.md)).
+
+## Features
+
+Each entry is a new way for someone to work with the catalogue. Changes to the pages that already
+exist follow under [Changes to existing pages](#changes-to-existing-pages).
+
+### 1. Find a reference to add
+
+An editor pastes a DOI (bare or as a link), an ISBN, a PubMed id, an arXiv id, a web address, or a
+BibTeX or RIS entry, and the reference is found and shown as a citation.
+
+Stories:
+- Paste one identifier, see the citation, and add it to the catalogue in one click.
+- Paste several, one per line, and add every one found with "Add all".
+- Choose "Check and edit first" to open the editor filled in, with a note saying where it came from.
+- See a warning, with a link, when the catalogue already holds a reference with the same DOI, ISBN,
+  PubMed id or title. The warning never blocks: "Add anyway" stays available.
+- Get a sentence saying why a line found nothing (not an identifier, no such DOI, service down).
+
+Screens: `/catalogue/add/` (start screen and results).
+Built in: `reference_pages/lookup.py` (detection and sources), `LookupView` and `duplicates_of` in
+`reference_pages/views.py`, the start screen of `editor.html`, `find`, `lookup`, `quickAdd`,
+`addAll`, `review` in `editor.js`.
+Sources: doi.org content negotiation (Crossref, DataCite; arXiv through its DataCite DOI), Open
+Library (ISBN), NCBI esummary (PubMed, through the DOI when listed), a page's `citation_*` meta
+tags then Open Graph (web addresses), and the package's own BibTeX and RIS formats.
+Models: none. Depends on: the editor state (`reference_pages/state.py`). Build first: everything
+else that looks a reference up reuses it.
+
+### 2. Cite and export a reference
+
+Anyone reading a reference page copies its citation in a chosen style, or downloads it for a
+reference manager.
+
+Stories:
+- Read the citation formatted in APA, Chicago (author-date), Harvard (Cite Them Right), MLA, IEEE,
+  Vancouver or Nature, and switch between them.
+- Copy it with one click, from the card or from "Copy citation" beside the title. The copy keeps
+  italics when pasted into a word processor.
+- Copy the in-text form, such as "(Vaswani et al., 2017)" or "[1]".
+- Download BibTeX, RIS or CSL JSON.
+- A signed-in reader's style is remembered on every reference page (a user preference).
+
+Screens: the "Cite" card on any reference page. Built in: `reference_pages/static/reference_pages/cite.js`
+(citation-js with the CSL styles in `static/reference_pages/vendor/`), `CitationStyleView`, and
+`reference_pages/preferences.py`.
+Models: one preference group, `citation`, on the user, through django-object-preferences, which
+the demo already uses for django-mvp's own preferences. Depends on: nothing.
+
+### 3. Check a record against its DOI
+
+An editor compares a stored reference with what the DOI registry holds and takes what is missing.
+
+Stories:
+- "Check against the DOI" on the edit page lists every field, date, identifier and contributor list
+  that differs, the current value struck through beside the registry's.
+- Empty fields are ticked, conflicts are not, and "Apply" fills the form without saving.
+- "Everything matches" when nothing differs.
+
+Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `diff` and
+`applyRefill` in `editor.js`, the refill dialog in `editor.html`. Depends on: feature 1's lookup.
+
+## Changes to existing pages
+
+### The reference page (`FS-006`)
+
+- A title block: the kind of reference and year, the title in a serif face, the full byline with
+  every name linked (the first eight, then "and 33 more"), other roles under it ("Translated by",
+  "Edited by"), and where it appeared on one line.
+- Actions beside it: "Read at publisher" (or "Open", for a link or dataset), "Copy citation",
+  "Edit", and a menu holding "Copy link", the three downloads and "Delete reference".
+- "Complete this record", for editors only: what a reference of this kind usually holds and this
+  one lacks, each as a button that opens the editor on that field (`#field-page`,
+  `#identifier-DOI`, `#date-accessed`, `#contributors-editor`).
+- The abstract set for reading, folded after about fifteen lines with "Read the whole abstract".
+- Keywords as tags; a timeline of the dates it holds (Submitted, Online first, Published, Event)
+  in plain words, such as "4–9 Dec 2017"; the rest of the record under plain headings.
+- "Find it": each identifier linked (DOI, PubMed, PMC, Open Library for ISBNs) with a copy button,
+  and the citation key.
+- "More by these authors" (same spelling, since names are never merged) and "Also in <journal>".
+- On a phone, the order is title, actions, completion prompt, abstract, cite card, identifiers,
+  then the rest.
+
+### The add and edit pages (`FS-008`)
+
+- One page in six sections: What it is, Who made it, Where and when it appeared, Links and
+  identifiers, Abstract and keywords, More details (folded, with a count of filled fields).
+- A rail beside it on a wide screen: the live citation in a chosen style, the sections with a tick
+  for each one filled, and Save with an unsaved-changes marker and Ctrl+S. On a phone the preview
+  folds above the form and Save sits in a bar at the foot.
+- Add by hand starts from nine tiles for the common kinds, and a list of every other kind.
+- Fields and labels follow the kind (`reference_pages/layout.py`), and "Show fields other kinds of
+  reference use" shows the rest. A field holding a value is always shown.
+- Contributors: one list with a role on each row, typical roles first. Move up and down, drag on a
+  wide screen, Alt+arrow keys from the handle. Enter in the last row starts the next. A person or
+  an organisation per row. Particles and suffix in a small dialog, a dot marking a row that has
+  them. Pasting a whole author list into a name box, or into "Paste a list of names", splits it
+  into rows ("Family, Given", "Given Family", particles such as "van", suffixes such as "Jr.",
+  organisations).
+- Dates are typed, not picked: "2017", "2017-12", "4 Dec 2017", "December 2017", "12/04/2017" are
+  read and said back ("4 December 2017"). "add end date" makes a span. "Accessed" sits with the
+  links and appears once there is a link, with "today".
+- Identifiers: a row per identifier with its kind, buttons for the kinds not yet present, and any
+  other kind typed in. DOIs, ISBNs and ISSNs are checked as they are typed, check digits included;
+  a DOI pasted as a link is trimmed to the DOI.
+- Keywords as tags: Enter or a comma adds one, Backspace removes the last.
+- The citation key is made from the first author and the year (Vaswani2017) until someone types
+  their own; "make automatic" hands it back.
+- Problems are listed above the form, each linking to its field, and everything typed stays.
+  Leaving with unsaved changes asks first.
+
+## Shared pieces
+
+Before building any of these, check whether this repo or an installed package already has it.
+
+| Piece | Where it occurs | What it should become | Built by, reused by |
+|---|---|---|---|
+| Citation formatting (engine, styles, copy, download) | `cite.js` `format`, `exportAs`, `copyRich`, `download`; used by the cite card (`detail.html`), the editor preview (`editor.js` `renderPreview`) and the add results (`editor.js` `lookup`) | A static module shipped by `literature.ui` and a Cotton component, `<c-literature.cite :item=...>`, for the card | Feature 2 builds it; the editor change and feature 1 reuse it |
+| Reference lookup | `lookup.py`; `LookupView`; called from the add page and the refill dialog | `literature.lookup` (a module beside `literature.importers`), with the view in `literature.ui` | Feature 1 builds; feature 3 reuses |
+| Editor state (a reference as one JSON value, validated and saved in one transaction) | `state.py` `item_state`, `csl_state`, `validate_state`, `save_state` | The edit page's form layer, replacing `ItemForm` and its inlines | The editor change builds; feature 1 reuses `csl_state` |
+| Type-aware labels and fields | `layout.py` `LABELS`, `TYPE_LABELS`, `PRIMARY`, `EXPECTED`; read by the editor and the reference page | Extend `literature/ui/fieldgroups.py`, which already holds the type mapping | The editor change |
+| Plain dates | `views.py` `human_date`; `editor.js` `parseDate`, `describeDate` | Replace `literature/ui/templates/literature/ui/date_value.html`; a template filter | The reference page change |
+| Name parsing | `editor.js` `parseName`, `parseNames`; `lookup.py` `split_name` | One parser; the Python side could serve the paste box too | The editor change |
+| Copy button and toasts | `cite.js` `refCopy`, `refToasts`; `_toasts.html` | Check django-mvp's `c-mvp.messages` first; a copy-button component | Feature 2 |
+| Contributor reordering | `editor.js` `moveContributor`, `dragStart`, `dragOver` | `c-mvp.reorder` (django-mvp) was looked at: it reorders server-drawn rows and moves the DOM an Alpine list owns. Check whether it can carry editable rows before keeping a hand-written one | The editor change |
+
+## Duplication to remove
+
+- Two date inputs (`_date_field.html`) drawn from one partial three ways (main, accessed, other);
+  fine as one component.
+- `detail.html`'s detail sections and `literature/ui/fields.py` `field_sections` group fields twice.
+- Role headings in `layout.py` `ROLE_PLURAL` beside `literature/ui/contributors.py`.
+- Field labels in `layout.py` beside the models' `verbose_name`s.
+- The cite card and the editor rail each draw a style picker.
+
+## The look
+
+Every file that makes what was approved. Port means copy across and clean to the repo's
+standards, never redraw from `main`'s components.
+
+| File | What it draws | Lands in `main` as | Ported by |
+|---|---|---|---|
+| `reference_pages/templates/reference_pages/detail.html` | The reference page | `literature/ui/templates/literature/ui/item_detail.html` | Reference page change |
+| `reference_pages/templates/reference_pages/editor.html` | Add start screen, editor, its dialogs | `literature/ui/templates/literature/ui/item_form.html` and partials | Editor change (the start screen by feature 1, the refill dialog by feature 3) |
+| `reference_pages/templates/reference_pages/_field.html` | One field | A partial or Cotton component | Editor change |
+| `reference_pages/templates/reference_pages/_date_field.html` | One typed date, with its end | A Cotton component | Editor change |
+| `reference_pages/templates/reference_pages/_toasts.html` | Copy and download confirmations | Whatever django-mvp already offers, else a partial | Feature 2 |
+| `reference_pages/static/reference_pages/editor.js` | The editor's behaviour | `literature/ui/static/literature/item-form.js` | Editor change, features 1 and 3 |
+| `reference_pages/static/reference_pages/cite.js` | Citation formatting, copy, export | `literature/ui/static/literature/` | Feature 2 |
+| `reference_pages/static/reference_pages/vendor/` | citation-js and seven CSL styles | See [Faked or skipped](#faked-or-skipped) | Feature 2 |
+| `reference_pages/tailwind/index.css` | Classes the templates and scripts write | `literature/ui/tailwind/index.css` | Whichever lands first |
+
+### Screens
+
+Addresses as seeded by `seed_reference_pages_prototype` on a fresh database; primary keys move
+when it runs again, so the title says which reference to open. Check each at 390 px and 1400 px,
+as `editor.user` and as `regular.user`.
+
+| Screen | Reference | Shows |
+|---|---|---|
+| Reference page, full | Attention Is All You Need | Conference paper, event date span, DOI, cite card |
+| Reference page, long | A global compilation of continental heat flow… | 41 names (fold), organisation author, long abstract, keywords, timeline, related |
+| Reference page, sparse | PEP 20 – The Zen of Python | No names, completion prompt |
+| Reference page, text date | Thermal conductivity of sedimentary rocks… | "in press" status, date held as text |
+| Reference page, other roles | If on a Winter's Night a Traveler | Translator, original title and date |
+| Edit page | Any of the above, `/update/` | Type-aware fields, contributors, identifiers |
+| Edit page, refill | Deep learning, `/update/`, "Check against the DOI" | The comparison dialog |
+| Add, start | `/catalogue/add/` | Find box, tiles |
+| Add, results | `/catalogue/add/` with `10.1093/gji/ggz376`, then a list | Found, duplicate, failed |
+| Add, by hand | `/catalogue/add/?type=thesis` | Thesis labels and placeholders |
+
+## Data model
+
+No new tables. One preference group (`citation`, field `style`) on the user model through
+django-object-preferences; owned by feature 2. The editor writes the existing `Item`, `Name`,
+`ItemName`, `ItemDate` and `ItemIdentifier`.
+
+## Decisions
+
+Sam's decisions and rejections are added here as he makes them, dated.
+
+## Faked or skipped
+
+| What | The rebuild has to | Feature |
+|---|---|---|
+| The editor needs JavaScript: it posts one JSON value | Decide whether the page must work without it, and if so post ordinary fields | Editor change |
+| citation-js loads as one 2.9 MB file on first use | Bundle only `@citation-js/core` with the CSL, BibTeX and RIS plugins, or format on the server | Feature 2 |
+| The seven CSL style files are CC BY-SA 3.0, vendored into the app | Decide whether they ship in the package, are fetched, or are left to the project | Feature 2 |
+| A web address is fetched from the server with no check on where it points | Refuse private, loopback and link-local addresses, cap size and redirects | Feature 1 |
+| Lookups run inside the request, 12 s timeout each, cached for a day in the default cache, no rate limit; no contact address in the user agent | A polite user agent with a contact address (Crossref asks for one), a limit per user, and a sensible cache | Feature 1 |
+| Duplicates are matched by DOI, ISBN, PubMed id and exact title only | Decide whether that is enough | Feature 1 |
+| Drag to reorder needs a mouse; touch uses the buttons | Check `c-mvp.reorder`, test with a screen reader | Editor change |
+| The editor's own text is in the script, not translated | Move it into templates or a catalogue for translation | Editor change |
+| Every stored family name is sent with the page for completion (up to 2,000) | Complete from the server as the person types | Editor change |
+| A date held only as text is kept when left blank, and replaced when a date is typed | Confirm against `docs/ui/add-and-edit-form.md` "Imported text" | Editor change |
+| No tests, no documentation | Written with the features | All |
+
+## What it replaces
+
+- `literature/ui/templates/literature/ui/item_detail.html` and `literature/ui/fields.py`
+  `field_sections`: replaced by the new reference page.
+- `literature/ui/forms.py` `ItemForm`, `literature/ui/inlines.py` (one contributor formset per
+  role, the identifier formset), `literature/ui/formlayout.py` (the tabbed crispy layout),
+  `literature/ui/templates/literature/ui/item_form*.html`, `contributor_datalist.html` and
+  `literature/ui/static/literature/item-form.js`: replaced by the editor. `ItemForm` may be imported
+  by projects, so removing it is a breaking change for the package's release notes.
+- `docs/ui/add-and-edit-form.md` (it describes the four tabs) and parts of `docs/ui/displaying.md`.
+- No tables are dropped and no data moves.
