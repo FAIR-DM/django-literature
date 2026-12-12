@@ -9,4 +9,4 @@
          :class="err('fields.' + {{ name_expr }}) && 'input-error'" :data-ref-field="{{ name_expr }}" autocomplete="off">
 </template>
 <p x-show="err('fields.' + {{ name_expr }})" class="text-error text-xs mt-1" x-text="err('fields.' + {{ name_expr }})"></p>
-<p x-show="help({{ name_expr }}) && !err('fields.' + {{ name_expr }})" class="text-xs text-base-content/60 mt-1" x-text="help({{ name_expr }})"></p>
+<p x-show="opts.showHelp && help({{ name_expr }}) && !err('fields.' + {{ name_expr }})" class="text-xs text-base-content/60 mt-1" x-text="help({{ name_expr }})"></p>

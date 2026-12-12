@@ -167,7 +167,7 @@ def validate_state(state: dict) -> dict[str, str]:
         known = next((k for k in KNOWN_IDENTIFIERS if k.lower() == kind.lower()), None)
         kind = known or kind
         if not kind:
-            errors[f"identifiers.{i}.type"] = _("Say what kind of identifier this is.")
+            errors[f"identifiers.{i}.type"] = _("Choose the identifier type.")
             continue
         if kind in seen:
             errors[f"identifiers.{i}.type"] = _("This reference already has a %(type)s.") % {"type": kind}

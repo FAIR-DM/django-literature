@@ -14,8 +14,8 @@
   {{ editor_errors|json_script:"editor-errors" }}
   {{ editor_config|json_script:"editor-config" }}
   {{ contributor_names|json_script:"editor-names" }}
-  <div class="pt-4 md:pt-8 pb-28 lg:pb-10"
-       x-data="refEditor(JSON.parse(document.getElementById('editor-state').textContent), JSON.parse(document.getElementById('editor-errors').textContent), JSON.parse(document.getElementById('editor-config').textContent), { mode: '{{ mode }}', style: '{{ style }}', lookupUrl: '{{ lookup_url }}', createUrl: '{% url 'literature:item-create' %}', pk: {{ item.pk|default:'null' }}, names: JSON.parse(document.getElementById('editor-names').textContent) })"
+  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-4{% endif %}"
+       x-data="refEditor(JSON.parse(document.getElementById('editor-state').textContent), JSON.parse(document.getElementById('editor-errors').textContent), JSON.parse(document.getElementById('editor-config').textContent), { mode: '{{ mode }}', style: '{{ style }}', lookupUrl: '{{ lookup_url }}', createUrl: '{% url 'literature:item-create' %}', pk: {{ item.pk|default:'null' }}, showHelp: {{ show_help_text|yesno:'true,false' }}, names: JSON.parse(document.getElementById('editor-names').textContent) })"
        data-ref-editor>
 
     {# ================= START: find a reference ================= #}
@@ -124,7 +124,7 @@
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <label for="other-type" class="text-base-content/70">{% translate "Something else:" %}</label>
             <select id="other-type" class="select select-sm w-60" x-on:change="$event.target.value && chooseType($event.target.value)">
-              <option value="">{% translate "Choose a kind…" %}</option>
+              <option value="">{% translate "Choose a type…" %}</option>
               <template x-for="g in config.typeGroupsForSelect" :key="g.label">
                 <optgroup :label="g.label"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-text="t.label"></option></template></optgroup>
               </template>
@@ -167,6 +167,7 @@
           </div>
 
           {# phone preview #}
+          {% if preview_position == "rail" %}
           <details class="lg:hidden rounded-box border border-base-300 bg-base-100 group" data-ref-preview-phone>
             <summary class="cursor-pointer list-none p-3 flex items-center justify-between gap-2 text-sm font-medium">
               <span class="flex items-center gap-2"><c-icon name="view" aria-hidden="true" /> {% translate "How it will be cited" %}</span>
@@ -174,13 +175,14 @@
             </summary>
             <div class="px-3 pb-3 text-sm leading-relaxed [&_i]:italic break-words" x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'"></div>
           </details>
+          {% endif %}
 
           {# ---------- 1. What it is ---------- #}
           <section id="sec-what" class="rounded-box border border-base-300 bg-base-100 p-4 md:p-6 flex flex-col gap-4 scroll-mt-20" aria-labelledby="sec-what-h">
             <h2 id="sec-what-h" class="font-semibold text-lg">{% translate "What it is" %}</h2>
             <div class="grid grid-cols-12 gap-x-4 gap-y-4">
               <div class="col-span-12 sm:col-span-7">
-                <label for="field-type" class="label text-sm font-medium text-base-content mb-1">{% translate "Kind of reference" %}</label>
+                <label for="field-type" class="label text-sm font-medium text-base-content mb-1">{% translate "Reference type" %}</label>
                 <div class="flex items-center gap-2">
                   <span class="text-lg shrink-0 w-5" :class="typeInfo ? 'text-' + typeInfo.variant : 'text-base-content/40'" aria-hidden="true">
                     <span x-show="!typeInfo"><c-icon name="document" /></span>
@@ -289,10 +291,11 @@
             </button>
             <div x-show="!state.contributors.length" class="rounded-field border border-dashed border-base-300 p-4 text-sm text-base-content/60 text-center">{% translate "No one credited yet." %}</div>
             <div class="flex flex-wrap gap-2">
-              <c-button type="button" size="sm" outline icon="plus" text="{% translate 'Add author' %}" x-on:click="addContributor('author')" data-ref-add-author />
-              <template x-for="r in suggestedRoles" :key="r.value">
-                <button type="button" class="btn btn-sm btn-ghost" x-on:click="addContributor(r.value)"><c-icon name="plus" aria-hidden="true" /> <span x-text="r.label"></span></button>
+              <template x-for="r in roleButtons" :key="r.value">
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addContributor(r.value)" :data-ref-add-role="r.value"><c-icon name="plus" aria-hidden="true" /> <span x-text="r.label"></span></button>
               </template>
+              <button type="button" class="btn btn-sm btn-ghost" x-on:click="addOtherContributor()" data-ref-add-other-role><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
+              <span class="hidden sm:inline-block w-px h-6 bg-base-300 self-center mx-1" aria-hidden="true"></span>
               <c-button type="button" size="sm" ghost icon="copy" text="{% translate 'Paste a list of names' %}" x-on:click="openPaste('author')" data-ref-open-paste />
             </div>
           </section>
@@ -314,7 +317,7 @@
                 </template>
               </div>
             </template>
-            <p x-show="!primaryRows.length" class="text-sm text-base-content/60">{% translate "Anything else this kind of reference holds is under More details." %}</p>
+            <p x-show="!primaryRows.length" class="text-sm text-base-content/60">{% translate "Anything else this reference type holds is under More details." %}</p>
           </section>
 
           {# ---------- 4. Find it ---------- #}
@@ -333,12 +336,12 @@
                   <div class="flex gap-2 items-start">
                     <div class="w-28 shrink-0">
                       <template x-if="!row.custom">
-                        <select class="select select-sm w-full font-medium" x-model="row.type" :aria-label="'{% translate 'Kind of identifier' %}'" :id="'identifier-' + row.key + '-type'">
+                        <select class="select select-sm w-full font-medium" x-model="row.type" :aria-label="'{% translate 'Identifier type' %}'" :id="'identifier-' + row.key + '-type'">
                           <template x-for="t in config.identifierTypes" :key="t"><option :value="t" x-text="t" :selected="t === row.type"></option></template>
                         </select>
                       </template>
                       <template x-if="row.custom">
-                        <input type="text" class="input input-sm w-full" x-model="row.type" placeholder="{% translate 'arXiv, Handle…' %}" :aria-label="'{% translate 'Kind of identifier' %}'" :id="'identifier-' + row.key + '-type'">
+                        <input type="text" class="input input-sm w-full" x-model="row.type" placeholder="{% translate 'arXiv, Handle…' %}" :aria-label="'{% translate 'Identifier type' %}'" :id="'identifier-' + row.key + '-type'">
                       </template>
                     </div>
                     <div class="flex-1 min-w-0">
@@ -428,7 +431,7 @@
               </fieldset>
               <label class="flex items-center gap-3 text-sm cursor-pointer border-t border-base-300 pt-4">
                 <input type="checkbox" class="toggle toggle-sm" x-model="showAll" data-ref-show-all>
-                <span>{% translate "Show fields other kinds of reference use" %}</span>
+                <span>{% translate "Show fields other reference types use" %}</span>
               </label>
             </div>
           </section>
@@ -442,6 +445,8 @@
 
         {# ---------- the rail: preview, sections, save ---------- #}
         <aside class="hidden lg:flex flex-col gap-4 sticky top-20" aria-label="{% translate 'Preview and save' %}" data-ref-rail>
+          {# The side-rail preview, kept for projects that set preview_position = "rail". #}
+          {% if preview_position == "rail" %}
           <section class="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-3" data-ref-preview>
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-sm font-semibold">{% translate "How it will be cited" %}</h2>
@@ -451,6 +456,7 @@
             </div>
             <div class="text-sm leading-relaxed [&_i]:italic break-words min-h-16" x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
           </section>
+          {% endif %}
           <nav class="rounded-box border border-base-300 bg-base-100 p-2" aria-label="{% translate 'Sections' %}">
             <ul class="menu menu-sm w-full p-0">
               <template x-for="s in [['what','{% translate 'What it is' %}'],['who','{% translate 'Who made it' %}'],['where','{% translate 'Where and when' %}'],['find','{% translate 'Links and identifiers' %}'],['abstract','{% translate 'Abstract and keywords' %}'],['more','{% translate 'More details' %}']]" :key="s[0]">
@@ -476,6 +482,7 @@
         </aside>
       </div>
 
+      {% if preview_position == "rail" %}
       {# phone save bar #}
       <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3" data-ref-savebar>
         <a href="{{ cancel_url }}" class="btn btn-ghost">{% translate "Cancel" %}</a>
@@ -485,6 +492,32 @@
           {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
         </button>
       </div>
+      {% else %}
+      {# The citation along the foot of the page: full width, so long author lists read easily. #}
+      <div class="sticky bottom-0 z-30 mt-6 -mx-4 sm:mx-0" x-data="{ open: window.innerWidth >= 1024 }" data-ref-cite-footer>
+        <div class="lg:max-w-[calc(46rem+20rem+2rem)] mx-auto border-t sm:border sm:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{% translate "How it will be cited" %}</h2>
+            <select class="select select-xs w-28" x-model="previewStyle" aria-label="{% translate 'Citation style' %}" data-ref-preview-style>
+              {% for value, label in styles %}<option value="{{ value }}" {% if value == style %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button type="button" class="btn btn-ghost btn-xs btn-square ms-auto" x-on:click="open = !open" :aria-expanded="open" aria-label="{% translate 'Show or hide the citation' %}" data-ref-preview-toggle>
+              <span class="transition-transform" :class="open ? '' : 'rotate-180'"><c-icon name="chevron-down" aria-hidden="true" /></span>
+            </button>
+          </div>
+          <div class="text-sm md:text-[0.95rem] leading-relaxed [&_i]:italic break-words" :class="open ? 'max-h-36 overflow-y-auto' : 'truncate'" aria-live="polite"
+               x-html="preview.html || '<span class=&quot;text-base-content/50&quot;>{% translate 'Fill in a title and a name to see it.' %}</span>'" data-ref-preview-text></div>
+          <div class="lg:hidden flex items-center gap-3 pt-1 border-t border-base-300" data-ref-savebar>
+            <a href="{{ cancel_url }}" class="btn btn-ghost btn-sm">{% translate "Cancel" %}</a>
+            <span x-show="dirty" class="status status-warning" aria-label="{% translate 'Unsaved changes' %}"></span>
+            <button type="submit" class="btn btn-primary btn-sm flex-1" :disabled="saving" data-ref-save-phone>
+              <span x-show="saving" class="loading loading-spinner loading-sm"></span>
+              {% if item %}{% translate "Save changes" %}{% else %}{% translate "Add to catalogue" %}{% endif %}
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endif %}
     </form>
 
     {# ---------- dialogs ---------- #}

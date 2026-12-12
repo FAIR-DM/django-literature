@@ -129,13 +129,21 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 
 - One page in six sections: What it is, Who made it, Where and when it appeared, Links and
   identifiers, Abstract and keywords, More details (folded, with a count of filled fields).
-- A rail beside it on a wide screen: the live citation in a chosen style, the sections with a tick
-  for each one filled, and Save with an unsaved-changes marker and Ctrl+S. On a phone the preview
-  folds above the form and Save sits in a bar at the foot.
-- Add by hand starts from nine tiles for the common kinds, and a list of every other kind.
-- Fields and labels follow the kind (`reference_pages/layout.py`), and "Show fields other kinds of
-  reference use" shows the rest. A field holding a value is always shown.
-- Contributors: one list with a role on each row, typical roles first. Move up and down, drag on a
+- A rail beside it on a wide screen: the sections with a tick for each one filled, and Save with
+  an unsaved-changes marker and Ctrl+S.
+- The live citation sits in a bar along the foot of the page, full width, so long author lists and
+  titles read easily, with a style picker and a fold. On a phone it starts folded to one line, with
+  Save and Cancel under it. The side-rail version is kept: `preview_position = "rail"` on the view
+  draws it in the rail instead.
+- `show_help_text = False` on the view hides the line of help under each field.
+- Add by hand starts from nine tiles for the common types, and a list of every other type.
+- Fields and labels follow the reference type (`reference_pages/layout.py`), and "Show fields other
+  reference types use" shows the rest. Labels say "type", never "kind": "Reference type", "Thesis
+  type", "Report type". A field holding a value is always shown.
+- Contributors: one list with a role on each row, typical roles first. Under the list, a dashed
+  button for each role the type usually credits (Author, Editor and Translator for a book; Chair
+  and Organizer, not Author, for an event), then "Other", which adds a row with its role picker
+  focused. A new row joins the end of its role's group, so a third author lands under the second. Move up and down, drag on a
   wide screen, Alt+arrow keys from the handle. Enter in the last row starts the next. A person or
   an organisation per row. Particles and suffix in a small dialog, a dot marking a row that has
   them. Pasting a whole author list into a name box, or into "Paste a list of names", splits it
@@ -154,6 +162,22 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
 - Problems are listed above the form, each linking to its field, and everything typed stays.
   Leaving with unsaved changes asks first.
 
+### The import pages (`FS-011`)
+
+- Start: a drop zone (or choose a file), the format picked from the file's name and shown as two
+  buttons to change it, "Preview the import" and "Import without a preview". Beside it, how to get
+  the file out of Zotero, Mendeley, EndNote and Google Scholar, and a link to the add page for one
+  or two references.
+- Preview: four counts (will be added, already in the catalogue, skipped, can't be read) that
+  filter the list when pressed; each entry shown as its reference (title, names, year, journal)
+  rather than its citation key, with the reason when it can't be read and a link to the
+  reference the catalogue already holds; a bar at the foot with "Add N references" and "Choose
+  another file".
+- Finished (import without a preview): the same list, each entry linking to what was made.
+- The staging, dry run and confirmation are the catalogue's own views
+  (`reference_pages/importing.py` subclasses them); only the pages are new. Entries are read a
+  second time through their format to show each reference.
+
 ## Shared pieces
 
 Before building any of these, check whether this repo or an installed package already has it.
@@ -167,6 +191,8 @@ Before building any of these, check whether this repo or an installed package al
 | Plain dates | `views.py` `human_date`; `editor.js` `parseDate`, `describeDate` | Replace `literature/ui/templates/literature/ui/date_value.html`; a template filter | The reference page change |
 | Name parsing | `editor.js` `parseName`, `parseNames`; `lookup.py` `split_name` | One parser; the Python side could serve the paste box too | The editor change |
 | Copy button and toasts | `cite.js` `refCopy`, `refToasts`; `_toasts.html` | Check django-mvp's `c-mvp.messages` first; a copy-button component | Feature 2 |
+| Form page layout: section cards, the side rail with section links and ticks, Save with the unsaved marker, Ctrl+S, Cancel, the footer bar | `editor.html` rail and footer; `editor.js` `sectionDone`, `go`, `dirty`, Ctrl+S handler | **django-mvp-forms** (the maintainer wants it there for other projects' complex forms): a form view layout with these parts, `show_help_text` and `preview_position`-style options | The editor change ports it here first; a separate django-mvp-forms feature makes it shared |
+| Typed row set with suggested types (identifiers: a row per item, a dashed button for each type not yet present, "Other") | `editor.html` "Links and identifiers"; `editor.js` `addIdentifier`, `missingIdentifierTypes`; the contributor role buttons use the same look | **django-mvp-forms**: a formset widget with a fixed list of suggested kinds of row (useful in FairDM) | Same |
 | Contributor reordering | `editor.js` `moveContributor`, `dragStart`, `dragOver` | `c-mvp.reorder` (django-mvp) was looked at: it reorders server-drawn rows and moves the DOM an Alpine list owns. Check whether it can carry editable rows before keeping a hand-written one | The editor change |
 
 ## Duplication to remove
@@ -193,6 +219,7 @@ standards, never redraw from `main`'s components.
 | `reference_pages/static/reference_pages/editor.js` | The editor's behaviour | `literature/ui/static/literature/item-form.js` | Editor change, features 1 and 3 |
 | `reference_pages/static/reference_pages/cite.js` | Citation formatting, copy, export | `literature/ui/static/literature/` | Feature 2 |
 | `reference_pages/static/reference_pages/vendor/` | citation-js and seven CSL styles | See [Faked or skipped](#faked-or-skipped) | Feature 2 |
+| `reference_pages/templates/reference_pages/import_start.html`, `import_preview.html`, `import_report.html`, `_import_rows.html` | The import pages | `literature/ui/templates/literature/ui/import_*.html` | Import change |
 | `reference_pages/tailwind/index.css` | Classes the templates and scripts write | `literature/ui/tailwind/index.css` | Whichever lands first |
 
 ### Screens
@@ -213,6 +240,9 @@ as `editor.user` and as `regular.user`.
 | Add, start | `/catalogue/add/` | Find box, tiles |
 | Add, results | `/catalogue/add/` with `10.1093/gji/ggz376`, then a list | Found, duplicate, failed |
 | Add, by hand | `/catalogue/add/?type=thesis` | Thesis labels and placeholders |
+| Add, by hand, event | `/catalogue/add/?type=event` | Chair and Organizer buttons, no Author |
+| Import, start | `/catalogue/import/` | Drop zone, format buttons |
+| Import, preview | `/catalogue/import/`, then a .bib holding a reference the catalogue already has | Counts, entries, duplicate flag, foot bar |
 
 ## Data model
 
@@ -223,6 +253,15 @@ django-object-preferences; owned by feature 2. The editor writes the existing `I
 ## Decisions
 
 The maintainer's decisions and rejections, dated, as recorded on [issue 213](https://github.com/FAIR-DM/django-literature/issues/213).
+
+- 2026-12-12: The add page is accepted as built.
+- 2026-12-12: The live citation moves from the side rail to a full-width bar along the foot of the page; the rail version is kept for later.
+- 2026-12-12: "Type", never "kind", in every label.
+- 2026-12-12: A view setting shows or hides help text.
+- 2026-12-12: The contributor rows stay as they are (editing inline). Showing each name as text and editing it in a dialog was considered and set aside for now.
+- 2026-12-12: Role buttons match the dashed identifier buttons, follow the reference type, and end with "Other"; a new row joins its role's group.
+- 2026-12-12: The form layout (side rail, section links, unsaved marker, Ctrl+S, Cancel) and the typed row set should become options in django-mvp-forms.
+- 2026-12-12: The import pages are redesigned to match.
 
 ## Faked or skipped
 
@@ -238,6 +277,8 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 | The editor's own text is in the script, not translated | Move it into templates or a catalogue for translation | Editor change |
 | Every stored family name is sent with the page for completion (up to 2,000) | Complete from the server as the person types | Editor change |
 | A date held only as text is kept when left blank, and replaced when a date is typed | Confirm against `docs/ui/add-and-edit-form.md` "Imported text" | Editor change |
+| The preview counts an entry the catalogue already holds under "will be added", and adds it on confirm | Decide whether confirming should offer to leave those out | Import change |
+| The format is suggested from the file's name (the package's own rule is that the format is chosen, never detected) | Confirm this reading of that rule: the person still sees and can change the choice | Import change |
 | No tests, no documentation | Written with the features | All |
 
 ## What it replaces

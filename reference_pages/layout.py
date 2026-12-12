@@ -1,4 +1,4 @@
-"""What the editor and the reference page show for each kind of reference, and what they call it.
+"""What the editor and the reference page show for each reference type, and what they call it.
 
 People add a handful of types almost all the time, so those get a hand-picked set of fields in
 the order a citation reads them. Every other type falls back to the package's own type groups.
@@ -23,7 +23,7 @@ LABELS = {
     "volume_title_short": (_("Short volume title"), ""),
     "part_title": (_("Part title"), ""),
     "reviewed_title": (_("Title of the reviewed work"), ""),
-    "reviewed_genre": (_("Kind of reviewed work"), ""),
+    "reviewed_genre": (_("Reviewed work type"), ""),
     "abstract": (_("Abstract"), ""),
     "note": (_("Note"), _("Printed by some styles, such as extra publication details.")),
     "annote": (_("Your annotation"), _("For your own notes. Not part of the citation.")),
@@ -49,7 +49,7 @@ LABELS = {
     "printing": (_("Printing"), ""),
     "status": (_("Status"), _("Only for unpublished work, such as in press or forthcoming.")),
     "medium": (_("Medium"), _("Such as CD-ROM, or Online.")),
-    "genre": (_("Kind"), ""),
+    "genre": (_("Type"), ""),
     "language": (_("Language"), _("A language code, such as en or de.")),
     "archive": (_("Archive"), ""),
     "archive_collection": (_("Collection in the archive"), ""),
@@ -85,9 +85,9 @@ TYPE_LABELS = {
         "container_title": _("Series"),
         "publisher": _("Institution"),
         "number": _("Report number"),
-        "genre": _("Kind of report"),
+        "genre": _("Report type"),
     },
-    "thesis": {"publisher": _("University"), "genre": _("Kind of thesis")},
+    "thesis": {"publisher": _("University"), "genre": _("Thesis type")},
     "dataset": {"publisher": _("Repository"), "container_title": _("Collection")},
     "software": {"publisher": _("Publisher or repository")},
     "patent": {"number": _("Patent number"), "authority": _("Patent office")},
@@ -150,7 +150,7 @@ EXPECTED = {
     "review-book": ["author", "issued", "container_title", "reviewed_title"],
 }
 
-#: The kinds offered as tiles when entering a reference by hand.
+#: The types offered as tiles when entering a reference by hand.
 COMMON_TYPES = [
     "article-journal",
     "book",

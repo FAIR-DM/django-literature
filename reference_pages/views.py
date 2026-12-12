@@ -313,8 +313,15 @@ class EditorMixin:
     list_view_title = CATALOGUE_TITLE
     crud_views = CRUD_VIEWS
 
+    #: Show the line of help under a field. Off for a team that knows the fields well.
+    show_help_text = True
+    #: Where the live citation sits: "footer" (a bar along the foot of the page) or "rail" (the side column).
+    preview_position = "footer"
+
     def editor_context(self, state, errors=None, item=None):
         return {
+            "show_help_text": self.show_help_text,
+            "preview_position": self.preview_position,
             "editor_state": state,
             "editor_errors": errors or {},
             "editor_config": layout.editor_config(),

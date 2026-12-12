@@ -211,6 +211,8 @@
   const MAIN_FIELDS = ["container_title", "volume", "issue", "page", "publisher", "publisher_place", "event_title", "event_place", "edition", "number", "authority", "jurisdiction", "archive", "archive_location", "reviewed_title", "dimensions", "scale", "original_publisher", "original_publisher_place", "version", "genre"];
   const NARROW = new Set(["volume", "issue", "page", "edition", "number", "version", "chapter_number", "number_of_pages", "collection_number", "section", "part", "supplement", "printing", "number_of_volumes", "page_first", "language", "status"]);
   const LONG = new Set(["abstract", "note", "annote", "references"]);
+  // Types whose works have no author in the usual sense: an event has chairs and organisers.
+  const AUTHORLESS = new Set(["event", "performance", "broadcast", "motion_picture"]);
 
   // ---------- the component ----------
 
@@ -363,8 +365,19 @@
         dateLabel(slot) {
           return (this.config.dates.find((d) => d.value === slot) || {}).label || slot;
         },
+        // The roles a reference of this type usually credits, in the order they're offered.
+        get typicalRoles() {
+          const own = this.config.typeRoles[this.state.type] || [];
+          const roles = AUTHORLESS.has(this.state.type) ? [] : ["author"];
+          for (const r of own) if (!roles.includes(r)) roles.push(r);
+          if (!roles.length) roles.push("contributor");
+          return roles;
+        },
+        get roleButtons() {
+          return this.typicalRoles.map((r) => this.config.roles.find((x) => x.value === r)).filter(Boolean);
+        },
         get roleChoices() {
-          const typical = new Set(["author", "editor", ...(this.config.typeRoles[this.state.type] || [])]);
+          const typical = new Set(this.typicalRoles);
           const first = this.config.roles.filter((r) => typical.has(r.value));
           const rest = this.config.roles.filter((r) => !typical.has(r.value));
           return { first: first, rest: rest };
@@ -414,11 +427,25 @@
         },
 
         // ----- contributors -----
-        addContributor(role, focus = true) {
-          const row = blankRow(role || "author");
-          this.state.contributors.push(row);
-          if (focus) this.$nextTick(() => { const el = document.getElementById("contributor-" + row.key + "-family"); if (el) el.focus(); });
+        // A new row joins the end of its role's group: a third author goes under the second,
+        // not under the editors. A role with no rows yet goes last, or first for authors.
+        addContributor(role, focus = true, focusRole = false) {
+          role = role || this.typicalRoles[0];
+          const row = blankRow(role);
+          const list = this.state.contributors;
+          let at = -1;
+          for (let i = 0; i < list.length; i++) if (list[i].role === role) at = i;
+          if (at >= 0) list.splice(at + 1, 0, row);
+          else if (role === "author") list.unshift(row);
+          else list.push(row);
+          if (focus) this.$nextTick(() => {
+            const el = document.getElementById("contributor-" + row.key + (focusRole ? "-role" : "-family"));
+            if (el) el.focus();
+          });
           return row;
+        },
+        addOtherContributor() {
+          this.addContributor("contributor", true, true);
         },
         removeContributor(i) {
           this.state.contributors.splice(i, 1);
@@ -803,7 +830,7 @@
         },
         clientCheck() {
           const errors = {};
-          if (!this.state.type) errors.type = "Choose what kind of reference this is.";
+          if (!this.state.type) errors.type = "Choose a reference type.";
           this.state.identifiers.forEach((row, i) => {
             const problem = this.identifierProblem(row);
             if (problem) errors["identifiers." + i + ".value"] = problem;
