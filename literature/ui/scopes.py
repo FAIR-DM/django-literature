@@ -191,8 +191,8 @@ def people_in(items, exclude=()):
         exclude: Primary keys of the names to leave out.
 
     Returns:
-        ``(name, count)`` pairs, ``count`` being the references the name is credited on. Ties
-        are in the order the names appear on the newest references first.
+        ``(name, count)`` pairs, ``count`` being the references the name is credited
+        on. Ties are in the order the names appear on the newest references first.
     """
     names = (
         Name.objects.filter(item_names__item__in=items.order_by().values("pk"))
