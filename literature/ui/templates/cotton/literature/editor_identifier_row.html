@@ -26,7 +26,8 @@
       <a :href="linkFor(row)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="{% translate 'Open the link' %}"><c-icon name="external-link" aria-hidden="true" /></a>
     </template>
     <button type="button" class="btn btn-ghost btn-sm btn-square text-error" x-on:click="removeIdentifier(i)"
-            aria-label="{% translate 'Remove' %}" data-editor-remove-identifier><c-icon name="trash" aria-hidden="true" /></button>
+            :id="'identifier-' + row.key + '-remove'" data-editor-remove-identifier
+            x-bind="{ 'aria-label': t('remove.name', { name: row.type || t('error.identifier') }) }"><c-icon name="trash" aria-hidden="true" /></button>
   </div>
   <p :id="'identifier-' + row.key + '-note'" class="text-xs text-error literature-editor-indent"
      x-show="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || (row.value && identifierProblem(row))"

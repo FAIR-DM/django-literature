@@ -931,6 +931,26 @@ class TestBrowserContributors:
         roles = [row["role"] for row in browser_state(editor_page)["contributors"]]
         assert roles == ["author", "author", "author", "editor"]
 
+    def test_removing_a_row_moves_focus_to_a_neighbour_and_then_to_the_add_button(
+        self, editor_page
+    ):
+        paste(editor_page, FAMILY, "Vaswani, Ashish; Shazeer, Noam; Parmar, Niki")
+        remove = editor_page.locator(f"{ROW} [data-editor-remove-contributor]")
+        focused_family = (
+            "arg => document.activeElement"
+            ".matches('[data-editor-remove-contributor]') &&"
+            " document.activeElement.closest('[data-editor-contributor]')"
+            ".querySelector('[data-editor-family]').value === arg"
+        )
+        remove.nth(1).click()
+        editor_page.wait_for_function(focused_family, arg="Parmar")
+        remove.nth(1).click()
+        editor_page.wait_for_function(focused_family, arg="Vaswani")
+        remove.nth(0).click()
+        editor_page.wait_for_function(
+            "document.activeElement.matches('[data-editor-add-role]')"
+        )
+
     def test_move_up_and_down_stop_at_the_edge_of_the_group(self, editor_page):
         paste(editor_page, FAMILY, "Vaswani, Ashish; Shazeer, Noam")
         editor_page.click('[data-editor-add-role="editor"]')
@@ -1044,6 +1064,23 @@ class TestBrowserIdentifiers:
         open_editor(signed_in, live_server, item)
         signed_in.click("[data-editor-save]")
         signed_in.wait_for_url(f"**{item.get_absolute_url()}", wait_until="commit")
+
+    def test_removing_an_identifier_names_its_button_and_moves_focus_on(
+        self, editor_page
+    ):
+        for kind in ("DOI", "ISBN"):
+            editor_page.click(f'[data-editor-add-identifier="{kind}"]')
+        remove_doi = editor_page.get_by_role("button", name="Remove DOI")
+        remove_isbn = editor_page.get_by_role("button", name="Remove ISBN")
+        assert (remove_doi.count(), remove_isbn.count()) == (1, 1)
+        remove_doi.click()
+        editor_page.wait_for_function(
+            "document.activeElement.getAttribute('aria-label') === 'Remove ISBN'"
+        )
+        remove_isbn.click()
+        editor_page.wait_for_function(
+            "document.activeElement.matches('[data-editor-add-identifier]')"
+        )
 
     def test_a_kind_already_present_is_no_longer_offered(self, editor_page):
         editor_page.click('[data-editor-add-identifier="DOI"]')

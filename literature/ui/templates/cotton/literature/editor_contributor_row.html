@@ -68,6 +68,6 @@
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)"
             data-move="down" x-bind="{ 'aria-label': t('move.down', { name: rowLabel(row) }) }"><c-icon name="chevron-down" aria-hidden="true" /></button>
     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)"
-            data-editor-remove-contributor x-bind="{ 'aria-label': t('remove.name', { name: rowLabel(row) }) }"><c-icon name="trash" aria-hidden="true" /></button>
+            :id="'contributor-' + row.key + '-remove'" data-editor-remove-contributor x-bind="{ 'aria-label': t('remove.name', { name: rowLabel(row) }) }"><c-icon name="trash" aria-hidden="true" /></button>
   </div>
 </li>

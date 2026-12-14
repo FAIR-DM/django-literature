@@ -603,8 +603,23 @@
         addOtherContributor() {
           this.addContributor("contributor", true, true);
         },
+        // After a row goes, focus moves on: to the next row's remove button, else the previous
+        // row's, else the control that adds one. The removal is announced politely.
+        removed(list, i, prefix, adder, name) {
+          this.$nextTick(() => {
+            const row = list[i] || list[i - 1];
+            if (row) this.focusId(prefix + row.key + "-remove");
+            else {
+              const add = document.querySelector(adder);
+              if (add) add.focus();
+            }
+          });
+          this.toast(this.t("removed", { name: name }));
+        },
         removeContributor(i) {
+          const name = this.rowLabel(this.state.contributors[i]);
           this.state.contributors.splice(i, 1);
+          this.removed(this.state.contributors, i, "contributor-", "[data-editor-add-role]", name);
         },
         canMove(i, step) {
           return RoleGroups.canMove(this.state.contributors, i, step);
@@ -782,7 +797,9 @@
           this.$nextTick(() => this.focusId(type === "" ? "identifier-" + row.key + "-type" : "identifier-" + row.key));
         },
         removeIdentifier(i) {
+          const name = this.state.identifiers[i].type || this.t("error.identifier");
           this.state.identifiers.splice(i, 1);
+          this.removed(this.state.identifiers, i, "identifier-", "[data-editor-add-identifier]", name);
         },
         identifierProblem(row) {
           const key = IdentifierChecker.problem(row.type, row.value, this.config.identifierPatterns);
