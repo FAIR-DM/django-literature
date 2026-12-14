@@ -125,6 +125,13 @@ Documentation ships in the story that introduces each name.
   lowercase unless first, last or after a colon, and each part of a hyphenated word is capitalised. Fixed
   inside `literature.ui` on the parsed style, never in the installed package.
 
+### Group 12 — Review fixes for the title case rules
+
+- [ ] T024 [US1] — A string written wholly in capitals is left as written, stop words included; a lone plain
+  hyphen or dash between spaces counts like a colon; the stop words "v.", "vs." and "vis-à-vis" match; the
+  title case code is one class rather than five module functions; the stop-word file is read as UTF-8; the
+  docs and `decisions.md` say what the code does.
+
 ## Phase 3: User Story 2 — A reader downloads a reference for their reference manager (P2)
 
 ### Group 5 — The writers
