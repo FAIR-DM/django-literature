@@ -3337,7 +3337,7 @@ class TestCitationStyleView:
         assert response.status_code == 400
 
     def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
-        # The view carries its own check, so it holds when a project's middleware is off.
+        # The view carries its own check, so it holds with a project's middleware off.
         settings.MIDDLEWARE = [
             name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
         ]
@@ -3809,7 +3809,7 @@ class TestItemCitationDraftView:
         assert response.status_code == 400
 
     def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
-        # The view carries its own check, so it holds when a project's middleware is off.
+        # The view carries its own check, so it holds with a project's middleware off.
         settings.MIDDLEWARE = [
             name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
         ]

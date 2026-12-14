@@ -1268,7 +1268,7 @@ class TestBrowserWhatTheEditPageShows:
     def test_a_field_outside_the_types_own_groups_is_drawn_when_it_holds_a_value(
         self, signed_in, live_server
     ):
-        # A book has no reviewed work, so the field is drawn only for one that holds one.
+        # A book has no reviewed work, so the field is drawn only for one holding one.
         empty = ItemFactory(type=ItemType.BOOK, reviewed_title="")
         open_editor(signed_in, live_server, empty)
         assert signed_in.locator("#field-reviewed_title").count() == 0
