@@ -3324,7 +3324,11 @@ class TestCitationStyleView:
         )
         assert response.status_code == 400
 
-    def test_refuses_a_post_without_a_csrf_token(self, editor):
+    def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
+        # The view carries its own check, so it holds when a project's middleware is off.
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
         client = Client(enforce_csrf_checks=True)
         client.force_login(editor)
         response = client.post(reverse(self.url), {"style": "nature"})
@@ -3792,7 +3796,11 @@ class TestItemCitationDraftView:
         )
         assert response.status_code == 400
 
-    def test_refuses_a_post_without_a_csrf_token(self, editor):
+    def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
+        # The view carries its own check, so it holds when a project's middleware is off.
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
         client = Client(enforce_csrf_checks=True)
         client.force_login(editor)
         assert self.ask(client, style="apa", csl={}).status_code == 403

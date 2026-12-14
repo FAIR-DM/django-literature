@@ -203,6 +203,12 @@ class TestEditorStateValidate:
         state["fields"]["volume"] = "9" * 500
         assert "fields.volume" in EditorState.validate(state)
 
+    def test_a_value_at_the_limit_with_edge_whitespace_is_too_long_to_store(self):
+        limit = Item._meta.get_field("volume").max_length
+        state = state_of()
+        state["fields"]["volume"] = " " + "9" * limit
+        assert list(EditorState.validate(state)) == ["fields.volume"]
+
     def test_a_person_needs_a_family_name(self):
         state = state_of(contributors=[contributor(""), contributor("Roe")])
         assert list(EditorState.validate(state)) == ["contributors.0.family"]
