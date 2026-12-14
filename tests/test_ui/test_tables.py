@@ -276,7 +276,7 @@ class TestIssuedColumn:
     def test_full_date_precision(self, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="1998-03-14")
-        assert "1998-03-14" in rendered_cell(item, "issued")
+        assert "14 Mar 1998" in rendered_cell(item, "issued")
 
     def test_a_range_shows_both_ends(self, db):
         item = ItemFactory()

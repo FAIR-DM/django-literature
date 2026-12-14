@@ -2762,7 +2762,7 @@ class TestItemDetailView:
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="1998-03-14")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
-        assert "1998-03-14" in response.content.decode()
+        assert "14 Mar 1998" in response.content.decode()
 
     def test_range_date_shown_as_a_range(self, client, db):
         item = ItemFactory()
@@ -2774,8 +2774,7 @@ class TestItemDetailView:
         )
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         content = response.content.decode()
-        assert "2020-01-01" in content
-        assert "2020-01-05" in content
+        assert "1\N{EN DASH}5 Jan 2020" in content
 
     def test_identifiers_show_their_type_including_types_the_store_does_not_recognise(
         self, client, db

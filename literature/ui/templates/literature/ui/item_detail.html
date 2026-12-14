@@ -1,5 +1,5 @@
 {% extends "detail_view.html" %}
-{% load i18n static %}
+{% load i18n static literature_ui %}
 {% block page.eyebrow %}
   <c-badge variant="{{ type_variant }}" soft size="sm"><c-icon name="{{ type_icon }}" aria-hidden="true" /> {{ object.get_type_display }}</c-badge>{% if year %} &middot; {{ year }}{% endif %}
 {% endblock page.eyebrow %}
@@ -61,7 +61,7 @@
             {% for item_date in object.item_dates.all %}
               <div>
                 <dt class="text-xs">{{ item_date.get_date_type_display }}</dt>
-                <dd class="text-sm">{% include "literature/ui/date_value.html" %}</dd>
+                <dd class="text-sm">{{ item_date|plain_date }}</dd>
               </div>
             {% endfor %}
           </dl>
