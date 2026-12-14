@@ -313,9 +313,14 @@ reader's own unit test already makes. Both were written in this pull request; ne
 ## D26. What still differs from the approved prototype
 
 A side-by-side measurement of the bar, the Export list, the preferences group and every style's citation
-for the five reference screens, at 390 and 1400 px, signed in and out, leaves one difference:
+for the five reference screens, at 390 and 1400 px, signed in and out, leaves differences that are accepted
+as they are:
 - The Export card is 16 px narrower at 1400 px because the page's sidebar column is 320 px here and 336 px
-  in the prototype. The sidebar's width belongs to the reference page redesign, which draws it.
-The downloaded files differ in layout from the prototype's because this package writes them itself and
-reads them back with its own imports.
+  in the prototype. The sidebar's width belongs to the reference page redesign
+  (https://github.com/FAIR-DM/django-literature/issues/222).
+- The downloaded files differ in layout from the prototype's because this package writes them itself and
+  reads them back with its own imports (D17, D21).
+- The page's icon font comes from a CDN, as on every page django-mvp draws; it is not a request this
+  feature makes.
+- The order of the Citations group on the preferences page follows the project's `INSTALLED_APPS` (D22).
 **ADR:** none — a record of measured differences, nothing downstream inherits it.
