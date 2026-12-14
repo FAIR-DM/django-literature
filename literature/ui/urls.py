@@ -59,6 +59,17 @@ urlpatterns = [
     # The JSON the sidebar pickers search.
     path("facets/", venues.FacetsView.as_view(), name="facets"),
     path("<int:pk>/", views.ItemDetailView.as_view(), name="item-detail"),
+    path("<int:pk>/citation/", views.ItemCitationView.as_view(), name="item-citation"),
+    path(
+        "<int:pk>/export/<str:kind>/",
+        views.ItemExportView.as_view(),
+        name="item-export",
+    ),
+    path(
+        "citation-style/",
+        views.CitationStyleView.as_view(),
+        name="citation-style",
+    ),
     path("<int:pk>/update/", views.ItemUpdateView.as_view(), name="item-update"),
     path("<int:pk>/delete/", views.ItemDeleteView.as_view(), name="item-delete"),
     path(

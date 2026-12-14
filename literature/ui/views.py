@@ -8,14 +8,19 @@ from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import Case, Count, IntegerField, Prefetch, Q, Value, When
 from django.forms import MultiWidget
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.crypto import get_random_string
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.decorators import method_decorator
+from django.utils.http import (
+    content_disposition_header,
+    url_has_allowed_host_and_scheme,
+)
+from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 from django.views import View
+from django.views.decorators.csrf import csrf_protect
 from django_tomselect.autocompletes import AutocompleteModelView
 from mvp.views import (
     MVPCreateView,
@@ -29,14 +34,17 @@ from mvp.views import (
 from mvp_tables.views import MVPTableView
 
 from literature.choices import ItemType, NameRole
+from literature.converters import to_csl_json
 from literature.importers import get_format
 from literature.models import Item, ItemName, Name
+from literature.ui.citations import STYLES, CitationFormatter
 from literature.ui.contributors import (
     contributor_groups,
     name_text,
     spelling_q,
     stored_contributor_names,
 )
+from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import TYPE_DATE_SLOTS, TYPE_ROLES, FieldGroups
 from literature.ui.fields import field_sections
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
@@ -56,6 +64,7 @@ from literature.ui.importing import (
 from literature.ui.inlines import CONTRIBUTOR_INLINES, IdentifierInline
 from literature.ui.links import web_url
 from literature.ui.picker import item_label
+from literature.ui.preferences import CitationPreferences
 from literature.ui.scopes import (
     JOURNAL,
     JOURNAL_TYPES,
@@ -779,7 +788,105 @@ class ItemDetailView(MVPDetailView):
             if identifier.href is None and identifier.type == "DOI":
                 identifier.href = doi_url(identifier.value)
         context["identifiers"] = identifiers
+
+        style = CitationPreferences.style_for(self.request.user)
+        context["style"] = style
+        context["styles"] = STYLES
+        context["citation"] = CitationFormatter().format(
+            to_csl_json(item), style, get_language()
+        )
+        context["citation_url"] = reverse("literature:item-citation", args=[item.pk])
+        context["style_url"] = reverse("literature:citation-style")
         return context
+
+
+class ItemCitationView(View):
+    """Answer one reference, formatted in one of the seven styles, as JSON."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        """Return the citation of reference *pk* in the style named by ``?style=``.
+
+        Args:
+            request: The request; ``style`` is one of the seven identifiers.
+            pk: The reference's primary key.
+
+        Returns:
+            The citation as JSON, 400 for any other style, or 404 for a missing
+            reference.
+        """
+        style = request.GET.get("style")
+        if style not in dict(STYLES):
+            return HttpResponseBadRequest()
+        item = get_object_or_404(Item, pk=pk)
+        citation = CitationFormatter().format(to_csl_json(item), style, get_language())
+        return JsonResponse(
+            {
+                "style": style,
+                "html": citation.html if citation else "",
+                "text": citation.text if citation else "",
+                "in_text": citation.in_text if citation else None,
+                "in_text_html": citation.in_text_html if citation else None,
+                "drawn": citation is not None,
+            }
+        )
+
+
+class ItemExportView(View):
+    """Serve one reference as a BibTeX, RIS or CSL JSON file."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, kind):
+        """Return reference *pk* as a download of the given *kind*.
+
+        Anyone who can read the reference page can download it.
+
+        Args:
+            request: The request.
+            pk: The reference's primary key.
+            kind: One of the kinds ``ItemExport.kinds()`` lists.
+
+        Returns:
+            The file as an attachment named from the citation key, or 404 for a
+            kind outside the three and for a missing reference.
+        """
+        if kind not in ItemExport.kinds():
+            raise Http404("Unknown export kind.")
+        item = get_object_or_404(Item, pk=pk)
+        export = ItemExport(kind)
+        response = HttpResponse(
+            export.write(to_csl_json(item)), content_type=export.content_type
+        )
+        response["Content-Disposition"] = content_disposition_header(
+            True, export.file_name(item.citation_key)
+        )
+        return response
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class CitationStyleView(View):
+    """Store the citation style a signed-in person chose."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        """Store ``style`` for a signed-in person; do nothing for anyone else.
+
+        Args:
+            request: The request; ``style`` is one of the seven identifiers.
+
+        Returns:
+            204, or 400 for any other style. A failed save is not caught.
+        """
+        style = request.POST.get("style")
+        if style not in dict(STYLES):
+            return HttpResponseBadRequest()
+        if request.user.is_authenticated:
+            request.user.preferences.change("citation", style=style)
+            request.user.preferences.save()
+        return HttpResponse(status=204)
 
 
 class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):

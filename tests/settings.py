@@ -32,14 +32,22 @@ INSTALLED_APPS = [
     "crispy_forms",
     "mvp_forms",
     "django_tomselect",
+    # Stores the preferences django-mvp and literature.ui keep for each person.
+    "object_preferences",
     "literature.ui",
+    # The user model those preferences live on; kept out of ``tests.host``,
+    # which the core-only settings load.
+    "tests.accounts",
 ]
+
+AUTH_USER_MODEL = "accounts.User"
 
 # django-tomselect reads the request it is rendering for; django-mvp-forms
 # documents this setup.
 MIDDLEWARE = [
     *MIDDLEWARE,  # noqa: F405
     "django_tomselect.middleware.TomSelectMiddleware",
+    "mvp.middleware.PreferencesMiddleware",
 ]
 
 # Both required together; see demo/settings.py for why (FS-008).

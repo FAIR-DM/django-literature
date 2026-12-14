@@ -1,5 +1,5 @@
 {% extends "detail_view.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block page.eyebrow %}
   <c-badge variant="{{ type_variant }}" soft size="sm"><c-icon name="{{ type_icon }}" aria-hidden="true" /> {{ object.get_type_display }}</c-badge>{% if year %} &middot; {{ year }}{% endif %}
 {% endblock page.eyebrow %}
@@ -26,6 +26,15 @@
 {% block page.side %}
   <c-mvp.page.side label="{% translate 'Cite and find' %}" width="lg" collapse="stack" breakpoint="lg">
     <div class="flex flex-col gap-5">
+      <section class="literature-export-card" aria-labelledby="export-heading">
+        <h2 id="export-heading" class="text-base font-semibold leading-tight mb-1">{% translate "Export" %}</h2>
+        <p class="literature-export-help">{% translate "For a reference manager" %}</p>
+        <c-join class="w-full">
+          <c-button href="{% url 'literature:item-export' pk=object.pk kind='bibtex' %}" size="sm" class="literature-export-link" data-literature-export="bibtex" data-downloaded="{% translate 'BibTeX downloaded' %}" text="{% translate 'BibTeX' %}" />
+          <c-button href="{% url 'literature:item-export' pk=object.pk kind='ris' %}" size="sm" class="literature-export-link" data-literature-export="ris" data-downloaded="{% translate 'RIS downloaded' %}" text="{% translate 'RIS' %}" />
+          <c-button href="{% url 'literature:item-export' pk=object.pk kind='csl-json' %}" size="sm" class="literature-export-link" data-literature-export="csl-json" data-downloaded="{% translate 'CSL JSON downloaded' %}" text="{% translate 'CSL JSON' %}" />
+        </c-join>
+      </section>
       <div>
         <div class="text-xs font-semibold uppercase tracking-wide mb-1">{% translate "Citation key" %}</div>
         <code class="font-mono text-sm break-words">{{ object.citation_key }}</code>
@@ -89,3 +98,15 @@
     {% endfor %}
   </div>
 {% endblock page.content %}
+{% block app.footer %}
+  <c-literature.preview-bar :citation="citation"
+                            :style="style"
+                            :styles="styles"
+                            :citation-url="citation_url"
+                            :style-url="style_url" />
+  <c-literature.toasts />
+{% endblock app.footer %}
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'literature/citation.js' %}"></script>
+{% endblock extra_js %}

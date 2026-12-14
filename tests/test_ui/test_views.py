@@ -5,22 +5,28 @@ import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urljoin
 
 import pytest
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.forms import MultiWidget
 from django.template.loader import get_template
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import literature
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.converters import from_csl_json, to_csl_json
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
+from literature.ui.citations import STYLES, CitationFormatter
+from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import FieldGroups
 from literature.ui.formlayout import SECTION_ORDER
 from literature.ui.staging import StagedUpload
@@ -3748,3 +3754,437 @@ class TestReferenceAutocompleteView:
         )
 
         assert len(response.json()["results"]) == SEARCH_LIMIT
+
+
+def credit(item, count):
+    """Credit *count* more authors on *item*, each a name of their own."""
+    start = item.item_names.count()
+    for order in range(start, start + count):
+        ItemNameFactory(item=item, order=order)
+
+
+class TestItemCitationView:
+    def test_answers_the_json_shape_to_an_anonymous_client(self, db):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "ieee"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert set(body) == {
+            "style",
+            "html",
+            "text",
+            "in_text",
+            "in_text_html",
+            "drawn",
+        }
+        assert body["style"] == "ieee"
+        assert body["drawn"] is True
+        assert "Whales" in body["text"]
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, db):
+        item = ItemFactory()
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        assert Client().get(url, {"style": "bogus"}).status_code == 400
+        assert Client().get(url).status_code == 400
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-citation", kwargs={"pk": 999999})
+        assert Client().get(url, {"style": "apa"}).status_code == 404
+
+    def test_a_reference_no_style_draws_answers_drawn_false_with_empty_text(
+        self, db, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "literature.ui.views.CitationFormatter.format", lambda *args, **kw: None
+        )
+        item = ItemFactory()
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "apa"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert body["drawn"] is False
+        assert body["text"] == ""
+        assert body["html"] == ""
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        credit(item, 1)
+        client = Client()
+        client.get(url, {"style": "apa"})
+        with CaptureQueriesContext(connection) as one:
+            client.get(url, {"style": "apa"})
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url, {"style": "apa"})
+
+
+class TestCitationStyleView:
+    url = "literature:citation-style"
+
+    def test_stores_the_style_for_a_signed_in_client_and_the_page_carries_it(
+        self, client
+    ):
+        item = ItemFactory()
+        response = client.post(reverse(self.url), {"style": "nature"})
+        page = client.get(item.get_absolute_url())
+        assert response.status_code == 204
+        assert page.context["style"] == "nature"
+
+    def test_the_page_starts_in_apa(self, client):
+        page = client.get(ItemFactory().get_absolute_url())
+        assert page.context["style"] == "apa"
+        assert page.context["styles"] == STYLES
+
+    def test_stores_nothing_for_an_anonymous_client(self, db):
+        before = dict(get_user_model().objects.values_list("pk", "preferences"))
+        response = Client().post(reverse(self.url), {"style": "nature"})
+        after = dict(get_user_model().objects.values_list("pk", "preferences"))
+        assert response.status_code == 204
+        assert before == after
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, client):
+        for data in ({"style": "bogus"}, {}):
+            assert client.post(reverse(self.url), data).status_code == 400
+
+    def test_refuses_a_post_without_a_csrf_token(self, editor):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        response = client.post(reverse(self.url), {"style": "nature"})
+        assert response.status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(self.url)).status_code == 405
+
+
+class TestItemDetailViewQueries:
+    def test_query_count_does_not_grow_with_contributors(
+        self, client, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        url = item.get_absolute_url()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class BarPage(HTMLParser):
+    """The elements a browser draws, each as ``(tag, attributes, text)``.
+
+    What sits inside a ``<template>`` is not drawn until a script clones it, so it
+    is left out.
+    """
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.stack = []
+        self.templates = 0
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        if self.templates:
+            self.templates += tag == "template"
+            return
+        element = [tag, dict(attrs), ""]
+        self.elements.append(element)
+        if tag not in ("br", "img", "input", "link", "meta", "source"):
+            self.stack.append(element)
+        self.templates += tag == "template"
+
+    def handle_endtag(self, tag):
+        if self.templates:
+            self.templates -= tag == "template"
+            if self.templates:
+                return
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+    def handle_data(self, data):
+        for element in self.stack:
+            element[2] += data
+
+    def find(self, attribute):
+        """Return the elements that carry *attribute*."""
+        return [element for element in self.elements if attribute in element[1]]
+
+
+def get_bar_page(client, item):
+    response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+    content = response.content.decode()
+    return response, content, BarPage(content)
+
+
+def drawn_in(item, style):
+    return CitationFormatter().format(to_csl_json(item), style)
+
+
+class TestTheCitationArrivesDrawn:
+    def test_an_anonymous_reader_gets_the_citation_and_in_text_form_in_apa(
+        self, anonymous_client, item
+    ):
+        _, content, _ = get_bar_page(anonymous_client, item)
+        citation = drawn_in(item, "apa")
+        assert citation.html in content
+        assert citation.in_text_html in content
+
+    def test_a_signed_in_reader_gets_the_stored_style(self, client, editor, item):
+        editor.preferences.change("citation", style="ieee")
+        editor.preferences.save()
+        response, content, _ = get_bar_page(client, item)
+        citation = drawn_in(item, "ieee")
+        assert response.context["style"] == "ieee"
+        assert citation.html in content
+        assert citation.html != drawn_in(item, "apa").html
+
+    def test_a_reader_without_a_stored_style_is_not_shown_another_readers(
+        self, reader_client, item
+    ):
+        other = UserFactory()
+        other.preferences.change("citation", style="nature")
+        other.preferences.save()
+        response, _, _ = get_bar_page(reader_client, item)
+        assert response.context["style"] == "apa"
+
+    def test_the_select_offers_the_seven_styles_in_order_with_the_current_chosen(
+        self, client, editor, item
+    ):
+        editor.preferences.change("citation", style="harvard-cite-them-right")
+        editor.preferences.save()
+        page = get_bar_page(client, item)[2]
+        select = page.find("data-literature-style")[0]
+        options = [e for e in page.elements if e[0] == "option"]
+        assert select[0] == "select"
+        assert [e[1]["value"] for e in options] == [value for value, _ in STYLES]
+        assert [e[1]["value"] for e in options if "selected" in e[1]] == [
+            "harvard-cite-them-right"
+        ]
+
+    def test_the_bar_names_where_to_ask_for_a_style_and_where_to_save_it(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert bar["data-citation-url"] == reverse(
+            "literature:item-citation", kwargs={"pk": item.pk}
+        )
+        assert bar["data-style-url"] == reverse("literature:citation-style")
+        assert bar["data-csrf-token"]
+
+    def test_a_title_holding_a_script_tag_is_text_in_the_page(self, client, db):
+        item = ItemFactory(title="<script>alert(1)</script>")
+        _, content, _ = get_bar_page(client, item)
+        assert "<script>alert(1)" not in content
+
+
+class TestWhatTheBarOffersToCopy:
+    def test_a_style_with_no_in_text_form_offers_nothing_to_copy_for_it(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_style_with_no_in_text_form_leaves_the_in_text_attributes_empty(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        (bar,) = page.find("data-literature-preview-bar")
+        assert bar[1]["data-in-text"] == ""
+        assert bar[1]["data-in-text-html"] == ""
+
+    def test_a_reference_no_style_can_draw_is_reported_with_nothing_to_copy(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "format", return_value=None):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_reference_the_formatter_raises_on_is_reported_not_a_server_error(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "run", side_effect=TypeError("x")):
+            response, _, page = get_bar_page(client, item)
+        assert response.status_code == 200
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+
+    def test_a_drawn_reference_carries_no_failure_text(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        assert not page.find("data-literature-failed")
+
+    def test_each_copy_button_has_an_accessible_name(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        for attribute in ("data-literature-copy-entry", "data-literature-copy-in-text"):
+            button = page.find(attribute)[0]
+            assert button[0] == "button"
+            assert button[1].get("aria-label") or button[2].strip()
+
+
+class TestTheBarsPlaceOnThePage:
+    def test_the_header_is_a_named_button_that_says_whether_the_bar_is_open(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        header = page.find("data-literature-toggle")[0]
+        assert header[1]["role"] == "button"
+        assert header[1]["tabindex"] == "0"
+        assert header[1]["aria-expanded"] in ("true", "false")
+        name = header[2]
+        for option in (e for e in page.elements if e[0] == "option"):
+            name = name.replace(option[2], "", 1)
+        assert name.strip()
+
+    def test_the_bar_is_the_only_footer_and_sits_in_it(self, client, item):
+        _, content, page = get_bar_page(client, item)
+        footers = [e for e in page.elements if e[0] == "footer"]
+        assert len(footers) == 1
+        assert content.index("<footer") < content.index("data-literature-preview-bar")
+        assert content.index("data-literature-preview-bar") < content.index("</footer>")
+
+    def test_confirmations_are_read_out_politely(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        region = page.find("data-literature-toasts")[0]
+        assert region[1]["aria-live"] == "polite"
+
+    def test_the_script_is_on_the_page(self, client, item):
+        _, content, _ = get_bar_page(client, item)
+        assert "literature/citation.js" in content
+
+
+SCRIPT = Path(literature.__file__).parent / "ui/static/literature/citation.js"
+
+
+class TestTheScriptsHooks:
+    def test_every_data_attribute_the_script_reads_is_on_the_bar(self, client, item):
+        read = set(re.findall(r"(?:\bdata|\$root\.dataset)\.(\w+)", SCRIPT.read_text()))
+        names = {
+            "data-" + re.sub(r"[A-Z]", lambda m: "-" + m.group().lower(), word)
+            for word in read
+        }
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert names
+        assert names <= set(bar), sorted(names - set(bar))
+
+    def test_the_style_list_is_the_one_the_script_reads(self, client, item):
+        refs = set(re.findall(r"\$refs\.(\w+)", SCRIPT.read_text()))
+        _, _, page = get_bar_page(client, item)
+        named = {e[1]["x-ref"] for e in page.find("x-ref")}
+        assert refs
+        assert refs <= named, sorted(refs - named)
+
+
+class TestItemExportView:
+    @pytest.mark.parametrize("kind", ItemExport.kinds())
+    def test_each_kind_is_an_attachment_written_by_its_writer(self, db, kind):
+        item = ItemFactory(title="Whales", citation_key="Smith2020")
+        credit(item, 1)
+        export = ItemExport(kind)
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith(export.content_type)
+        disposition = response["Content-Disposition"]
+        assert disposition.startswith("attachment")
+        assert export.file_name("Smith2020") in disposition
+        assert response.content.decode() == export.write(to_csl_json(item))
+
+    @pytest.mark.parametrize("kind", ["bibtex", "ris"])
+    def test_a_reference_dated_with_raw_date_parts_is_downloaded(self, db, kind):
+        item = ItemFactory(title="Whales")
+        ItemDateFactory(
+            item=item,
+            date_type=DateType.ISSUED,
+            begin="",
+            raw_date_parts=[["2020", "spring"]],
+        )
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("kind", ["pdf", "BibTeX", "csl", "bib"])
+    def test_a_kind_outside_the_three_is_not_found(self, db, kind):
+        item = ItemFactory()
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        assert Client().get(url).status_code == 404
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-export", kwargs={"pk": 999999, "kind": "ris"})
+        assert Client().get(url).status_code == 404
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": "ris"})
+        credit(item, 1)
+        client = Client()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class TestTheExportList:
+    def test_the_export_section_is_named_by_its_heading(self, client, db):
+        _, _, page = get_bar_page(client, ItemFactory())
+        section = [e for e in page.elements if e[0] == "section"]
+        labelled = [e for e in section if "aria-labelledby" in e[1]]
+        assert len(labelled) == 1
+        heading = [e for e in page.elements if e[1].get("id") == "export-heading"]
+        assert [e[1].get("id") for e in heading] == [labelled[0][1]["aria-labelledby"]]
+        assert heading[0][2].strip()
+
+    def test_the_sidebar_links_the_three_downloads_in_order_and_nothing_else_does(
+        self, client, db
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        _, _, page = get_bar_page(client, item)
+        links = [
+            element[1]["href"]
+            for element in page.elements
+            if element[0] == "a" and "/export/" in element[1].get("href", "")
+        ]
+        assert links == [
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+            for kind in ("bibtex", "ris", "csl-json")
+        ]
+        assert not [
+            element
+            for element in page.elements
+            if element[0] == "a" and "download" in element[1]
+        ]
+
+    def test_each_link_carries_the_confirmation_the_toast_announces(self, client, db):
+        item = ItemFactory()
+        _, _, page = get_bar_page(client, item)
+        links = page.find("data-literature-export")
+        assert [element[1]["data-literature-export"] for element in links] == list(
+            ItemExport.kinds()
+        )
+        assert all(element[1].get("data-downloaded") for element in links)

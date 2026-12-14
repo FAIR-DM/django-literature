@@ -97,6 +97,11 @@ Django keeps the core and cannot install the extra.
    `mvp.models.PreferencesMixin` to your user model and run `makemigrations`, or the project
    fails its system check. `PreferencesMiddleware` goes directly below `AuthenticationMiddleware`.
 
+   The `ui` extra also installs citeproc-py, which draws the citations, and django-object-preferences,
+   which remembers a signed-in reader's citation style. Both `object_preferences` and the preferences
+   field above are already part of these steps, so citing needs no further setup. The "Citations" group sits on the preferences page where
+   your `INSTALLED_APPS` order puts it, since groups are listed in the order apps register them.
+
    Without the crispy-forms pack, the first form page raises an error. Without `EASY_ICONS` or
    `FLEX_MENUS`, every page does.
 
@@ -146,6 +151,9 @@ Django keeps the core and cannot install the extra.
 Open `/catalogue/`. The catalogue list, the reference pages and the contributor pages are live, with
 no view or template left for you to write.
 
+The citation and export routes are open like the reference page. A project that restricts the
+reference page restricts `literature:item-citation` and `literature:item-export` with its own URL rules.
+
 ## The page shell
 
 The web interface's pages extend a template named `base.html`. django-mvp ships a default, so a
@@ -173,3 +181,10 @@ references, sign in at `http://127.0.0.1:8000/account/login/` as `editor.user` w
 
 `seed_demo` clears the catalogue before loading, so running it again returns the demo to the same
 state. The demo is not a production configuration: `DEBUG` is on and its secret key is committed.
+
+## Licence of the citation styles
+
+The seven citation style files in `literature/ui/static/literature/styles/` come unchanged from the
+[Citation Style Language](https://github.com/citation-style-language/styles) project and are licensed
+under [Creative Commons Attribution-ShareAlike 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The licence covers those files only; the rest of the package is MIT licensed.

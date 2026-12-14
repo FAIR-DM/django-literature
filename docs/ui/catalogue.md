@@ -71,6 +71,50 @@ this way is explained in [Add and edit form](add-and-edit-form.md#why-the-form-s
 To import references from a file instead, see
 [Importing a file](import-pages.md).
 
+## Cite a reference
+
+A reference's page ends in a citation bar. It draws the reference in one of seven styles, in this
+order: APA, Chicago, Harvard, MLA, IEEE, Vancouver and Nature. Choose a style from the list in the
+bar and the citation is redrawn in place.
+
+- **Copy** puts the citation on the clipboard as formatted text and as plain text together, so
+  pasting into a word processor keeps the italics and pasting into a plain field gives the words.
+  A short message at the foot of the window confirms it.
+- **In text** shows how the reference is cited inside a sentence, such as (Vaswani et al., 2017) in
+  APA or [1] in IEEE, with its own copy button.
+- **Fold the bar** with its header. The bar starts open on a wide screen and folded on a narrow one,
+  and the choice is remembered in your browser.
+- **The chosen style is remembered.** For a signed-in reader it is stored with their preferences,
+  under "Citations" on django-mvp's preferences page, and every reference then opens in it. Anyone
+  who is not signed in starts in APA.
+
+The page arrives with the citation already drawn, so it can be read without JavaScript. Drawing,
+redrawing and copying happen on your server and in the reader's browser, and nothing leaves the
+site. A reference a style cannot draw shows a short message in place of the citation.
+
+## Export a reference
+
+The top of the reference page's sidebar has an Export list with three buttons: BibTeX, RIS and
+CSL JSON. Each is an ordinary link that downloads the reference as a file, so it works without
+JavaScript, and it is the only place the page offers a download. Where JavaScript runs, a click
+also shows a short message at the foot of the window, such as "RIS downloaded".
+
+| Button   | File                      | Content type                          |
+| -------- | ------------------------- | ------------------------------------- |
+| BibTeX   | the citation key and `.bib`  | `application/x-bibtex`                |
+| RIS      | the citation key and `.ris`  | `application/x-research-info-systems` |
+| CSL JSON | the citation key and `.json` | `application/json`                    |
+
+A file is named after the reference's citation key, made safe for a file name. A key with nothing
+usable left in it gives `reference.bib`, `reference.ris` or `reference.json`. Anyone who can read
+the reference page can download its files, and each file is read back by the matching import.
+The CSL JSON file carries every stored CSL field, including fields the page does not show, to
+anyone who can open the page.
+
+The download is served at `<pk>/export/<kind>/`, route name `literature:item-export`, where
+`kind` is `bibtex`, `ris` or `csl-json`. Any other kind, or a reference that does not exist,
+answers 404.
+
 ## Control who can change the catalogue
 
 Each page that changes the catalogue requires a model permission:

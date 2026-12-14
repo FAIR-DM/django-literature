@@ -1,0 +1,11 @@
+{# @description Short confirmations for copies, announced politely, drawn at the foot of the window. Used with c-literature.preview-bar and literature/citation.js, which sends each message. #}
+<c-toast placement="bottom center"
+         class="z-50 pointer-events-none"
+         x-data="literatureToasts"
+         role="status"
+         aria-live="polite"
+         data-literature-toasts>
+  <template x-for="toast in items" x-bind:key="toast.id">
+    <c-alert variant="success" icon="check" role="none" class="literature-toast-alert"><span x-effect="$el.textContent = toast.text"></span></c-alert>
+  </template>
+</c-toast>

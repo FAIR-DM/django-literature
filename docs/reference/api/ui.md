@@ -92,7 +92,126 @@ How to use them is in
    :show-inheritance:
 ```
 
+## `literature.ui.citations`
+
+`CitationFormatter` formats one reference, given as CSL JSON, in one of the seven bundled
+citation styles listed in `STYLES`: APA, Chicago, Harvard, MLA, IEEE, Vancouver and Nature.
+`format(csl, style, language=None)` returns a `Citation` holding the entry and the in-text
+form, each as HTML and as plain text, or `None` when the style cannot draw the reference. A
+style outside the seven raises `ValueError`. `locale_for(language_code)` picks the CSL locale
+for the active language: the match is exact and ignores case, a bare code takes the main
+dialect (`de` is de-DE, `en` is en-US), and a language with no shipped locale gives en-US.
+`NUMBERED` names the three styles whose entries are numbered; a formatted entry carries no
+number.
+
+A reference's text is made inert before it is formatted (`make_inert`, with `drop_blanks` and
+`restore` around it) and the output is refused unless `is_safe` finds only the tags a style
+writes, so the HTML is safe to mark safe in a template. `plain` turns that HTML into text.
+
+The formatter parses each style for itself and installs four elements of its own for that parse
+(`StyleDate`, `StyleName`, `StyleSubstitute` and `StyleText`); the installed citeproc-py and the
+style files are not changed. They apply five rules of the CSL specification that citeproc-py
+leaves out, to every style and reference. A reference with no author does not repeat its title
+in the slot the style gave it. A name carrying `initialize="false"` is written in full, and an
+initial in it takes the style's `initialize-with`. A literal date such as "in press" is drawn
+only by a date part for the year. A date range is drawn in the order of the locale's date
+parts, so a conference held on 4 to 9 December 2017 reads "December 4–9, 2017" in Chicago.
+
+Title case follows the Title Case Conversion rules of CSL 1.0.2 for English items, which are
+those whose `language` is absent or begins with `en`, in a style whose `default-locale` is unset
+or English (`TitleCase`). A stop word of the specification's list stays lowercase unless it is the
+first or last word, follows a colon or follows a hyphen or dash standing alone, and each part of a
+hyphenated word is capitalised, so "Thermal conductivity of rocks under in-situ conditions" reads
+"Thermal Conductivity of Rocks under In-Situ Conditions". The list is `stop-words.json` beside the
+style files, found at `STOP_WORDS_PATH`. Its entries may be several words ("according to"), a word
+written with a full stop ("v.") or hyphens ("vis-à-vis"), which stay lowercase as written, or an
+elided article (`d'`, so "d'inverno" stays lowercase). An item in another language, and a string
+written wholly in capitals, are left as written.
+
+The style files and their licence (CC BY-SA 3.0) are described in
+`literature/ui/static/literature/styles/README.md`.
+
+```{eval-rst}
+.. automodule:: literature.ui.citations
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.exports`
+
+`ItemExport` writes one reference, given as CSL JSON, as one of three downloads, called export
+kinds: `bibtex`, `ris` and `csl-json`. `ItemExport.kinds()` returns the three identifiers, and
+`ItemExport(kind)` refuses any other with `ValueError`. An instance holds the kind's
+`extension` (`.bib`, `.ris`, `.json`) and `content_type`, `write(csl)` returns the file's
+text, and `file_name(citation_key)` returns the reference's citation key made safe for a file
+name with the extension added. A key with nothing usable left in it gives `reference`.
+
+Each writer is the reverse of the matching import, so a file written here is read back by
+`BibTeXFormat`, `RISFormat` or `from_csl_json` with the entry accepted, keeping its title, its
+contributors in credited order and its year. The CSL JSON text is a list of the one item, and
+an identifier type the package has no field for stays under `custom`. `BIBTEX_TYPES` and
+`RIS_TYPES` list the CSL types each writer gives a type of its own; every other type is written
+as a generic document. BibTeX holds author and editor, and RIS also a translator on the
+reference types the reader gives one a tag, so other roles are not written to those two.
+
+Each kind is an `ExportKind` of writer, extension and content type, and the writers are
+plain functions that `ItemExport` calls: `write_bibtex`, `write_ris` and `write_csl_json`. The
+BibTeX writer spells each character the reader would misread (`escape_bibtex`), makes the
+citation key a valid cite key (`bibtex_key`), writes each name and name list in credited order
+(`bibtex_name`, `bibtex_names`), picks the field a container title goes in
+(`bibtex_container_field`) and writes the year, month, full date and access date
+(`bibtex_dates`). The RIS writer puts each value on one line (`ris_value`), writes names
+(`ris_name`) and dates (`ris_date`), and lists a record's tag and value pairs (`ris_lines`).
+Both read a date's numbers with `date_parts`.
+
+```{eval-rst}
+.. automodule:: literature.ui.exports
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.preferences`
+
+`CitationPreferences` registers the `citation` preference group on the project's user model
+with one choice, `style`, from the seven identifiers in `STYLES`; APA is the default. It is
+stored with the rest of the person's preferences, so it also appears on django-mvp's
+preferences page. `CitationPreferences.style_for(user)` returns the stored style, or `apa` for
+anyone who is signed out, has nothing stored, or has a stored value outside the seven. The user
+model needs a `preferences` field (`mvp.models.PreferencesMixin`) and `object_preferences`
+must be in `INSTALLED_APPS`, as [Installation](../../ui/installation.md) describes.
+
+```{eval-rst}
+.. automodule:: literature.ui.preferences
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+```
+
 ## `literature.ui.views`
+
+`ItemCitationView` answers `GET <pk>/citation/?style=<identifier>`, route name
+`literature:item-citation`, with JSON holding `style`, `html`, `text`, `in_text`,
+`in_text_html` and `drawn`. `drawn` is false, and the text empty, when the style cannot draw
+the reference. Anyone who can read the reference page can read it. A style outside the seven
+answers 400 and a missing reference 404. It formats in the active language.
+
+`ItemExportView` answers `GET <pk>/export/<kind>/`, route name `literature:item-export`, with
+the reference as a file download. `kind` is one of the identifiers `ItemExport.kinds()` returns:
+`bibtex`, `ris` and `csl-json`. The response is an attachment named by
+`ItemExport(kind).file_name(citation_key)`, carries that kind's content type, and holds the
+text `ItemExport(kind).write(csl)` returns for the reference's CSL JSON. Anyone who can read the
+reference page can read it. A kind outside the three answers 404, and so does a missing
+reference. `ItemDetailView`'s sidebar links the three as plain links, in that order, and the
+`literature/citation.js` script announces each click through the page's toast list using the
+link's `data-downloaded` text.
+
+`CitationStyleView` answers `POST citation-style/`, route name `literature:citation-style`,
+with a `style` field. For a signed-in person it stores the style as their preference; for
+anyone else it stores nothing. Either way it answers 204. A style outside the seven answers
+400, and a request without a CSRF token is refused. `ItemDetailView` puts the reader's style
+in its context as `style`, with the list of choices as `styles`.
 
 `ItemTableView` serves the catalogue as a table and `ItemListView` serves it as cards.
 Either can back the catalogue route, chosen through the

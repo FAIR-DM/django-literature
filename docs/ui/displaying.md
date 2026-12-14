@@ -94,3 +94,50 @@ The catalogue's card list draws each reference with `<c-literature.item-card>`, 
 `literature/ui/item_list_item.html`. To change it, for example to list every contributor role on the
 card, put a template with the same path in your project's template directory. Django finds yours
 first.
+
+The catalogue's card list wraps the component in a card, with the abstract and the citation key.
+That card is `literature/ui/item_list_item.html`. To change it, for example to list every
+contributor role on the card, put a template with the same path in your project's template
+directory. Django finds yours first.
+
+## Show the citation bar on your own page
+
+Two components draw the bar the catalogue's reference page ends with. Use them on a page of your own
+that shows one reference.
+
+```html
+{% load static %}
+{% block app.footer %}
+  <c-literature.preview-bar :citation="citation"
+                            :style="style"
+                            :styles="styles"
+                            :citation-url="citation_url"
+                            :style-url="style_url" />
+  <c-literature.toasts />
+{% endblock app.footer %}
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'literature/citation.js' %}"></script>
+{% endblock extra_js %}
+```
+
+`c-literature.preview-bar` takes:
+
+| Attribute | What to pass |
+| --- | --- |
+| `citation` | The reference drawn in the reader's style, or nothing when the style cannot draw it. |
+| `style` | The identifier of the style it is drawn in. |
+| `styles` | The styles to offer, as `(identifier, label)` pairs. |
+| `citation_url` | The address that answers the reference in a style, as JSON, when asked with `?style=`. |
+| `style_url` | The address a chosen style is posted to, to be remembered for a signed-in reader. |
+
+Put it in the page's `app.footer` block so it rests on the bottom edge. `c-literature.toasts` takes no
+attributes and draws the confirmations that copying sends; keep it beside the bar. Both need
+`literature/citation.js` on the page.
+
+To fill the attributes, use the catalogue's own two addresses, `literature:item-citation` and
+`literature:citation-style`, and the helpers in `literature.ui.citations`: `STYLES` lists the seven
+styles and `CitationFormatter().format(csl_json, style, language)` draws one. `CitationPreferences.style_for(user)`
+in `literature.ui.preferences` returns the style a reader has chosen. How the bar behaves is described
+in [The catalogue](catalogue.md#cite-a-reference).
+

@@ -417,6 +417,34 @@ RESPONSIVE_PREFIXES = ("md:", "lg:", "xl:")
 STATE_PREFIXES = ("hover:", "focus-visible:")
 REJECTED_PREFIXES = ("sm:", "2xl:")
 
+# The few classes the package's own stylesheet (``literature/ui/tailwind/index.css``)
+# defines for what no allowlisted utility can say: a translucent blurred background,
+# the bar's shadow and safe-area padding, a text size at one breakpoint, a fixed
+# width, a maximum height. One name per concern; a template may use no other
+# ``literature-`` class.
+OWN_CLASSES = frozenset(
+    {
+        "literature-preview-bar",
+        "literature-preview-inner",
+        "literature-preview-header",
+        "literature-preview-title",
+        "literature-preview-muted",
+        "literature-preview-style",
+        "literature-preview-chevron",
+        "literature-preview-folded",
+        "literature-preview-row",
+        "literature-preview-citation",
+        "literature-preview-line",
+        "literature-toast-alert",
+        "literature-export-card",
+        "literature-export-help",
+        "literature-export-link",
+    }
+)
+STYLESHEET = APP_TEMPLATES_DIR.parent / "tailwind" / "index.css"
+OWN_CLASS_RE = re.compile(r"literature-[a-z0-9-]+")
+ANY_CLASS_ATTR_RE = re.compile(r'\bclass="([^"]*)"')
+
 CLASS_ATTR_RE = re.compile(r'(?<!:)\bclass="([^"]*)"')
 TEMPLATE_EXPR_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 
@@ -442,6 +470,8 @@ def is_allowed_utility_class(token: str) -> bool:
     """
     if "{{" in token or "{%" in token:
         return False
+    if token in OWN_CLASSES:
+        return True
     if token.startswith(REJECTED_PREFIXES):
         return False
     for prefix in STATE_PREFIXES:
@@ -504,6 +534,25 @@ class TestUtilityClassAllowlist:
     )
     def test_accepts_documented_utilities_and_their_allowed_prefixes(self, token):
         assert is_allowed_utility_class(token)
+
+
+class TestOwnClasses:
+    def test_every_own_class_is_defined_in_the_stylesheet(self):
+        defined = set(re.findall(r"\.(literature-[a-z0-9-]+)", STYLESHEET.read_text()))
+        assert defined >= OWN_CLASSES, sorted(OWN_CLASSES - defined)
+
+    def test_no_template_uses_a_literature_class_the_guard_does_not_list(self):
+        used = {
+            f"{path.name}: {token}"
+            for path in TEMPLATE_PATHS
+            for value in ANY_CLASS_ATTR_RE.findall(path.read_text())
+            for token in OWN_CLASS_RE.findall(value)
+            if token not in OWN_CLASSES
+        }
+        assert not used, sorted(used)
+
+    def test_a_literature_class_outside_the_list_is_rejected(self):
+        assert not is_allowed_utility_class("literature-unlisted")
 
 
 # i18n guard.

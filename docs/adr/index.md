@@ -50,4 +50,5 @@ rest of this documentation covers the how.
 0037-the-reference-picker-is-a-django-tomselect-field
 0038-an-import-flags-entries-the-catalogue-already-holds
 0039-the-import-page-suggests-the-format-from-the-files-name
+0040-citations-are-formatted-on-the-server-by-citeproc-py
 ```

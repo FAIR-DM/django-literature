@@ -5,3 +5,78 @@
 @source not "../static";
 /* Family colours the reference page writes as text-{{ type_variant }}. */
 @source inline("text-{primary,secondary,accent,info,neutral,warning,error}");
+
+/* The citation bar along the foot of the reference page and its confirmations.
+   Each rule names one thing a utility class cannot say inside the template
+   guard: a translucent background, a blur, an arbitrary size or a width at the
+   small breakpoint. */
+.literature-preview-bar {
+  background-color: color-mix(in oklab, var(--color-base-100) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 -6px 20px -8px rgb(0 0 0 / 0.15);
+}
+
+.literature-preview-inner {
+  @apply container mx-auto px-4 pt-2;
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.literature-preview-header {
+  @apply py-0.5;
+}
+
+.literature-preview-title {
+  @apply text-xs font-semibold uppercase tracking-wider;
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+.literature-preview-muted {
+  @apply text-xs;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.literature-preview-style {
+  @apply w-28 cursor-auto;
+}
+
+.literature-preview-chevron {
+  @apply transition-transform;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.literature-preview-folded {
+  @apply rotate-180;
+}
+
+.literature-preview-row {
+  @apply flex flex-col gap-3 sm:flex-row sm:items-start;
+}
+
+.literature-preview-citation {
+  @apply text-sm leading-relaxed break-words max-h-36 overflow-y-auto md:text-[0.95rem];
+}
+
+.literature-preview-citation i {
+  @apply italic;
+}
+
+.literature-preview-line {
+  @apply h-3;
+}
+
+.literature-export-card {
+  @apply rounded-box border border-base-300 bg-base-100 p-4;
+}
+
+.literature-export-help {
+  @apply text-xs mb-3;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.literature-export-link {
+  @apply join-item flex-1;
+}
+
+.literature-toast-alert {
+  @apply shadow-lg py-2 px-4 text-sm pointer-events-auto;
+}

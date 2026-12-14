@@ -212,7 +212,12 @@ def to_csl_json(item: Any) -> dict[str, Any]:
     from literature.models import ItemName  # noqa: F811
 
     roles_present: dict[str, list[dict]] = {}
-    for item_name in ItemName.objects.filter(item=item).order_by("role", "order"):
+    item_names = (
+        ItemName.objects.filter(item=item)
+        .select_related("name")
+        .order_by("role", "order")
+    )
+    for item_name in item_names:
         role = item_name.role
         name_dict = _name_to_dict(item_name.name)
         if name_dict:
