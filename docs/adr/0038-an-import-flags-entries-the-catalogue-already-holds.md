@@ -25,7 +25,7 @@ reference. The stored reference is only linked to.
 The comparison lives in `literature.duplicates.find_duplicates`, a function of CSL JSON entries,
 so the add page can offer the same check on a reference typed or looked up by hand. It matches a
 DOI as the catalogue stores one, ignoring case, and a title whole, ignoring case and the space
-around it. A title too short to name one reference ("Preface") is never matched on.
+around it. A title shorter than nine characters, too short to name one reference ("Preface"), is never matched on.
 
 Looser matching, such as a title with a typo, is not attempted (#214).
 

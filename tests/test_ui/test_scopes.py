@@ -11,9 +11,6 @@ from literature.ui.scopes import (
     facet_url,
     people_in,
     scope_summary,
-    venue_q,
-    venue_url,
-    venues_in,
 )
 from tests.factories import ItemDateFactory, ItemFactory, ItemNameFactory, NameFactory
 
@@ -24,36 +21,34 @@ class TestVenueQ:
         article = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
         ItemFactory(type=ItemType.CHAPTER, container_title="A Book Title")
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="")
-        assert list(Item.objects.filter(venue_q(JOURNAL))) == [article]
+        assert list(Item.objects.filter(JOURNAL.q())) == [article]
 
     def test_a_publisher_is_the_publisher_text_of_any_type(self):
         book = ItemFactory(type=ItemType.BOOK, publisher="Elsevier")
         article = ItemFactory(type=ItemType.ARTICLE_JOURNAL, publisher="Elsevier")
         ItemFactory(publisher="")
-        assert set(Item.objects.filter(venue_q(PUBLISHER))) == {book, article}
+        assert set(Item.objects.filter(PUBLISHER.q())) == {book, article}
 
     def test_a_name_is_matched_ignoring_case(self):
         item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="nature")
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature Geoscience")
-        assert list(Item.objects.filter(venue_q(JOURNAL, "NATURE"))) == [item]
+        assert list(Item.objects.filter(JOURNAL.q("NATURE"))) == [item]
 
     def test_a_name_is_matched_whole_not_as_a_wildcard_or_a_part(self):
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature_Physics")
-        assert not Item.objects.filter(venue_q(JOURNAL, "Nature%")).exists()
-        assert not Item.objects.filter(venue_q(JOURNAL, "Nature")).exists()
+        assert not Item.objects.filter(JOURNAL.q("Nature%")).exists()
+        assert not Item.objects.filter(JOURNAL.q("Nature")).exists()
 
 
 class TestVenueUrl:
     def test_the_name_travels_as_a_query_parameter(self):
-        url = venue_url(JOURNAL, "Earth & Planetary Letters")
+        url = JOURNAL.url("Earth & Planetary Letters")
         assert url == (
             reverse("literature:journal-detail") + "?name=Earth+%26+Planetary+Letters"
         )
 
     def test_a_publisher_has_its_own_address(self):
-        assert venue_url(PUBLISHER, "Wiley").startswith(
-            reverse("literature:publisher-detail")
-        )
+        assert PUBLISHER.url("Wiley").startswith(reverse("literature:publisher-detail"))
 
 
 @pytest.mark.django_db
@@ -136,12 +131,12 @@ class TestVenuesIn:
         for _unused in range(2):
             ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Science")
-        assert venues_in(Item.objects.all(), JOURNAL) == [("Nature", 2), ("Science", 1)]
+        assert JOURNAL.venues_in(Item.objects.all()) == [("Nature", 2), ("Science", 1)]
 
     def test_one_venue_spelled_two_ways_by_case_is_one_entry(self):
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="nature")
-        found = venues_in(Item.objects.all(), JOURNAL)
+        found = JOURNAL.venues_in(Item.objects.all())
         assert [count for _name, count in found] == [2]
 
     def test_a_scope_reached_through_a_name_counts_each_reference_once(self):
@@ -150,11 +145,11 @@ class TestVenuesIn:
         ItemNameFactory(item=item, name=darwin, role=NameRole.AUTHOR)
         ItemNameFactory(item=item, name=darwin, role=NameRole.EDITOR)
         scope = Item.objects.filter(item_names__name=darwin)
-        assert venues_in(scope, JOURNAL) == [("Nature", 1)]
+        assert JOURNAL.venues_in(scope) == [("Nature", 1)]
 
     def test_a_publisher_list_reads_the_publisher_text(self):
         ItemFactory(type=ItemType.BOOK, publisher="Wiley")
-        assert venues_in(Item.objects.all(), PUBLISHER) == [("Wiley", 1)]
+        assert PUBLISHER.venues_in(Item.objects.all()) == [("Wiley", 1)]
 
 
 class TestFacetUrl:

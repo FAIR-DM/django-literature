@@ -61,10 +61,7 @@ from literature.ui.scopes import (
     JOURNAL_TYPES,
     PUBLISHER,
     facet_url,
-    people_in,
     scope_summary,
-    venue_url,
-    venues_in,
 )
 from literature.ui.staging import StagedUpload
 from literature.ui.tables import ItemTable
@@ -270,6 +267,7 @@ class CatalogueListMixin:
 
     model = Item
     page_title = CATALOGUE_TITLE
+    breadcrumbs = [{"text": CATALOGUE_TITLE}]
     # The reference component in a card, so a project's own pages show a reference the same way.
     list_item_template = "literature/ui/item_list_item.html"
 
@@ -334,6 +332,7 @@ class ItemTableView(MVPTableView):
 
     model = Item
     table_class = ItemTable
+    breadcrumbs = [{"text": CATALOGUE_TITLE}]
 
     # 24 matches the card list; with no page size the table renders every row.
     paginate_by = 24
@@ -767,9 +766,9 @@ class ItemDetailView(MVPDetailView):
         )
         # The journal and the publisher open the pages that list everything they hold.
         if item.container_title and item.type in JOURNAL_TYPES:
-            context["journal_url"] = venue_url(JOURNAL, item.container_title)
+            context["journal_url"] = JOURNAL.url(item.container_title)
         if item.publisher:
-            context["publisher_url"] = venue_url(PUBLISHER, item.publisher)
+            context["publisher_url"] = PUBLISHER.url(item.publisher)
 
         # Decided here against a scheme allowlist: a template can only test that a value
         # looks like a URL, and ``javascript://x`` passes.
@@ -917,7 +916,12 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
         context.update(
             {
                 "contributor": self.contributor,
-                "initials": "".join(word[0] for word in name.split()[:2]).upper(),
+                "initials": "".join(
+                    part[0]
+                    for part in (self.contributor.given, self.contributor.family)
+                    if part
+                ).upper()
+                or name[:1].upper(),
                 "is_organisation": is_organisation,
                 "kind_label": _("Organisation")
                 if is_organisation
@@ -927,8 +931,10 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
                     {"label": roles.get(row["role"], row["role"]), "count": row["held"]}
                     for row in credited_as
                 ],
-                "has_co_contributors": bool(people_in(scope, exclude=pks)),
-                "has_journals": bool(venues_in(scope, JOURNAL)),
+                "has_co_contributors": ItemName.objects.filter(item__in=scope)
+                .exclude(name__in=pks)
+                .exists(),
+                "has_journals": scope.filter(JOURNAL.q()).exists(),
                 "co_contributors_url": facet_url("people", **picker, **picker_extra),
                 "journals_url": facet_url("journal", **picker, **picker_extra),
                 "same_spelling_count": len(self.same_spelling),

@@ -176,7 +176,8 @@ def spelling_q(name):
     """Return the filter that finds every name record spelled exactly as ``name``.
 
     Names are never merged (ADR 0017), so two records spelled alike stay two. This
-    finds them to say so, never to join them.
+    finds them to say so, never to join them. A blank part matches only a blank part, and
+    a record with no part at all is spelled like nothing.
 
     Args:
         name: The ``Name`` whose spelling to match, ignoring case.
@@ -184,6 +185,14 @@ def spelling_q(name):
     Returns:
         A ``Q`` over ``Name``.
     """
-    if name.family:
-        return Q(family__iexact=name.family, given__iexact=name.given, literal="")
-    return Q(literal__iexact=name.literal)
+    parts = (
+        "family",
+        "given",
+        "dropping_particle",
+        "non_dropping_particle",
+        "suffix",
+        "literal",
+    )
+    if not any(getattr(name, part) for part in parts):
+        return Q(pk__in=[])
+    return Q(**{f"{part}__iexact": getattr(name, part) for part in parts})

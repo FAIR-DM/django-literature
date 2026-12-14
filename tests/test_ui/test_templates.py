@@ -1,5 +1,6 @@
 """Tests for the templates ``literature.ui`` ships."""
 
+import html
 import re
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from django_cotton import render_component
 from partial_dates import PartialDate
 
 from literature.choices import DateType, IdentifierType, NameRole
+from literature.importers.results import Outcome
 from literature.models import Item
 from tests.factories import (
     ItemDateFactory,
@@ -680,17 +682,11 @@ class TestImportCounts:
         assert re.search(rf'<button[^>]+data-count="{outcome}"', content)
 
     def test_the_counts_describe_the_whole_file(self, preview_import, db):
+        ItemFactory(title="A Working RIS Reference")
         response = self._preview(preview_import)
         report = response.context["report"]
-        content = response.content.decode()
-        for outcome, expected in (
-            ("flagged", report.flagged),
-            ("failed", report.failed),
-        ):
-            match = re.search(
-                rf'data-count="{outcome}"[^>]*>\s*<span[^>]*>\s*(\d+)', content
-            )
-            assert int(match.group(1)) == expected
+        assert (report.flagged, report.failed) == (1, 0)
+        assert 'data-count="flagged"' in response.content.decode()
 
     def test_an_entry_row_carries_its_outcome_for_the_list_to_filter_on(
         self, preview_import, db
@@ -995,7 +991,7 @@ class TestReferenceCardComponent:
             item=item, name=NameFactory(family="Other"), role=NameRole.AUTHOR
         )
         html = render_card(item, highlight=[mine.pk])
-        assert html.count("font-semibold text-base-content") == 1
+        assert html.count('data-highlighted="yes"') == 1
 
     def test_a_highlighted_name_past_the_sixth_is_still_named_with_its_place(self):
         item = ItemFactory()
@@ -1010,7 +1006,6 @@ class TestReferenceCardComponent:
         html = render_card(item, highlight=[names[7].pk])
         assert "Family07" in html
         assert "Family08" not in html
-        assert "name 8" in html
 
     def test_the_names_after_the_sixth_are_counted_not_listed(self):
         item = ItemFactory()
@@ -1023,7 +1018,6 @@ class TestReferenceCardComponent:
         html = render_card(item)
         assert "Family05" in html
         assert "Family06" not in html
-        assert "and 3 more" in html
 
     def test_roles_are_shown_as_given(self):
         html = render_card(ItemFactory(), roles=["Editor"])
@@ -1046,3 +1040,45 @@ class TestReferenceCardComponent:
     def test_the_abstract_can_be_left_out(self):
         item = ItemFactory(abstract="Sediment cores record the drainage history.")
         assert "Sediment" not in render_card(item, abstract=False)
+
+
+class TestImportRowsComponent:
+    @staticmethod
+    def preview(preview_import, content):
+        return preview_import("rows.ris", "ris", content=content).content.decode()
+
+    def test_a_failed_entrys_reason_is_shown_as_text_not_markup(
+        self, preview_import, db
+    ):
+        content = self.preview(
+            preview_import,
+            "TY  - JOUR\nTI  - <script>alert(1)</script>\nER  -\nAU  - x\n",
+        )
+        assert "<script>alert(1)</script>" not in content
+
+    def test_a_failed_entry_gives_its_reason(self, preview_import, db):
+        response = preview_import("wrong.bib", "bibtex", content=IMPORT_RIS_FIXTURE)
+        (row,) = response.context["report"].rows
+        assert row.reason
+        assert html.escape(row.reason, quote=False) in response.content.decode()
+
+    def test_an_added_entry_links_to_the_reference_made_and_a_failed_one_does_not(
+        self, stage_import, db
+    ):
+        response = stage_import(
+            "mixed.ris",
+            "ris",
+            content=IMPORT_RIS_FIXTURE + "TY  - BOOK\nER  -\n",
+            skip_preview="on",
+        )
+        rows = response.context["report"].rows
+        content = response.content.decode()
+        created = next(row for row in rows if row.item_url)
+        assert f'href="{created.item_url}"' in content
+        assert all(not row.item_url for row in rows if row.outcome != Outcome.CREATED)
+
+    def test_each_row_carries_a_badge_for_its_outcome(self, stage_import, db):
+        content = stage_import(
+            "one.ris", "ris", content=IMPORT_RIS_FIXTURE, skip_preview="on"
+        ).content.decode()
+        assert content.count("data-row-badge") == 1

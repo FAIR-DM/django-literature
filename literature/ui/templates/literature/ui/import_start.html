@@ -5,8 +5,8 @@
        x-data="{
          over: false,
          file: null,
-         format: '{{ form.format.value|default:'' }}',
-         extensions: {{ format_extensions|safe }},
+         format: '{{ form.format.value|default:''|escapejs }}',
+         extensions: {{ format_extensions }},
          pick(files) {
            if (!files || !files.length) return;
            this.file = files[0];

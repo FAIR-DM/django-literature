@@ -6,7 +6,6 @@ from django.urls import reverse
 from literature.choices import IdentifierType, ItemType, NameRole
 from literature.ui.contributors import name_text
 from literature.ui.scopes import JOURNAL as JOURNAL_KIND
-from literature.ui.scopes import venue_url
 from tests.factories import (
     ItemFactory,
     ItemIdentifierFactory,
@@ -37,8 +36,8 @@ class TestVenueIndexView:
     def test_a_journal_row_opens_the_journal_page(self, client):
         ItemFactory(type=JOURNAL, container_title="Nature")
         response = client.get(reverse("literature:journal-index"))
-        assert response.context["venues"][0]["url"] == venue_url(
-            response.context["kind"], "Nature"
+        assert response.context["venues"][0]["url"] == response.context["kind"].url(
+            "Nature"
         )
 
     def test_a_book_title_is_not_a_journal(self, client):
@@ -227,10 +226,7 @@ class TestFacetsView:
         assert data["results"] == [
             {
                 "label": "Nature",
-                "url": venue_url(
-                    JOURNAL_KIND,
-                    "Nature",
-                ),
+                "url": JOURNAL_KIND.url("Nature"),
                 "count": 1,
             }
         ]
@@ -275,8 +271,17 @@ class TestFacetsView:
             {"of": "people", "scope": "nonsense", "value": "x"},
             {"of": "people", "scope": "contributor", "value": "not-a-key"},
             {"of": "people", "scope": "contributor", "value": "999999"},
+            {"of": "people", "scope": "contributor", "value": "\u00b2"},
+            {"of": "people", "scope": "journal", "value": ""},
         ],
-        ids=["of", "scope", "key-not-a-number", "no-such-name"],
+        ids=[
+            "of",
+            "scope",
+            "key-not-a-number",
+            "no-such-name",
+            "superscript-digit",
+            "blank-venue",
+        ],
     )
     def test_a_request_it_cannot_answer_is_not_found(self, client, params):
         assert self.facets(client, **params).status_code == 404

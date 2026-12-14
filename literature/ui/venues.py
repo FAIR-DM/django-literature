@@ -22,9 +22,6 @@ from literature.ui.scopes import (
     facet_url,
     people_in,
     scope_summary,
-    venue_q,
-    venue_url,
-    venues_in,
 )
 from literature.ui.views import CATALOGUE_TITLE, CatalogueListMixin
 
@@ -47,7 +44,7 @@ class VenueIndexView(MVPTemplateView):
         """Add one page of venues, narrowed by the search."""
         context = super().get_context_data(**kwargs)
         search = self.request.GET.get("q", "").strip()
-        venues = venues_in(Item.objects.all(), self.kind)
+        venues = self.kind.venues_in(Item.objects.all())
         if search:
             venues = [row for row in venues if search.lower() in row[0].lower()]
         page = Paginator(venues, INDEX_PAGE_SIZE).get_page(self.request.GET.get("page"))
@@ -57,7 +54,7 @@ class VenueIndexView(MVPTemplateView):
                 "search": search,
                 "page_obj": page,
                 "venues": [
-                    {"name": name, "count": count, "url": venue_url(self.kind, name)}
+                    {"name": name, "count": count, "url": self.kind.url(name)}
                     for name, count in page
                 ],
                 "total": len(venues),
@@ -86,7 +83,7 @@ class VenueDetailView(CatalogueListMixin, MVPListView):
 
     def get_queryset(self):
         """Filter the catalogue to the references that venue holds."""
-        scope = super().get_queryset().filter(venue_q(self.kind, self.venue))
+        scope = super().get_queryset().filter(self.kind.q(self.venue))
         if not scope.exists():
             raise Http404
         return scope
@@ -106,7 +103,7 @@ class VenueDetailView(CatalogueListMixin, MVPListView):
     def get_context_data(self, **kwargs):
         """Add what the heading and the sidebar say about this venue."""
         context = super().get_context_data(**kwargs)
-        scope = Item.objects.filter(venue_q(self.kind, self.venue))
+        scope = Item.objects.filter(self.kind.q(self.venue))
         other = PUBLISHER if self.kind is JOURNAL else JOURNAL
         abbreviations = set()
         if self.kind is JOURNAL:
@@ -124,12 +121,13 @@ class VenueDetailView(CatalogueListMixin, MVPListView):
         context.update(
             {
                 "kind": self.kind,
+                "is_journal": self.kind is JOURNAL,
                 "venue": self.venue,
                 "summary": scope_summary(scope),
                 "abbreviations": sorted(abbreviations),
                 "issns": list(issns),
                 "other": other,
-                "has_others": bool(venues_in(scope, other)),
+                "has_others": scope.filter(other.q()).exists(),
                 "contributors_url": facet_url("people", **picker),
                 "others_url": facet_url(other.slug, **picker),
                 "index_url": reverse(self.kind.index_name),
@@ -154,7 +152,7 @@ class FacetsView(View):
         scope = self.request.GET.get("scope")
         value = self.request.GET.get("value", "")
         if scope == "contributor":
-            if not value.isdigit():
+            if not (value.isascii() and value.isdigit()):
                 raise Http404
             name = get_object_or_404(Name, pk=value)
             pks = [name.pk]
@@ -163,8 +161,8 @@ class FacetsView(View):
                     Name.objects.filter(spelling_q(name)).values_list("pk", flat=True)
                 )
             return Item.objects.filter(item_names__name__in=pks), pks
-        if scope in VENUE_KINDS:
-            return Item.objects.filter(venue_q(VENUE_KINDS[scope], value)), []
+        if scope in VENUE_KINDS and value.strip():
+            return Item.objects.filter(VENUE_KINDS[scope].q(value)), []
         raise Http404
 
     def rows(self, items, exclude):
@@ -182,8 +180,7 @@ class FacetsView(View):
         if of in VENUE_KINDS:
             kind = VENUE_KINDS[of]
             return [
-                (name, venue_url(kind, name), count)
-                for name, count in venues_in(items, kind)
+                (name, kind.url(name), count) for name, count in kind.venues_in(items)
             ]
         raise Http404
 

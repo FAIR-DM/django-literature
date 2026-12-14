@@ -3,30 +3,15 @@
 from django import template
 
 from literature.ui import kinds
-from literature.ui.contributors import name_text as read_name
+from literature.ui.contributors import name_text
 
 register = template.Library()
+register.filter("name_text", name_text)
+register.filter("type_variant", kinds.variant)
+register.filter("type_icon", kinds.icon)
 
 #: How many names a reference card prints before it collapses the rest.
 CARD_NAMES = 6
-
-
-@register.filter
-def name_text(name):
-    """Return a name as a reader says it, given name first."""
-    return read_name(name)
-
-
-@register.filter
-def type_variant(value):
-    """Return the badge colour for a stored type."""
-    return kinds.variant(value)
-
-
-@register.filter
-def type_icon(value):
-    """Return the icon name for a stored type."""
-    return kinds.icon(value)
 
 
 @register.filter

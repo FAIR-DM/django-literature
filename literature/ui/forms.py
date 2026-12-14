@@ -500,6 +500,10 @@ class ImportForm(forms.Form):
         ]
 
 
+#: A position in a file: plain digits, few enough to be a count of entries.
+POSITION_RE = re.compile(r"[0-9]{1,6}")
+
+
 class PositionsField(forms.MultipleChoiceField):
     """Zero-based positions of entries in a file, read as a set of integers.
 
@@ -509,11 +513,13 @@ class PositionsField(forms.MultipleChoiceField):
 
     def to_python(self, value):
         """Keep the values that are whole numbers."""
-        return [str(item) for item in super().to_python(value) if str(item).isdigit()]
+        return [
+            item for item in super().to_python(value) if POSITION_RE.fullmatch(item)
+        ]
 
     def valid_value(self, value):
-        """Accept any whole number: the page offers only the entries it listed."""
-        return value.isdigit()
+        """Accept any position: the page offers only the entries it listed."""
+        return bool(POSITION_RE.fullmatch(value))
 
     def clean(self, value):
         """Return the positions as a set of integers."""

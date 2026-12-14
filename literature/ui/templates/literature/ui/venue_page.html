@@ -1,7 +1,7 @@
 {% extends "list_view.html" %}
 {% load i18n %}
 {% block page.title %}
-  <c-literature.page-heading :kind="kind.singular" :kind_href="index_url" :count="summary.count" :first_year="summary.first_year" :last_year="summary.last_year" :italic="kind.slug == 'journal'" data-venue-head>
+  <c-literature.page-heading :kind="kind.singular" :kind_href="index_url" :count="summary.count" :first_year="summary.first_year" :last_year="summary.last_year" :italic="is_journal" data-venue-head>
     <c-slot name="mark">
       <div class="avatar avatar-placeholder shrink-0">
         <div class="w-14 md:w-16 rounded-box bg-secondary/10 text-secondary"><span class="text-2xl"><c-icon name="{{ kind.icon }}" aria-hidden="true" /></span></div>

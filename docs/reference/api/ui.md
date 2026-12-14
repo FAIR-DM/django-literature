@@ -56,9 +56,9 @@ in" text of an article type, a publisher is the publisher text, both matched as 
 - `JOURNAL` and `PUBLISHER` — the two `VenueKind`s, each naming the stored text, its pages and its
   URL names (`literature:journal-index`, `literature:journal-detail`, `literature:publisher-index`,
   `literature:publisher-detail`).
-- `venue_q`, `venue_url` — the filter for the references a venue holds, and the address of its page
+- `VenueKind.q`, `VenueKind.url`, `VenueKind.venues_in` — the filter for the references a venue holds, the address of its page, and the venues a scope appeared in
   (`/journals/view/?name=...`).
-- `scope_summary`, `people_in`, `venues_in`, `facet_url` — the counts a heading and a sidebar show,
+- `scope_summary`, `people_in`, `facet_url` — the counts a heading and a sidebar show,
   and the address of the JSON a sidebar picker searches (`literature:facets`).
 - `VenueIndexView`, `VenueDetailView`, `FacetsView` — the index page, the page of one venue, and
   the picker's JSON.
@@ -295,7 +295,10 @@ in the session, held by the view.
 `total` counts the result already carries. `ImportReportRow` is the frozen row itself: a position
 numbered from one, the entry's outcome, its citation key where the source supplies one, its reason
 where it has one — a failure's, or a skip's own reason for what it recognised and set aside —
-and the URL of the reference it created where it created one.
+and the URL of the reference it created where it created one. Given the entries as CSL JSON
+(`read_entries`), a row also carries an `EntrySummary` (title, byline, year and where it appeared),
+and, for a preview built with `flag_duplicates`, the stored reference the entry already holds in
+`duplicate_of`. `ImportReport.flagged`, `flagged_positions` and `new` count and place those entries.
 
 ```{eval-rst}
 .. automodule:: literature.ui.importing
@@ -309,24 +312,6 @@ and the URL of the reference it created where it created one.
 `ItemTable` is the catalogue's table presentation — the columns `ItemTableView` renders,
 and the ordering it sorts by.
 
-`ImportReportTable` renders an import report's rows. It takes a plain list rather than a
-queryset, since a report is built from one import's result and never queried. Its outcome column
-renders each row's outcome as a colour-coded badge, created, skipped and failed each their own
-variant. A created row's position number links to the reference it produced, and a skipped or
-failed row's does not.
-
-The preview builds the same table with per-row attributes, one expression per row naming that
-row's outcome, which is what lets the filter above the table hide rows without a request. The
-one-step report builds it without them, so its rows carry nothing that would need a filter on the
-page to make sense of.
-
-`OutcomeColumn` is that column. It is a template column, so the badge is rendered by a template
-and escaped like any other, rather than built as a marked-safe string in Python. It maps each
-outcome to its own badge variant and wraps the outcome's own translated label, which is what the
-cell carried before it was a badge — the colour is added to the label, never substituted for it.
-The mapping is a class attribute, `VARIANTS`, so a project that renders the report itself can
-subclass the column and map the three outcomes to different variants.
-
 ```{eval-rst}
 .. automodule:: literature.ui.tables
    :members:
@@ -336,22 +321,7 @@ subclass the column and map the three outcomes to different variants.
 
 ## Components
 
-`<c-filter>` is the outcome filter above the preview's table. It takes one attribute,
-`outcomes`, a sequence of value, label and variant triples, and renders a radio button per
-outcome plus a reset back to all of them. Choosing one writes the value into `outcome` on the
-surrounding scope, which every table row reads to decide whether to show itself, so
-narrowing the table issues no request and reloads nothing.
-
-The variant is the badge variant that outcome already uses, passed in rather than decided
-here, so a button and the badges it will leave behind carry the same colour. A project that
-subclasses `OutcomeColumn` to remap the outcomes moves the filter with it and cannot end up
-with the two disagreeing. The reset carries no outcome's colour, because it names no outcome.
-
-The component opens no scope of its own and wraps itself in no form, both deliberately: it
-reads and writes the scope the page around it opens, and it has no server to submit to.
-Anything on a page that reads `outcome` narrows with it, and the counts the preview renders
-above it do not read it, which is what keeps them describing the whole file while the table
-beneath shows part of one.
-
-A project rendering its own import report can use the component the same way, by opening a
-scope holding `outcome` and giving its rows something that reads it.
+`<c-literature.import-rows>` draws an import report's entries as the references they describe, each with its
+outcome as a badge, its reason where it has one and, in a preview, the tick that leaves a flagged
+entry out. It takes `rows`, the report's `ImportReport.rows`, and `preview`. The preview page around
+it supplies the Alpine state `show` (which outcome is listed) and `skips` (the positions ticked).

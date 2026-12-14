@@ -196,6 +196,23 @@ class TestSpellingQ:
         found = Name.objects.filter(spelling_q(first))
         assert set(found) == {first, alike}
 
+    def test_a_name_with_only_a_given_part_is_not_spelled_like_everyone(self):
+        plato = NameFactory(family="", given="Plato", literal="")
+        NameFactory(family="Smith", given="J", literal="")
+        NameFactory(family="", given="", literal="World Bank")
+        assert set(Name.objects.filter(spelling_q(plato))) == {plato}
+
+    def test_a_name_with_no_part_at_all_is_spelled_like_nothing(self):
+        empty = NameFactory(family="", given="", literal="")
+        NameFactory(family="Smith", given="J", literal="")
+        assert not Name.objects.filter(spelling_q(empty)).exists()
+
+    def test_a_suffix_tells_two_spellings_apart(self):
+        junior = NameFactory(family="Smith", given="J", suffix="Jr.")
+        senior = NameFactory(family="Smith", given="J", suffix="")
+        assert set(Name.objects.filter(spelling_q(junior))) == {junior}
+        assert senior not in Name.objects.filter(spelling_q(junior))
+
     def test_an_organisation_is_found_by_its_literal(self):
         first = NameFactory(family="", given="", literal="World Bank")
         alike = NameFactory(family="", given="", literal="WORLD BANK")

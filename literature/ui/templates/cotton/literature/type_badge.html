@@ -3,4 +3,4 @@
 {# @prop type:text | description:"The stored item type, which picks the colour and icon." #}
 {# @prop label:text | description:"The words on the badge, usually the type's display name." #}
 <c-vars type label />
-<c-badge :variant="type|type_variant" soft size="sm" class="gap-1"><c-icon name="{{ type|type_icon }}" aria-hidden="true" /> {{ label }}</c-badge>
+{% with colour=type|type_variant %}<c-badge :variant="colour" soft size="sm" class="gap-1"><c-icon name="{{ type|type_icon }}" aria-hidden="true" /> {{ label }}</c-badge>{% endwith %}

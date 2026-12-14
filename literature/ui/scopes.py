@@ -44,6 +44,7 @@ class VenueKind:
         icon: The icon beside the venue's heading.
         index_name: The URL name of the index page.
         detail_name: The URL name of one venue's page.
+        types: The item types whose text names a venue of this kind, or ``None`` for any.
     """
 
     slug: str
@@ -54,6 +55,47 @@ class VenueKind:
     icon: str
     index_name: str
     detail_name: str
+    types: tuple[str, ...] | None = None
+
+    def q(self, name=None):
+        """Return the filter for the references this kind of venue holds.
+
+        Args:
+            name: One venue's stored text, matched ignoring case. Every venue of the
+                kind when omitted.
+
+        Returns:
+            A ``Q`` over ``Item``.
+        """
+        scope = Q() if self.types is None else Q(type__in=self.types)
+        if name is None:
+            return scope & ~Q(**{self.field: ""})
+        return scope & Q(**{f"{self.field}__iexact": name})
+
+    def url(self, name):
+        """Return the address of one venue's page."""
+        return reverse(self.detail_name) + "?" + urlencode({"name": name})
+
+    def venues_in(self, items):
+        """Count the venues of this kind that ``items`` appeared in, most held first.
+
+        Venues spelled alike but for case are one, shown as the spelling that sorts last.
+
+        Args:
+            items: The ``Item`` queryset to look within.
+
+        Returns:
+            ``(name, count)`` pairs; ties are in alphabetical order.
+        """
+        rows = (
+            Item.objects.filter(pk__in=items.order_by().values("pk"))
+            .filter(self.q())
+            .annotate(venue_key=Lower(self.field))
+            .values("venue_key")
+            .annotate(held=Count("pk"), spelled=Max(self.field))
+            .order_by("-held", "spelled")
+        )
+        return [(row["spelled"], row["held"]) for row in rows]
 
 
 JOURNAL = VenueKind(
@@ -67,6 +109,7 @@ JOURNAL = VenueKind(
     icon="document",
     index_name="literature:journal-index",
     detail_name="literature:journal-detail",
+    types=JOURNAL_TYPES,
 )
 PUBLISHER = VenueKind(
     slug="publisher",
@@ -79,28 +122,6 @@ PUBLISHER = VenueKind(
     detail_name="literature:publisher-detail",
 )
 VENUE_KINDS = {kind.slug: kind for kind in (JOURNAL, PUBLISHER)}
-
-
-def venue_q(kind, name=None):
-    """Return the filter for the references one kind of venue holds.
-
-    Args:
-        kind: The ``VenueKind``.
-        name: One venue's stored text, matched ignoring case. Every venue of the kind
-            when omitted.
-
-    Returns:
-        A ``Q`` over ``Item``.
-    """
-    scope = Q(type__in=JOURNAL_TYPES) if kind is JOURNAL else Q()
-    if name is None:
-        return scope & ~Q(**{kind.field: ""})
-    return scope & Q(**{f"{kind.field}__iexact": name})
-
-
-def venue_url(kind, name):
-    """Return the address of one venue's page."""
-    return reverse(kind.detail_name) + "?" + urlencode({"name": name})
 
 
 def scope_summary(items):
@@ -175,26 +196,3 @@ def people_in(items, exclude=()):
     held = {row["name"]: row["held"] for row in credited}
     names = [(name, held[name.pk]) for name in Name.objects.filter(pk__in=held)]
     return sorted(names, key=lambda pair: (-pair[1], name_text(pair[0])))
-
-
-def venues_in(items, kind):
-    """Count the venues of ``kind`` that ``items`` appeared in, most held first.
-
-    Venues spelled alike but for case are one, shown as the spelling that sorts last.
-
-    Args:
-        items: The ``Item`` queryset to look within.
-        kind: The ``VenueKind`` to list.
-
-    Returns:
-        ``(name, count)`` pairs.
-    """
-    rows = (
-        Item.objects.filter(pk__in=items.order_by().values("pk"))
-        .filter(venue_q(kind))
-        .annotate(venue_key=Lower(kind.field))
-        .values("venue_key")
-        .annotate(held=Count("pk"), spelled=Max(kind.field))
-        .order_by("-held", "venue_key")
-    )
-    return [(row["spelled"], row["held"]) for row in rows]

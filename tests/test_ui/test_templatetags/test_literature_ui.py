@@ -2,32 +2,11 @@
 
 import pytest
 
-from literature.choices import ItemType
-from literature.ui import kinds
 from literature.ui.templatetags.literature_ui import (
     CARD_NAMES,
     highlighted_after_card_names,
-    name_text,
-    type_icon,
-    type_variant,
 )
 from tests.factories import NameFactory
-
-
-class TestTypeFilters:
-    def test_the_variant_is_the_kinds_own(self):
-        assert type_variant(ItemType.BOOK) == kinds.variant(ItemType.BOOK)
-
-    def test_the_icon_is_the_kinds_own(self):
-        assert type_icon(ItemType.BOOK) == kinds.icon(ItemType.BOOK)
-
-
-@pytest.mark.django_db
-class TestNameText:
-    def test_reads_given_name_first(self):
-        assert name_text(NameFactory(family="Vaswani", given="Ashish")) == (
-            "Ashish Vaswani"
-        )
 
 
 @pytest.mark.django_db

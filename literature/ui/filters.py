@@ -130,7 +130,7 @@ def counted(scope, field, label):
         label: Turns a stored value into the words that name it.
 
     Returns:
-        ``(value, "Name (n)")`` pairs.
+        ``(value, "Name (n)")`` pairs, most held first and alphabetical among ties.
     """
     rows = (
         Item.objects.filter(pk__in=scope.order_by().values("pk"))
@@ -138,9 +138,12 @@ def counted(scope, field, label):
         .order_by()
         .values(field)
         .annotate(held=Count("pk"))
-        .order_by("-held", field)
     )
-    return [(row[field], f"{label(row[field])} ({row['held']})") for row in rows]
+    ranked = sorted(
+        ((row[field], str(label(row[field])), row["held"]) for row in rows),
+        key=lambda entry: (-entry[2], entry[1]),
+    )
+    return [(value, f"{name} ({held})") for value, name, held in ranked]
 
 
 class ItemFilterSet(django_filters.FilterSet):

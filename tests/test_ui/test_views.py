@@ -71,17 +71,6 @@ CONTRIBUTOR_PAGE_QUERIES = 20
 AUTOCOMPLETE_QUERIES = 6
 
 
-def toolbar_field(response, name):
-    """Return the toolbar's entry for the filter ``name``."""
-    (field,) = [f for f in response.context["toolbar_fields"] if f["name"] == name]
-    return field
-
-
-def toolbar_field_names(response):
-    """Return the names of the filters the toolbar draws."""
-    return [field["name"] for field in response.context["toolbar_fields"]]
-
-
 def rendered_page_link(content, page_number):
     """Return the unescaped ``href`` of the rendered link to ``page_number``.
 

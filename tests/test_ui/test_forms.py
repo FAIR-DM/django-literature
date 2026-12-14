@@ -421,6 +421,8 @@ class TestConfirmImportFormSkip:
         assert form.cleaned_data["skip"] == set()
 
     def test_a_value_that_is_not_a_position_is_dropped_and_the_rest_kept(self):
-        form = ConfirmImportForm({"skip": ["1", "x", "-3", ""]})
+        form = ConfirmImportForm(
+            {"skip": ["1", "x", "-3", "", "\u00b2", "\u0663", "9" * 5000]}
+        )
         assert form.is_valid()
         assert form.cleaned_data["skip"] == {1}

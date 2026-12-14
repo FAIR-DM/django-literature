@@ -270,7 +270,7 @@ Someone previews a file whose references they have partly imported before. Each 
 **Boundaries**
 
 - **FR-028**: The feature MUST NOT change any model, MUST NOT change any converter, and MUST ship no migration. *(Amended 2026-08-24: the import contract does change, in one respect — a skipped entry may now carry a reason. See FR-018 and `decisions.md` D18.)*
-- **FR-029**: An import page MUST flag an entry whose DOI, or whose exact title, a stored reference already holds, and MUST NOT merge it with that reference. The import contract itself MUST NOT compare an incoming entry against anything already stored.
+- **FR-029**: An import page MUST flag an entry whose DOI, or whose exact title, a stored reference already holds, and MUST NOT merge it with that reference. A title shorter than nine characters is never compared. The import contract itself MUST NOT compare an incoming entry against anything already stored.
 - ~~**FR-030**: The feature MUST NOT offer a preview or dry run.~~ **Reversed 2026-08-24 — see FR-038 to FR-044 and `decisions.md` D16.**
 - **FR-031**: The feature MUST NOT store any record of a completed import — no model, no table, no history. *(Amended 2026-08-24: a submitted file is now held between the preview and the confirmation, which is staging rather than a record. See FR-041 to FR-044.)*
 - **FR-032**: A core-only install MUST resolve nothing this feature adds.
