@@ -31,12 +31,14 @@ from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.forms import modelform_factory
 from django.utils.translation import gettext_lazy as _
 from partial_dates import PartialDate
 
 from literature.choices import DateType, IdentifierType, NameRole
-from literature.models import Item
+from literature.converters import from_csl_json
+from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
 from literature.validators import normalize_doi, validate_identifier
 
 State = dict[str, Any]
@@ -132,6 +134,35 @@ class EditorState:
                 "end": date.end.isoformat() if date.end else "",
                 "text": date.literal or ("" if date.begin else date.raw),
             }
+        return state
+
+    @classmethod
+    def from_csl(cls, csl: dict[str, Any]) -> State:
+        """Read a CSL JSON record into a state, with the package's own converter.
+
+        The converter can only read a record by writing it, so the rows it writes are
+        read back and rolled away in the same transaction: nothing is stored.
+
+        Args:
+            csl: One CSL JSON record.
+
+        Returns:
+            The state. No row points at a stored name record, and the citation key
+            is left to be made automatically.
+
+        Raises:
+            ValidationError: The converter refuses the record, such as one with a
+                type it does not know.
+        """
+        record = {**csl}
+        record.setdefault("id", record.get("citation-key") or "draft")
+        with transaction.atomic():
+            state = cls.from_item(from_csl_json(record))
+            transaction.set_rollback(True)
+        for row in state["contributors"]:
+            row["id"] = None
+        state["citation_key_auto"] = True
+        state["citation_key"] = cls.make_key(state)
         return state
 
     @classmethod
@@ -334,3 +365,134 @@ class EditorState:
             elif begin and end and end.start < begin.start:
                 errors[f"{path}.end"] = str(_("The end date is before the start date."))
         return errors
+
+    @classmethod
+    def save(cls, state: State, item: Item | None = None) -> Item:
+        """Write a state that :meth:`validate` accepted, all or nothing.
+
+        A name record another reference also credits is never edited from here: the
+        row gets a record of its own. A name nothing else credits is updated in place.
+        A date slot the state does not name stays as it was, and a date held only as
+        imported text keeps that text.
+
+        Args:
+            state: The state to write.
+            item: The reference to update; a new one is created when it is ``None``.
+
+        Returns:
+            The saved reference.
+
+        Raises:
+            ValidationError: A part the model refuses; nothing is written.
+        """
+        with transaction.atomic():
+            item = item or Item()
+            item.type = state["type"]
+            item.citation_key = state["citation_key"]
+            fields = state.get("fields") or {}
+            for name in cls.SCALAR_FIELDS:
+                setattr(item, name, fields.get(name) or "")
+            item.save()
+            cls.save_contributors(state, item)
+            cls.save_identifiers(state, item)
+            cls.save_dates(state, item)
+        return item
+
+    @classmethod
+    def name_parts(cls, row: dict[str, Any]) -> dict[str, str]:
+        """Return the text a row stores: an organisation by its name alone, a person without one."""
+        parts = {part: (row.get(part) or "").strip() for part in cls.NAME_TEXT}
+        if row.get("org"):
+            return {
+                part: (value if part == "literal" else "")
+                for part, value in parts.items()
+            }
+        return {**parts, "literal": ""}
+
+    @classmethod
+    def new_name(cls, parts: dict[str, str]) -> Name:
+        """Create a name record of its own, even when an identical one is stored."""
+        name = Name(**parts)
+        name.full_clean()
+        name.save()
+        return name
+
+    @classmethod
+    def save_contributors(cls, state: State, item: Item) -> None:
+        """Replace the reference's credits with the state's rows, in credited order."""
+        held = {
+            link.name_id: link.name for link in item.item_names.select_related("name")
+        }
+        item.item_names.all().delete()
+        orders: dict[str, int] = {}
+        credited: set[tuple[str, int]] = set()
+        for row in state.get("contributors") or []:
+            parts = cls.name_parts(row)
+            name = held.get(row.get("id"))
+            if name is not None and any(
+                getattr(name, part) != value for part, value in parts.items()
+            ):
+                if ItemName.objects.filter(name=name).exists():
+                    name = None
+                else:
+                    for part, value in parts.items():
+                        setattr(name, part, value)
+                    name.full_clean()
+                    name.save()
+            role = row["role"]
+            if name is None or (role, name.pk) in credited:
+                name = cls.new_name(parts)
+            credited.add((role, name.pk))
+            order = orders.get(role, 0)
+            ItemName.objects.create(item=item, name=name, role=role, order=order)
+            orders[role] = order + 1
+
+    @classmethod
+    def save_identifiers(cls, state: State, item: Item) -> None:
+        """Replace the reference's identifiers with the state's rows that hold a value."""
+        item.item_identifiers.all().delete()
+        for row in state.get("identifiers") or []:
+            value = (row.get("value") or "").strip()
+            if not value:
+                continue
+            kind = cls.identifier_kind(row.get("type"))
+            if kind == IdentifierType.DOI:
+                value = normalize_doi(value)
+            ItemIdentifier.objects.create(item=item, type=kind, value=value)
+
+    @classmethod
+    def save_dates(cls, state: State, item: Item) -> None:
+        """Write the slots the state names, and leave every other slot alone."""
+        held = {date.date_type: date for date in item.item_dates.all()}
+        for slot, date in (state.get("dates") or {}).items():
+            if slot not in DateType.values:
+                continue
+            begin = cls.parse_date(date.get("begin"))
+            end = cls.parse_date(date.get("end"))
+            row = held.get(slot)
+            if begin is None and end is None:
+                if row is None:
+                    continue
+                if row.literal or row.raw or row.raw_date_parts:
+                    row.begin = row.end = None
+                    row.save()
+                else:
+                    row.delete()
+                continue
+            row = row or ItemDate(item=item, date_type=slot)
+            row.begin, row.end = begin, end
+            row.save()
+
+
+def csl_state(csl: dict[str, Any]) -> State:
+    """Read a CSL JSON record into editor state, storing nothing.
+
+    The name other code imports to fill the editor from a found record.
+
+    Args:
+        csl: One CSL JSON record.
+
+    Returns:
+        The state :meth:`EditorState.from_csl` reads.
+    """
+    return EditorState.from_csl(csl)

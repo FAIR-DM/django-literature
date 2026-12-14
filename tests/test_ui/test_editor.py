@@ -3,9 +3,11 @@
 import json
 
 import pytest
+from django.core.exceptions import ValidationError
 
 from literature.choices import DateType, ItemType, NameRole
-from literature.ui.editor import EditorState
+from literature.models import Item, ItemName, Name
+from literature.ui.editor import EditorState, csl_state
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -258,3 +260,259 @@ class TestEditorStateValidate:
     def test_every_problem_is_reported_at_once(self):
         state = state_of(type="", contributors=[contributor("")])
         assert set(EditorState.validate(state)) == {"type", "contributors.0.family"}
+
+
+@pytest.mark.django_db
+class TestEditorStateSave:
+    def test_creates_the_reference_with_everything_it_holds(self):
+        state = state_of(
+            identifiers=[{"type": "doi", "value": "https://doi.org/10.1000/xyz"}],
+            dates={"issued": {"begin": "2017-12", "end": "", "text": ""}},
+        )
+        state["fields"]["volume"] = "4"
+        item = EditorState.save(state)
+        assert (item.type, item.citation_key, item.title, item.volume) == (
+            ItemType.BOOK,
+            "Doe2020",
+            "A title",
+            "4",
+        )
+        assert list(item.item_names.values_list("name__family", "role")) == [
+            ("Doe", "author")
+        ]
+        identifier = item.item_identifiers.get()
+        assert (identifier.type, identifier.value) == ("DOI", "10.1000/xyz")
+        assert str(item.item_dates.get(date_type="issued").begin) == "2017-12"
+
+    def test_writes_nothing_when_any_part_fails_to_save(self):
+        state = state_of(identifiers=[{"type": "ISBN", "value": "not-an-isbn"}])
+        with pytest.raises(ValidationError):
+            EditorState.save(state)
+        assert not Item.objects.exists()
+        assert not Name.objects.exists()
+
+    def test_updates_the_reference_it_is_given(self):
+        item = ItemFactory(title="Old")
+        state = EditorState.from_item(item)
+        state["fields"]["title"] = "New"
+        assert EditorState.save(state, item).pk == item.pk
+        item.refresh_from_db()
+        assert item.title == "New"
+        assert Item.objects.count() == 1
+
+    def test_keeps_the_credited_order_of_each_role(self):
+        state = state_of(
+            contributors=[
+                contributor("B"),
+                contributor("E1", role="editor"),
+                contributor("A"),
+                contributor("E2", role="editor"),
+            ]
+        )
+        item = EditorState.save(state)
+        links = item.item_names.order_by("role", "order")
+        assert [(c.role, c.order, c.name.family) for c in links] == [
+            ("author", 0, "B"),
+            ("author", 1, "A"),
+            ("editor", 0, "E1"),
+            ("editor", 1, "E2"),
+        ]
+
+    def test_enters_a_name_matching_a_stored_one_as_a_record_of_its_own(self):
+        NameFactory(family="Doe", given="")
+        EditorState.save(state_of())
+        assert Name.objects.filter(family="Doe").count() == 2
+
+    def test_enters_the_same_name_twice_in_one_role_as_two_records(self):
+        item = EditorState.save(state_of(contributors=[contributor(), contributor()]))
+        assert len({link.name_id for link in item.item_names.all()}) == 2
+
+    def test_never_edits_a_name_record_another_reference_uses(self):
+        shared = NameFactory(family="Shared", given="")
+        other = ItemNameFactory(name=shared)
+        mine = ItemNameFactory(name=shared)
+        state = EditorState.from_item(mine.item)
+        state["contributors"][0]["family"] = "Renamed"
+        EditorState.save(state, mine.item)
+        shared.refresh_from_db()
+        assert shared.family == "Shared"
+        assert other.item.item_names.get().name.family == "Shared"
+        assert mine.item.item_names.get().name.family == "Renamed"
+
+    def test_edits_a_name_record_nothing_else_uses_in_place(self):
+        link = ItemNameFactory(name=NameFactory(family="Before"))
+        state = EditorState.from_item(link.item)
+        state["contributors"][0]["family"] = "After"
+        EditorState.save(state, link.item)
+        link.name.refresh_from_db()
+        assert link.name.family == "After"
+        assert Name.objects.count() == 1
+
+    def test_a_row_left_as_it_was_keeps_its_name_record(self):
+        link = ItemNameFactory()
+        EditorState.save(EditorState.from_item(link.item), link.item)
+        assert link.item.item_names.get().name_id == link.name_id
+
+    def test_removing_a_row_removes_the_credit_and_never_the_name(self):
+        link = ItemNameFactory()
+        state = EditorState.from_item(link.item)
+        state["contributors"] = []
+        EditorState.save(state, link.item)
+        assert not ItemName.objects.exists()
+        assert Name.objects.filter(pk=link.name_id).exists()
+
+    def test_an_organisation_is_stored_by_its_name_alone(self):
+        row = contributor("Ignored", given="Ignored", org=True, literal="UNESCO")
+        item = EditorState.save(state_of(contributors=[row]))
+        name = item.item_names.get().name
+        assert (name.literal, name.family, name.given) == ("UNESCO", "", "")
+
+    def test_a_person_is_stored_without_an_organisation_name(self):
+        row = contributor("Doe", literal="Leftover")
+        name = EditorState.save(state_of(contributors=[row])).item_names.get().name
+        assert (name.family, name.literal) == ("Doe", "")
+
+    def test_replaces_the_identifiers(self):
+        item = ItemFactory()
+        ItemIdentifierFactory(item=item, type="URL", value="https://old.example")
+        state = EditorState.from_item(item)
+        state["identifiers"] = [{"type": "URL", "value": "https://new.example"}]
+        EditorState.save(state, item)
+        assert list(item.item_identifiers.values_list("value", flat=True)) == [
+            "https://new.example"
+        ]
+
+    def test_an_identifier_kind_the_package_does_not_know_is_stored_as_typed(self):
+        state = state_of(identifiers=[{"type": "arxiv", "value": "any text"}])
+        identifier = EditorState.save(state).item_identifiers.get()
+        assert (identifier.type, identifier.value) == ("arxiv", "any text")
+
+    def test_stores_a_range_on_one_slot(self):
+        date = {"begin": "2019", "end": "2021", "text": ""}
+        item = EditorState.save(state_of(dates={"event-date": date}))
+        stored = item.item_dates.get(date_type=DateType.EVENT_DATE)
+        assert (str(stored.begin), str(stored.end)) == ("2019", "2021")
+
+    def test_a_slot_left_empty_stores_nothing(self):
+        empty = {"begin": "", "end": "", "text": ""}
+        assert not EditorState.save(state_of(dates={"issued": empty})).item_dates.all()
+
+    def test_clearing_a_slot_removes_its_date_and_no_other(self):
+        item = ItemFactory()
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2021")
+        state = EditorState.from_item(item)
+        state["dates"]["issued"] = {"begin": "", "end": "", "text": ""}
+        EditorState.save(state, item)
+        assert list(item.item_dates.values_list("date_type", flat=True)) == [
+            DateType.ACCESSED
+        ]
+
+    def test_a_slot_the_state_does_not_name_stays_as_it_was(self):
+        item = ItemFactory()
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2021")
+        state = EditorState.from_item(item)
+        state["dates"] = {}
+        EditorState.save(state, item)
+        assert item.item_dates.filter(date_type=DateType.ACCESSED).exists()
+
+    def test_clearing_a_slot_holding_imported_text_keeps_the_text(self):
+        item = ItemFactory()
+        ItemDateFactory(
+            item=item, date_type=DateType.ISSUED, begin="1922", literal="circa 1922"
+        )
+        state = EditorState.from_item(item)
+        state["dates"]["issued"] = {"begin": "", "end": "", "text": "circa 1922"}
+        EditorState.save(state, item)
+        date = item.item_dates.get(date_type=DateType.ISSUED)
+        assert (date.begin, date.literal) == (None, "circa 1922")
+
+    def test_a_slot_holding_only_imported_text_left_alone_keeps_the_text(self):
+        item = ItemFactory()
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, literal="circa 1922")
+        EditorState.save(EditorState.from_item(item), item)
+        assert item.item_dates.get().literal == "circa 1922"
+
+    def test_typing_a_date_over_imported_text_stores_the_date_and_keeps_the_text(
+        self,
+    ):
+        item = ItemFactory()
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, literal="circa 1922")
+        state = EditorState.from_item(item)
+        state["dates"]["issued"]["begin"] = "1922"
+        EditorState.save(state, item)
+        date = item.item_dates.get(date_type=DateType.ISSUED)
+        assert (str(date.begin), date.literal) == ("1922", "circa 1922")
+
+    def test_keeps_a_value_with_edge_whitespace_exactly_as_imported(self):
+        item = ItemFactory(title=" padded ")
+        EditorState.save(EditorState.from_item(item), item)
+        item.refresh_from_db()
+        assert item.title == " padded "
+
+    def test_a_keyword_string_unchanged_is_stored_unchanged(self):
+        item = ItemFactory(keyword="zebra; apple")
+        EditorState.save(EditorState.from_item(item), item)
+        item.refresh_from_db()
+        assert item.keyword == "zebra; apple"
+
+
+@pytest.mark.django_db
+class TestEditorStateFromCsl:
+    RECORD = {
+        "id": "vaswani2017",
+        "type": "article-journal",
+        "title": "Attention is all you need",
+        "container-title": "NeurIPS",
+        "author": [{"family": "Vaswani", "given": "Ashish"}, {"literal": "Google"}],
+        "issued": {"date-parts": [[2017, 12]]},
+        "DOI": "10.5555/3295222.3295349",
+    }
+
+    def test_reads_the_record_into_a_state(self):
+        state = EditorState.from_csl(self.RECORD)
+        assert state["type"] == "article-journal"
+        assert state["fields"]["container_title"] == "NeurIPS"
+        assert [row["family"] or row["literal"] for row in state["contributors"]] == [
+            "Vaswani",
+            "Google",
+        ]
+        assert state["dates"]["issued"]["begin"] == "2017-12"
+        assert state["identifiers"] == [
+            {"type": "DOI", "value": "10.5555/3295222.3295349"}
+        ]
+
+    def test_stores_nothing(self):
+        EditorState.from_csl(self.RECORD)
+        assert not Item.objects.exists()
+        assert not Name.objects.exists()
+
+    def test_leaves_what_was_stored_as_it_was(self):
+        stored = NameFactory(family="Vaswani", given="Ashish")
+        EditorState.from_csl(self.RECORD)
+        assert list(Name.objects.all()) == [stored]
+
+    def test_never_points_a_row_at_a_stored_name_record(self):
+        NameFactory(family="Vaswani", given="Ashish")
+        rows = EditorState.from_csl(self.RECORD)["contributors"]
+        assert {row["id"] for row in rows} == {None}
+
+    def test_makes_the_citation_key_automatically(self):
+        state = EditorState.from_csl(self.RECORD)
+        assert (state["citation_key"], state["citation_key_auto"]) == (
+            "Vaswani2017",
+            True,
+        )
+
+    def test_reads_a_record_with_no_key_of_its_own(self):
+        record = {key: value for key, value in self.RECORD.items() if key != "id"}
+        assert EditorState.from_csl(record)["fields"]["title"] == (
+            "Attention is all you need"
+        )
+
+    def test_the_wrapper_other_code_imports_gives_the_same_state(self):
+        assert csl_state(self.RECORD) == EditorState.from_csl(self.RECORD)
+
+    def test_a_record_the_converter_refuses_raises(self):
+        with pytest.raises(ValidationError):
+            EditorState.from_csl({"id": "x", "type": "spaceship"})
