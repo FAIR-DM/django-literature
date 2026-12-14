@@ -353,7 +353,14 @@ class EditorState:
 
     @classmethod
     def row_id(cls, value: Any) -> int | None:
-        """Read a posted name record id: a whole number, else ``None``."""
+        """Read a posted name record id: a whole number, else ``None``.
+
+        Args:
+            value: What was posted: a whole number or the digits of one.
+
+        Returns:
+            The id, or ``None`` for anything else.
+        """
         if isinstance(value, int) and not isinstance(value, bool):
             return value
         if isinstance(value, str) and value.isascii() and value.isdigit():
@@ -608,7 +615,15 @@ class EditorState:
 
     @classmethod
     def date_errors(cls, state: State) -> dict[str, str]:
-        """Return the dates that cannot be read, run backwards or lack a start."""
+        """Return the dates that cannot be read, run backwards or lack a start.
+
+        Args:
+            state: The state to check.
+
+        Returns:
+            Each problem's message, keyed by the slot and the end (``begin`` or
+            ``end``) it concerns.
+        """
         unreadable = str(
             _("Write the date as a year, a year and month, or a full date.")
         )
@@ -667,7 +682,15 @@ class EditorState:
 
     @classmethod
     def name_parts(cls, row: dict[str, Any]) -> dict[str, str]:
-        """Return the text a row stores: an organisation keeps its name alone."""
+        """Return the text a row stores: an organisation keeps its name alone.
+
+        Args:
+            row: A contributor row of the state.
+
+        Returns:
+            Each text part of a name, stripped; a person has no organisation name and
+            an organisation has only that.
+        """
         parts = {part: (row.get(part) or "").strip() for part in cls.NAME_TEXT}
         if row.get("org"):
             return {
@@ -678,7 +701,17 @@ class EditorState:
 
     @classmethod
     def new_name(cls, parts: dict[str, str]) -> Name:
-        """Create a name record of its own, even when an identical one is stored."""
+        """Create a name record of its own, even when an identical one is stored.
+
+        Args:
+            parts: The text parts of the name, as :meth:`name_parts` makes them.
+
+        Returns:
+            The saved name record.
+
+        Raises:
+            ValidationError: A part the model refuses.
+        """
         name = Name(**parts)
         name.full_clean()
         name.save()
@@ -686,7 +719,15 @@ class EditorState:
 
     @classmethod
     def save_contributors(cls, state: State, item: Item) -> None:
-        """Replace the reference's credits with the state's rows, in credited order."""
+        """Replace the reference's credits with the state's rows, in credited order.
+
+        Args:
+            state: The state being saved.
+            item: The saved reference whose credits are replaced.
+
+        Raises:
+            ValidationError: A name the model refuses.
+        """
         held = {
             link.name_id: link.name for link in item.item_names.select_related("name")
         }
@@ -716,7 +757,12 @@ class EditorState:
 
     @classmethod
     def save_identifiers(cls, state: State, item: Item) -> None:
-        """Replace the identifiers with the state's rows that hold a value."""
+        """Replace the identifiers with the state's rows that hold a value.
+
+        Args:
+            state: The state being saved.
+            item: The saved reference whose identifiers are replaced.
+        """
         item.item_identifiers.all().delete()
         for row in state.get("identifiers") or []:
             value = (row.get("value") or "").strip()
@@ -729,7 +775,12 @@ class EditorState:
 
     @classmethod
     def save_dates(cls, state: State, item: Item) -> None:
-        """Write the slots the state names, and leave every other slot alone."""
+        """Write the slots the state names, and leave every other slot alone.
+
+        Args:
+            state: The state being saved.
+            item: The saved reference whose dates are written.
+        """
         held = {date.date_type: date for date in item.item_dates.all()}
         for slot, date in (state.get("dates") or {}).items():
             if slot not in DateType.values:
@@ -852,7 +903,11 @@ class EditorConfig:
 
     @classmethod
     def select_groups(cls) -> list[dict[str, Any]]:
-        """Return the types for the type select, a group for each kind of work."""
+        """Return the types for the type select, a group for each kind of work.
+
+        Returns:
+            A list of groups, each a label and the types of that kind, by label.
+        """
         groups = []
         for family, details in kinds.FAMILIES.items():
             members = [

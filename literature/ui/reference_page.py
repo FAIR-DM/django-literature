@@ -219,7 +219,15 @@ class ReferencePage:
 
     @staticmethod
     def href_for(identifier):
-        """Return where *identifier* leads, or ``None``."""
+        """Return where *identifier* leads, or ``None``.
+
+        Args:
+            identifier: A stored identifier.
+
+        Returns:
+            The address of the identifier's page: the value itself when it is a web
+            address, else where its type is resolved. ``None`` for a type with none.
+        """
         href = web_url(identifier.value)
         if href is not None:
             return href
@@ -359,7 +367,14 @@ class ReferencePage:
         }
 
     def holds(self, key):
-        """Return whether the reference holds *key* (a role, date, id or field)."""
+        """Return whether the reference holds *key* (a role, date, id or field).
+
+        Args:
+            key: A contributor role, a date slot, an identifier type or a column name.
+
+        Returns:
+            Whether something is stored under *key*.
+        """
         if key in NameRole.values:
             return key in self.held["roles"]
         if key in DateType.values:
@@ -369,7 +384,15 @@ class ReferencePage:
         return bool(getattr(self.item, key, ""))
 
     def prompt_label(self, key):
-        """Return what the prompt calls *key*."""
+        """Return what the prompt calls *key*.
+
+        Args:
+            key: A contributor role, a date slot, an identifier type or a column name.
+
+        Returns:
+            The words for it: the plural of a role, a date's name, the identifier type
+            itself, or the column's label for this reference's type.
+        """
         if key in NameRole.values:
             return ContributorGroups.role_label(key, 2)
         if key in DateType.values:
@@ -380,7 +403,14 @@ class ReferencePage:
 
     @staticmethod
     def anchor_for(key):
-        """Return the id of the editor control that adds *key*."""
+        """Return the id of the editor control that adds *key*.
+
+        Args:
+            key: A contributor role, a date slot, an identifier type or a column name.
+
+        Returns:
+            The id the edit page gives the control, for a link to open it there.
+        """
         if key in NameRole.values:
             return f"contributors-{key}"
         if key in DateType.values:
@@ -428,7 +458,14 @@ class ReferencePage:
 
     @staticmethod
     def with_credits(queryset):
-        """Prefetch what a reference card draws."""
+        """Prefetch what a reference card draws.
+
+        Args:
+            queryset: A queryset of references.
+
+        Returns:
+            The queryset with the names, dates and identifiers a card reads loaded.
+        """
         return queryset.prefetch_related(
             "item_names__name", "item_dates", "item_identifiers"
         )
