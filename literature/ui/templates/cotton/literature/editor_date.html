@@ -4,7 +4,7 @@
 {# @prop today:boolean | default:False | description:"Offer a link that fills in today's date." #}
 <c-vars slot_name today=False />
 <div class="flex items-center justify-between gap-2 mb-1">
-  <label :for="'date-' + {{ slot_name }}" class="label text-sm font-medium text-base-content" x-text="dateLabel({{ slot_name }})"></label>
+  <label :for="'date-' + {{ slot_name }}" class="label text-sm font-medium text-base-content" x-effect="$el.textContent = dateLabel({{ slot_name }})"></label>
   <div class="flex items-center gap-2 text-xs">
     {% if today %}<button type="button" class="link link-hover text-primary" x-on:click="today({{ slot_name }})">{% translate "today" %}</button>{% endif %}
     <button type="button" class="link link-hover text-primary" x-show="!endShown[{{ slot_name }}]" x-on:click="showEnd({{ slot_name }})" data-editor-add-end>{% translate "add end date" %}</button>
@@ -25,7 +25,7 @@
     <p :id="'date-' + {{ slot_name }} + '-note'" class="text-xs mt-1"
        :class="dateProblem({{ slot_name }}, 'begin') ? 'text-error' : 'literature-editor-muted'"
        x-show="dateNote({{ slot_name }}, 'begin') || err('dates.' + {{ slot_name }} + '.begin') || importedText({{ slot_name }})"
-       x-text="err('dates.' + {{ slot_name }} + '.begin') || (dateNote({{ slot_name }}, 'begin') || {}).text || t('date.imported', { text: importedText({{ slot_name }}) })"></p>
+       x-effect="$el.textContent = err('dates.' + {{ slot_name }} + '.begin') || (dateNote({{ slot_name }}, 'begin') || {}).text || t('date.imported', { text: importedText({{ slot_name }}) })"></p>
   </div>
   <template x-if="endShown[{{ slot_name }}]">
     <div class="flex-1 min-w-0">
@@ -42,7 +42,7 @@
       <p :id="'date-' + {{ slot_name }} + '-end-note'" class="text-xs mt-1"
          :class="dateProblem({{ slot_name }}, 'end') ? 'text-error' : 'literature-editor-muted'"
          x-show="dateNote({{ slot_name }}, 'end') || err('dates.' + {{ slot_name }} + '.end')"
-         x-text="err('dates.' + {{ slot_name }} + '.end') || (dateNote({{ slot_name }}, 'end') || {}).text"></p>
+         x-effect="$el.textContent = err('dates.' + {{ slot_name }} + '.end') || (dateNote({{ slot_name }}, 'end') || {}).text"></p>
     </div>
   </template>
 </div>

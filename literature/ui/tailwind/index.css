@@ -83,17 +83,30 @@
 
 /* editor */
 
-/* The type tiles write their colour family as hover:border-{{ variant }} and
-   hover:bg-{{ variant }}/10. */
-@source inline("hover:border-{primary,secondary,accent,info,neutral,warning,error}");
-@source inline("hover:bg-{primary,secondary,accent,info,neutral,warning,error}/10");
-
 [x-cloak] {
   display: none !important;
 }
 
 .literature-editor-card {
   @apply rounded-box border border-base-300 bg-base-100 p-4 scroll-mt-20 md:p-6;
+}
+
+/* A type tile takes its colour family from --literature-tile, set on the tile. */
+.literature-editor-tile {
+  @apply rounded-box transition-colors;
+}
+
+.literature-editor-tile:hover {
+  border-color: var(--literature-tile);
+  background-color: color-mix(in oklab, var(--literature-tile) 10%, transparent);
+}
+
+.literature-editor-tile:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+.literature-editor-tile-icon {
+  color: var(--literature-tile);
 }
 
 .literature-editor-card-folded {

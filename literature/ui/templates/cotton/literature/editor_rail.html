@@ -11,7 +11,7 @@
     <ul class="menu menu-sm w-full p-0">
       <template x-for="s in [['what','{% translate 'What it is' %}'],['who','{% translate 'Who made it' %}'],['where','{% translate 'Where and when' %}'],['find','{% translate 'Links and identifiers' %}'],['abstract','{% translate 'Abstract and keywords' %}'],['more','{% translate 'More details' %}']]" :key="s[0]">
         <li><a :href="'#sec-' + s[0]" x-on:click.prevent="go(s[0])" class="flex justify-between">
-          <span x-text="s[1]"></span>
+          <span x-effect="$el.textContent = s[1]"></span>
           <span x-show="sectionDone(s[0])" class="text-success"><c-icon name="check" aria-hidden="true" /></span>
         </a></li>
       </template>
@@ -25,7 +25,7 @@
     <div class="flex items-center justify-between text-xs px-1 literature-editor-muted">
       <span x-show="dirty" class="flex items-center gap-1"><span class="status status-warning"></span> {% translate "Unsaved changes" %}</span>
       <span x-show="!dirty">{% translate "No changes yet" %}</span>
-      <span><c-kbd size="xs" text="Ctrl" /> <c-kbd size="xs" text="S" /></span>
+      <span><c-kbd size="xs" text="{% translate 'Ctrl' %}" /> <c-kbd size="xs" text="{% translate 'S' %}" /></span>
     </div>
     <div class="flex items-center gap-2 mt-1">
       <a href="{{ cancel_url }}" class="btn btn-sm btn-ghost flex-1" data-editor-cancel>{% translate "Cancel" %}</a>

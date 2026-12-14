@@ -3,10 +3,10 @@
 <div id="editor-problems" tabindex="-1" x-show="errorList.length" x-cloak class="alert alert-error alert-soft items-start" role="alert" data-editor-problems>
   <c-icon name="error" aria-hidden="true" />
   <div class="flex flex-col gap-1">
-    <strong x-text="errorHeading"></strong>
+    <strong x-effect="$el.textContent = errorHeading"></strong>
     <ul class="list-disc ps-5 text-sm">
       <template x-for="e in errorList" :key="e.path">
-        <li><button type="button" class="link" x-on:click="focusPath(e.path)"><span x-show="e.label"><span x-text="e.label"></span>: </span><span x-text="e.message"></span></button></li>
+        <li><button type="button" class="link" x-on:click="focusPath(e.path)"><span x-show="e.label"><span x-effect="$el.textContent = e.label"></span>: </span><span x-effect="$el.textContent = e.message"></span></button></li>
       </template>
     </ul>
   </div>

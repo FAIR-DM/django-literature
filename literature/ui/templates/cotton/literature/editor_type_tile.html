@@ -1,12 +1,13 @@
 {# @description A button on the editor's start screen that begins a reference of one common type: an icon in the type's colour and its name. Must sit inside the editor's Alpine component, which starts the form for the type. #}
 {# @prop value:text | description:"The reference type's identifier, such as book." #}
-{# @prop label:text | description:"The type's name." #}
+{# @prop caption:text | description:"The type's name." #}
 {# @prop icon:text | description:"The icon's name." #}
 {# @prop variant:text | description:"The colour family the type is drawn in, such as primary." #}
-<c-vars value label icon variant />
+<c-vars value caption icon variant />
 <button type="button"
-        class="literature-editor-tile group rounded-box border border-base-300 bg-base-100 p-4 text-start flex items-center gap-3 hover:border-{{ variant }} hover:bg-{{ variant }}/10 focus-visible:outline-2 focus-visible:outline-primary transition-colors"
+        class="literature-editor-tile group border border-base-300 bg-base-100 p-4 text-start flex items-center gap-3"
+        style="--literature-tile: var(--color-{{ variant }})"
         x-on:click="chooseType('{{ value|escapejs }}')" data-editor-type="{{ value }}">
-  <span class="text-{{ variant }} text-lg shrink-0"><c-icon name="{{ icon }}" aria-hidden="true" /></span>
-  <span class="font-medium leading-tight">{{ label }}</span>
+  <span class="literature-editor-tile-icon text-lg shrink-0"><c-icon name="{{ icon }}" aria-hidden="true" /></span>
+  <span class="font-medium leading-tight">{{ caption }}</span>
 </button>

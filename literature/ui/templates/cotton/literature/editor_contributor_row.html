@@ -1,6 +1,6 @@
 {% load i18n %}
 {# @description One credited name in the editor's list: a handle to drag it (wide screens), its place and role, the name boxes (family and given, or one for an organisation), and inline controls to switch between person and organisation, set particles and a suffix, move it up or down, and remove it. Rows stay grouped by role. Must sit inside the editor's Alpine component, in a loop over its contributors that binds the row as row and its position as i. #}
-<li class="literature-editor-row relative rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
+<li class="relative rounded-field border border-base-300 bg-base-100 p-2 sm:p-1.5 sm:ps-1 flex flex-wrap sm:flex-nowrap items-start gap-2"
     x-show="peopleShown(i, row)"
     :class="[dragFrom === i ? 'opacity-50 border-dashed border-primary' : '', groupStart(i) ? 'mt-3' : '']"
     :data-row="row.key" data-editor-contributor
@@ -8,13 +8,12 @@
   <span x-show="groupStart(i)" class="absolute -top-3.5 inset-x-0 border-t border-base-300" aria-hidden="true" data-editor-role-divider></span>
   <div class="order-2 sm:order-1 flex items-center gap-1">
     <button type="button" class="btn btn-ghost btn-xs btn-square cursor-grab hidden sm:inline-flex mt-1 literature-editor-muted" draggable="true" data-handle
-            x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)"
-            :aria-label="t('move.handle', { name: rowLabel(row) })"><c-icon name="drag" aria-hidden="true" /></button>
-    <span class="text-xs tabular-nums w-5 text-end hidden sm:inline literature-editor-muted" x-text="i + 1"></span>
+            x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)" x-bind="{ 'aria-label': t('move.handle', { name: rowLabel(row) }) }"><c-icon name="drag" aria-hidden="true" /></button>
+    <span class="text-xs tabular-nums w-5 text-end hidden sm:inline literature-editor-muted" x-effect="$el.textContent = i + 1"></span>
     <label class="sr-only" :for="'contributor-' + row.key + '-role'">{% translate "Role" %}</label>
     <select :id="'contributor-' + row.key + '-role'" class="select select-sm w-32" x-model="row.role" x-on:change="regroup(row)" data-editor-role>
-      <template x-for="r in roleChoices.first" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template>
-      <optgroup label="{% translate 'Other roles' %}"><template x-for="r in roleChoices.rest" :key="r.value"><option :value="r.value" x-text="r.label" :selected="r.value === row.role"></option></template></optgroup>
+      <template x-for="r in roleChoices.first" :key="r.value"><option :value="r.value" x-effect="$el.textContent = r.label" :selected="r.value === row.role"></option></template>
+      <optgroup label="{% translate 'Other roles' %}"><template x-for="r in roleChoices.rest" :key="r.value"><option :value="r.value" x-effect="$el.textContent = r.label" :selected="r.value === row.role"></option></template></optgroup>
     </select>
   </div>
   <div class="order-1 sm:order-2 basis-full sm:basis-auto sm:flex-1 min-w-0">
@@ -27,7 +26,7 @@
                x-on:paste="familyPasted(row, $event)" x-on:keydown.enter="enterNext(i, $event)"
                :class="rowErr(i, 'family') && 'input-error'" :aria-invalid="!!rowErr(i, 'family')"
                :aria-describedby="'contributor-' + row.key + '-family-note'" data-editor-family>
-        <p :id="'contributor-' + row.key + '-family-note'" x-show="rowErr(i, 'family')" class="text-error text-xs mt-1" x-text="rowErr(i, 'family')"></p>
+        <p :id="'contributor-' + row.key + '-family-note'" x-show="rowErr(i, 'family')" class="text-error text-xs mt-1" x-effect="$el.textContent = rowErr(i, 'family')"></p>
       </div>
       <div>
         <label class="sr-only" :for="'contributor-' + row.key + '-given'">{% translate "Given names" %}</label>
@@ -43,14 +42,12 @@
              x-model="row.literal" x-on:keydown.enter="enterNext(i, $event)"
              :class="rowErr(i, 'literal') && 'input-error'" :aria-invalid="!!rowErr(i, 'literal')"
              :aria-describedby="'contributor-' + row.key + '-literal-note'" data-editor-literal>
-      <p :id="'contributor-' + row.key + '-literal-note'" x-show="rowErr(i, 'literal')" class="text-error text-xs mt-1" x-text="rowErr(i, 'literal')"></p>
+      <p :id="'contributor-' + row.key + '-literal-note'" x-show="rowErr(i, 'literal')" class="text-error text-xs mt-1" x-effect="$el.textContent = rowErr(i, 'literal')"></p>
     </div>
   </div>
   <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
     <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'"
-            x-on:click="row.org = !row.org" :aria-pressed="row.org" data-editor-org-toggle
-            :aria-label="row.org ? t('org.is') : t('org.is.not')"
-            :title="row.org ? t('org.switch.person') : t('org.switch.org')">
+            x-on:click="row.org = !row.org" :aria-pressed="row.org" data-editor-org-toggle x-bind="{ 'aria-label': row.org ? t('org.is') : t('org.is.not'), 'title': row.org ? t('org.switch.person') : t('org.switch.org') }">
       <span x-show="!row.org"><c-icon name="person" aria-hidden="true" /></span><span x-show="row.org" x-cloak><c-icon name="people" aria-hidden="true" /></span>
     </button>
     <div class="indicator" x-show="!row.org">
@@ -59,10 +56,10 @@
               aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-editor-name-details><c-icon name="ellipsis" aria-hidden="true" /></button>
     </div>
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)"
-            :aria-label="t('move.up', { name: rowLabel(row) })" data-move="up"><c-icon name="chevron-up" aria-hidden="true" /></button>
+            data-move="up" x-bind="{ 'aria-label': t('move.up', { name: rowLabel(row) }) }"><c-icon name="chevron-up" aria-hidden="true" /></button>
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)"
-            :aria-label="t('move.down', { name: rowLabel(row) })" data-move="down"><c-icon name="chevron-down" aria-hidden="true" /></button>
+            data-move="down" x-bind="{ 'aria-label': t('move.down', { name: rowLabel(row) }) }"><c-icon name="chevron-down" aria-hidden="true" /></button>
     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)"
-            :aria-label="t('remove.name', { name: rowLabel(row) })" data-editor-remove-contributor><c-icon name="trash" aria-hidden="true" /></button>
+            data-editor-remove-contributor x-bind="{ 'aria-label': t('remove.name', { name: rowLabel(row) }) }"><c-icon name="trash" aria-hidden="true" /></button>
   </div>
 </li>

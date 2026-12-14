@@ -397,7 +397,7 @@
         readText() {
           const holder = document.querySelector("[data-editor-text]");
           if (!holder) return;
-          for (const item of holder.querySelectorAll("[data-text]")) this.text[item.dataset.text] = item.textContent.trim();
+          for (const item of holder.querySelectorAll("[data-string]")) this.text[item.dataset.string] = item.textContent.trim();
         },
         t(key, values) {
           const found = this.text[key] || "";
@@ -470,6 +470,10 @@
         },
         isLong(name) {
           return LONG.has(name);
+        },
+        // The stylesheet names each width: literature-editor-span-4 and the like.
+        spanClass(width) {
+          return "literature-editor-span-" + width;
         },
         spanFor(name) {
           return NARROW.has(name) ? 4 : LONG.has(name) ? 12 : 6;

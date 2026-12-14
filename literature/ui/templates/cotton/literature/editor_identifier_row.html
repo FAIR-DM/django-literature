@@ -6,7 +6,7 @@
       <template x-if="!row.custom">
         <select class="select select-sm w-full font-medium" x-model="row.type"
                 aria-label="{% translate 'Identifier type' %}" :id="'identifier-' + row.key + '-type'">
-          <template x-for="t in config.identifierTypes" :key="t"><option :value="t" x-text="t" :selected="t === row.type"></option></template>
+          <template x-for="t in config.identifierTypes" :key="t"><option :value="t" x-effect="$el.textContent = t" :selected="t === row.type"></option></template>
         </select>
       </template>
       <template x-if="row.custom">
@@ -17,10 +17,10 @@
     <div class="flex-1 min-w-0">
       <input type="text" class="input input-sm w-full font-mono" :id="'identifier-' + row.key"
              x-model="row.value" x-on:blur="tidyIdentifier(row)"
-             :placeholder="identifierPlaceholder(row.type)" :aria-label="row.type || '{% translate 'Identifier' %}'"
+            
              :aria-invalid="!!(err('identifiers.' + i + '.value') || (row.value && identifierProblem(row)))"
              :aria-describedby="'identifier-' + row.key + '-note'"
-             autocomplete="off" spellcheck="false" :class="identifierState(row, i)" data-editor-identifier-value>
+             autocomplete="off" spellcheck="false" :class="identifierState(row, i)" data-editor-identifier-value x-bind="{ 'placeholder': identifierPlaceholder(row.type), 'aria-label': row.type || '{% translate 'Identifier' %}' }">
     </div>
     <template x-if="linkFor(row)">
       <a :href="linkFor(row)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" aria-label="{% translate 'Open the link' %}"><c-icon name="external-link" aria-hidden="true" /></a>
@@ -30,5 +30,5 @@
   </div>
   <p :id="'identifier-' + row.key + '-note'" class="text-xs text-error literature-editor-indent"
      x-show="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || (row.value && identifierProblem(row))"
-     x-text="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || identifierProblem(row)" data-editor-identifier-problem></p>
+     x-effect="$el.textContent = err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || identifierProblem(row)" data-editor-identifier-problem></p>
 </li>

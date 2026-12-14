@@ -35,7 +35,7 @@
           <h2 id="by-hand-h" class="sr-only">{% translate "Choose a reference type" %}</h2>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-editor-type-tiles>
             {% for t in common_types %}
-              <c-literature.editor-type-tile :value="t.value" :label="t.label" :icon="t.icon" :variant="t.variant" />
+              <c-literature.editor-type-tile :value="t.value" :icon="t.icon" :variant="t.variant" :caption="t.label" />
             {% endfor %}
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -43,7 +43,7 @@
             <select id="other-type" class="select select-sm w-60" x-on:change="$event.target.value && chooseType($event.target.value)">
               <option value="">{% translate "Choose a type…" %}</option>
               <template x-for="g in config.typeGroupsForSelect" :key="g.label">
-                <optgroup :label="g.label"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-text="t.label"></option></template></optgroup>
+                <optgroup x-bind="{ 'label': g.label }"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-effect="$el.textContent = t.label"></option></template></optgroup>
               </template>
             </select>
             <span class="hidden sm:inline literature-editor-muted" aria-hidden="true">&middot;</span>
@@ -68,7 +68,7 @@
           </div>
           <div x-show="source" x-cloak class="alert alert-info alert-soft text-sm py-2" data-editor-source>
             <c-icon name="info" aria-hidden="true" />
-            <span x-text="source"></span>
+            <span x-effect="$el.textContent = source"></span>
           </div>
         </header>
       </div>
@@ -107,11 +107,11 @@
                           :aria-invalid="!!err('type')" aria-describedby="field-type-note" data-editor-field="type">
                     <option value="">{% translate "Choose…" %}</option>
                     <template x-for="g in config.typeGroupsForSelect" :key="g.label">
-                      <optgroup :label="g.label"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-text="t.label" :selected="t.value === state.type"></option></template></optgroup>
+                      <optgroup x-bind="{ 'label': g.label }"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-effect="$el.textContent = t.label" :selected="t.value === state.type"></option></template></optgroup>
                     </template>
                   </select>
                 </div>
-                <p id="field-type-note" x-show="err('type')" class="text-error text-sm mt-1" x-text="err('type')"></p>
+                <p id="field-type-note" x-show="err('type')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('type')"></p>
               </div>
               <div class="col-span-12 sm:col-span-5">
                 <label for="field-citation_key" class="label text-sm font-medium text-base-content mb-1 w-full justify-between">
@@ -122,20 +122,20 @@
                 <c-form.input id="field-citation_key" class="w-full font-mono" x-model="state.citation_key" x-on:input="editKey()"
                               placeholder="{% translate 'From the first author and year' %}" autocomplete="off" spellcheck="false"
                               x-bind:class="err('citation_key') && 'input-error'" aria-describedby="field-citation_key-note" />
-                <p id="field-citation_key-note" x-show="err('citation_key')" class="text-error text-sm mt-1" x-text="err('citation_key')"></p>
+                <p id="field-citation_key-note" x-show="err('citation_key')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('citation_key')"></p>
               </div>
               <div class="col-span-12">
                 <label for="field-title" class="label text-sm font-medium text-base-content mb-1">{% translate "Title" %}</label>
                 <c-form.textarea id="field-title" rows="1" class="w-full font-serif text-lg leading-snug resize-none field-sizing-content min-h-12"
                                  x-model="state.fields.title" x-bind:class="err('fields.title') && 'textarea-error'"
                                  placeholder="{% translate 'The full title, with its subtitle' %}" aria-describedby="field-title-note" />
-                <p id="field-title-note" x-show="err('fields.title')" class="text-error text-sm mt-1" x-text="err('fields.title')"></p>
+                <p id="field-title-note" x-show="err('fields.title')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('fields.title')"></p>
               </div>
             </div>
           </c-literature.editor-section>
 
           <c-literature.editor-section id="sec-who" title="{% translate 'Who made it' %}">
-            <c-slot name="aside"><span class="text-sm literature-editor-muted" x-text="contributorSummary"></span></c-slot>
+            <c-slot name="aside"><span class="text-sm literature-editor-muted" x-effect="$el.textContent = contributorSummary"></span></c-slot>
             <p class="text-sm -mt-2 literature-editor-muted">{% translate "In the order the work lists them. Paste a whole author list into a name box to add everyone at once." %}</p>
             <datalist id="literature-known-names"><template x-for="n in suggestions" :key="n"><option :value="n"></option></template></datalist>
             <ol class="flex flex-col gap-2" id="contributors" data-editor-contributors aria-label="{% translate 'Contributors' %}">
@@ -144,12 +144,12 @@
               </template>
             </ol>
             <button type="button" x-show="peopleFolded" x-cloak class="btn btn-sm btn-ghost self-start" x-on:click="peopleOpen = true" data-editor-show-people>
-              <c-icon name="chevron-down" aria-hidden="true" /> <span x-text="t('show.all', { n: state.contributors.length })"></span>
+              <c-icon name="chevron-down" aria-hidden="true" /> <span x-effect="$el.textContent = t('show.all', { n: state.contributors.length })"></span>
             </button>
             <div x-show="!state.contributors.length" class="rounded-field border border-dashed border-base-300 p-4 text-sm text-center literature-editor-muted">{% translate "No one credited yet." %}</div>
             <div class="flex flex-wrap gap-2">
               <template x-for="r in roleButtons" :key="r.value">
-                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addContributor(r.value)" :data-editor-add-role="r.value"><c-icon name="plus" aria-hidden="true" /> <span x-text="r.label"></span></button>
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addContributor(r.value)" :data-editor-add-role="r.value"><c-icon name="plus" aria-hidden="true" /> <span x-effect="$el.textContent = r.label"></span></button>
               </template>
               <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addOtherContributor()" data-editor-add-other-role><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
               <span class="hidden sm:inline-block w-px h-6 bg-base-300 self-center mx-1" aria-hidden="true"></span>
@@ -166,7 +166,7 @@
             <template x-for="(row, r) in primaryRows" :key="state.type + r">
               <div class="grid grid-cols-12 gap-x-4 gap-y-4">
                 <template x-for="f in row" :key="f.name">
-                  <div :class="'literature-editor-span-' + f.span"><c-literature.editor-field field="f.name" :show-help="show_help_text" /></div>
+                  <div :class="spanClass(f.span)"><c-literature.editor-field field="f.name" :show-help="show_help_text" /></div>
                 </template>
               </div>
             </template>
@@ -181,7 +181,7 @@
             </ul>
             <div class="flex flex-wrap items-center gap-2">
               <template x-for="t in missingIdentifierTypes" :key="t">
-                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier(t)" :data-editor-add-identifier="t"><c-icon name="plus" aria-hidden="true" /> <span x-text="t"></span></button>
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier(t)" :data-editor-add-identifier="t"><c-icon name="plus" aria-hidden="true" /> <span x-effect="$el.textContent = t"></span></button>
               </template>
               <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier('')" data-editor-add-identifier-other><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
             </div>
@@ -209,7 +209,7 @@
           {% endif %}
         </div>
 
-        <c-literature.editor-rail :cancel-url="cancel_url" :delete-url="delete_url" :save-label="save_label">
+        <c-literature.editor-rail :cancel_url="cancel_url" :delete-url="delete_url" :save_label="save_label">
           {% if preview_position == "rail" %}
             <section class="rounded-box border border-base-300 bg-base-100 p-4" data-editor-preview-rail>
               <c-literature.preview-bar rail draft :draft-url="preview_url" :style="style" :styles="styles" />
@@ -219,7 +219,7 @@
       </div>
 
       {% if preview_position == "rail" %}
-        <c-literature.editor-savebar :cancel-url="cancel_url" :save-label="save_label" fixed />
+        <c-literature.editor-savebar :cancel_url="cancel_url" :save_label="save_label" fixed />
       {% endif %}
     </form>
 
@@ -230,7 +230,7 @@
 {% block app.footer %}
   {% if preview_position == "footer" %}
     {% if item %}{% translate "Save changes" as save_label %}{% else %}{% translate "Add to catalogue" as save_label %}{% endif %}
-    <c-literature.preview-bar draft :draft-url="preview_url" :style="style" :styles="styles" :cancel-url="cancel_url" :save-label="save_label" />
+    <c-literature.preview-bar draft :draft-url="preview_url" :style="style" :styles="styles" :cancel_url="cancel_url" :save_label="save_label" />
   {% else %}
     {{ block.super }}
   {% endif %}
