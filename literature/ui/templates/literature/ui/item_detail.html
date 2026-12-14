@@ -46,7 +46,7 @@
     <div class="contents lg:flex lg:flex-col lg:gap-8 lg:order-1 lg:min-w-0">
       <header class="order-0 flex flex-col gap-3 pb-2" data-literature-title-block>
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <c-literature.type-badge type="{{ object.type }}" label="{{ object.get_type_display }}" />
+          {% with colour=object.type|type_variant %}<c-badge :variant="colour" soft size="sm" class="font-medium"><c-icon name="{{ object.type|type_icon }}" aria-hidden="true" /> {{ object.get_type_display }}</c-badge>{% endwith %}
           {% if year %}<span class="font-medium tabular-nums">{{ year }}</span>{% endif %}
           {% if object.status %}<c-badge variant="warning" soft size="sm" text="{{ object.status }}" />{% endif %}
           {% if object.language %}<span class="text-base-content/60 uppercase text-xs tracking-wide">{{ object.language }}</span>{% endif %}

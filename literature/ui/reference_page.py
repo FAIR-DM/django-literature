@@ -14,8 +14,6 @@ from literature.ui.dates import PlainDate
 from literature.ui.fieldgroups import (
     DATE_LABELS,
     EXPECTED,
-    GROUP_LABELS,
-    GROUPS,
     FieldLabels,
 )
 from literature.ui.links import web_url
@@ -32,27 +30,63 @@ ABSTRACT_FOLD = 900
 #: How many references each related list holds.
 RELATED_LIMIT = 6
 
-#: Fields the page draws somewhere of its own, so the detail sections leave them out.
-DRAWN_ELSEWHERE = frozenset(
-    {
-        "type",
-        "citation_key",
-        "title",
-        "abstract",
-        "keyword",
-        "language",
-        "status",
-        "note",
-        "annote",
-        "container_title",
-        "volume",
-        "issue",
-        "page",
-        "publisher",
-        "publisher_place",
-        "event_title",
-        "event_place",
-    }
+#: How many of a reference's authors "More by these authors" matches on. Each
+#: spelling adds a term to one query, so the bound keeps a reference with
+#: hundreds of authors under the database's limit on expression depth.
+RELATED_AUTHORS = 60
+
+#: The rest of the record, under the headings a reader would look for. A field the
+#: title block draws as well (status) is listed where a reader expects to find it.
+DETAIL_SECTIONS = (
+    (
+        _("Publication"),
+        (
+            "edition",
+            "number",
+            "genre",
+            "medium",
+            "version",
+            "status",
+            "number_of_pages",
+            "number_of_volumes",
+            "chapter_number",
+            "page_first",
+            "collection_title",
+            "collection_number",
+            "section",
+            "part",
+            "supplement",
+            "printing",
+        ),
+    ),
+    (
+        _("Other titles"),
+        (
+            "title_short",
+            "original_title",
+            "container_title_short",
+            "journal_abbreviation",
+            "volume_title",
+            "volume_title_short",
+            "part_title",
+            "reviewed_title",
+            "reviewed_genre",
+        ),
+    ),
+    (_("Original publication"), ("original_publisher", "original_publisher_place")),
+    (
+        _("Archive and holding"),
+        (
+            "archive",
+            "archive_collection",
+            "archive_location",
+            "archive_place",
+            "call_number",
+            "source",
+        ),
+    ),
+    (_("Legal"), ("authority", "jurisdiction", "division", "references")),
+    (_("Physical"), ("dimensions", "scale")),
 )
 
 #: The order a work's dates are told in.
@@ -124,7 +158,7 @@ class Credits:
             groups.append(
                 {
                     "role": role,
-                    "label": ContributorGroups.role_label(role, len(names)),
+                    "label": ContributorGroups.title_label(role, len(names)),
                     "names": names,
                 }
             )
@@ -277,41 +311,27 @@ class ReferencePage:
 
     @property
     def shows_timeline(self):
-        """Return whether the timeline says anything the title block does not.
-
-        The title block names the year of ``issued``, so a reference whose only date
-        is its year of issue has nothing to add. A date held only as text says nothing
-        there, so it is shown.
-        """
-        if len(self.timeline) > 1:
-            return True
-        if not self.timeline:
-            return False
-        only = self.item.item_dates.all()[0]
-        if only.date_type != DateType.ISSUED or only.end:
-            return True
-        return not only.begin or bool(only.begin.month)
+        """Return whether the reference holds more than one date to line up."""
+        return len(self.timeline) > 1
 
     @cached_property
     def detail_sections(self):
         """Return the rest of the record as ``{"label", "rows"}`` sections.
 
-        One section per field group (``literature.ui.fieldgroups``), in the order the
-        editor draws them, so a value sits under the same heading on both pages. A
-        field the page draws elsewhere, and a group left empty, are left out. A value
-        of ``None``, an empty string or ``False`` counts as not held.
+        The sections and their order are :data:`DETAIL_SECTIONS`. A section with no
+        value to show is left out; a value of ``None``, an empty string or ``False``
+        counts as not held.
         """
         sections = []
         item = self.item
-        for group, names in GROUPS.items():
+        for label, names in DETAIL_SECTIONS:
             rows = [
                 (FieldLabels.label(item.type, name), getattr(item, name))
                 for name in names
-                if name not in DRAWN_ELSEWHERE
-                and getattr(item, name) not in (None, "", False)
+                if getattr(item, name) not in (None, "", False)
             ]
             if rows:
-                sections.append({"label": GROUP_LABELS[group], "rows": rows})
+                sections.append({"label": label, "rows": rows})
         return sections
 
     @property
@@ -424,11 +444,12 @@ class ReferencePage:
         """Return other references crediting an author spelled the same way.
 
         Names are never merged (ADR 0017), so this matches on spelling, ignoring case.
-        Only the authors the title block names are matched, so a reference with
-        hundreds of authors asks the database for a handful of spellings.
+        Only the first :data:`RELATED_AUTHORS` authors are matched, so a reference
+        with thousands of authors asks the database for a bounded number of
+        spellings.
         """
         spellings = Q(pk__in=[])
-        for name in self.credits.shown:
+        for name in self.credits.authors[:RELATED_AUTHORS]:
             spellings |= spelling_q(name)
         names = Name.objects.filter(spellings)
         return list(

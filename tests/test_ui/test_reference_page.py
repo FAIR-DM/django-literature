@@ -4,7 +4,7 @@ import pytest
 
 from literature.choices import DateType, IdentifierType, NameRole
 from literature.models import Item
-from literature.ui.fieldgroups import GROUP_LABELS
+from literature.ui.contributors import ContributorGroups
 from literature.ui.reference_page import ReferencePage
 from tests.factories import (
     ItemDateFactory,
@@ -57,6 +57,20 @@ class TestCredits:
         credit(item, "Pinner", role=NameRole.EDITOR)
         roles = [group["role"] for group in page_for(item).credits.others]
         assert roles == [NameRole.EDITOR, NameRole.TRANSLATOR]
+
+    def test_a_role_with_a_title_page_heading_uses_it_and_others_keep_theirs(self):
+        item = ItemFactory()
+        credit(item, "Pinner", role=NameRole.EDITOR)
+        credit(item, "Singer", role=NameRole.PERFORMER)
+        labels = {
+            group["role"]: group["label"] for group in page_for(item).credits.others
+        }
+        assert (
+            labels[NameRole.EDITOR] == ContributorGroups.TITLE_LABELS[NameRole.EDITOR]
+        )
+        assert labels[NameRole.PERFORMER] == ContributorGroups.role_label(
+            NameRole.PERFORMER, 1
+        )
 
     def test_a_reference_with_no_author_has_no_byline(self):
         item = ItemFactory()
@@ -168,25 +182,15 @@ class TestTimeline:
         ItemDateFactory(item=item, date_type=DateType.EVENT_DATE, begin="2017-12-04")
         assert page_for(item).timeline[0]["text"] == "4 Dec 2017"
 
-    @pytest.mark.parametrize(
-        ("slot", "begin", "end", "shown"),
-        [
-            (DateType.ISSUED, "2017", None, False),
-            (DateType.ISSUED, "2017-12", None, True),
-            (DateType.ISSUED, "2017", "2019", True),
-            (DateType.EVENT_DATE, "2017", None, True),
-        ],
-    )
-    def test_a_lone_year_of_issue_adds_nothing_to_the_title_block(
-        self, slot, begin, end, shown
-    ):
+    def test_one_date_is_not_a_timeline(self):
         item = ItemFactory()
-        ItemDateFactory(item=item, date_type=slot, begin=begin, end=end)
-        assert page_for(item).shows_timeline is shown
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2017-12")
+        assert page_for(item).shows_timeline is False
 
-    def test_a_date_held_only_as_text_is_shown(self):
+    def test_a_second_date_makes_one(self):
         item = ItemFactory()
-        ItemDateFactory(item=item, begin=None, literal="in press")
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2017-12")
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2020-01-02")
         assert page_for(item).shows_timeline is True
 
     def test_no_dates_no_timeline(self):
@@ -196,30 +200,34 @@ class TestTimeline:
 @pytest.mark.django_db
 class TestDetails:
     @staticmethod
-    def values(item):
-        return {
+    def headings(item):
+        return [str(section["label"]) for section in page_for(item).detail_sections]
+
+    def test_a_field_the_title_block_draws_is_not_repeated(self):
+        item = ItemFactory(title="T", container_title="J", volume="1", edition="2nd")
+        values = {
             value
             for section in page_for(item).detail_sections
             for label, value in section["rows"]
         }
-
-    def test_a_field_the_page_draws_elsewhere_is_not_repeated(self):
-        item = ItemFactory(title="T", container_title="J", volume="1", edition="2nd")
-        values = self.values(item)
         assert "2nd" in values
         assert not {"T", "J", "1"} & values
 
-    def test_a_value_sits_under_its_groups_heading(self):
-        sections = page_for(ItemFactory(edition="2nd")).detail_sections
-        assert [section["label"] for section in sections] == [
-            GROUP_LABELS["publication"]
+    def test_a_value_sits_under_its_sections_heading(self):
+        item = ItemFactory(edition="2nd", journal_abbreviation="J. Test")
+        assert self.headings(item) == ["Publication", "Other titles"]
+
+    def test_a_status_is_a_publication_detail(self):
+        sections = page_for(ItemFactory(status="in press")).detail_sections
+        assert [(str(s["label"]), [v for _, v in s["rows"]]) for s in sections] == [
+            ("Publication", ["in press"])
         ]
 
     def test_blank_values_are_not_carried(self):
         item = ItemFactory(edition="", medium="")
         assert page_for(item).detail_sections == []
 
-    def test_a_group_with_nothing_in_it_is_left_out(self):
+    def test_a_section_with_nothing_in_it_is_left_out(self):
         assert page_for(ItemFactory()).detail_sections == []
 
     def test_a_long_abstract_starts_folded_and_a_short_one_does_not(self):
@@ -264,6 +272,16 @@ class TestRelated:
         unrelated = ItemFactory()
         credit(unrelated, "Larsen", given="Someone")
         assert page_for(item).by_same_authors == [other]
+
+    def test_the_first_sixty_authors_are_matched(self):
+        item = ItemFactory()
+        for position in range(61):
+            credit(item, f"Writer{position:02}", order=position)
+        late = ItemFactory()
+        credit(late, "Writer60")
+        sixtieth = ItemFactory()
+        credit(sixtieth, "Writer59")
+        assert page_for(item).by_same_authors == [sixtieth]
 
     def test_the_same_journal_leaves_out_what_the_authors_list_already_holds(self):
         item = ItemFactory(container_title="A Journal")

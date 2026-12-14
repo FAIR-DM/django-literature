@@ -300,6 +300,7 @@ APPROVED_LOOK_ALLOWED = {
         "rounded-box",
         "text-base-content/70",
     },
+    "detail_actions.html": {"contents"},
     "item_detail.html": {
         "-mt-1",
         "-mt-3",

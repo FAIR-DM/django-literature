@@ -341,7 +341,9 @@ It works out what the page draws from the stored reference, reading what the vie
 prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
 
 - `credits` is a `Credits`: `shown` the first eight authors, `hidden_count` how many more there
-  are, `authors` all of them, and `others` one group per other role, editors first.
+  are, `authors` all of them, and `others` one group per other role, editors first, each
+  headed the way a title page says it ("Edited by", "Translated by"; see
+  `ContributorGroups.TITLE_LABELS`, which a host project may override).
 - `venue` says where it appeared as segments in the order a citation reads, each with a `kind`,
   its `text` and the `url` of the journal or publisher page where there is one.
 - `identifiers` lists the identifiers DOI first, each with the `href` it leads to or `None`.
@@ -350,14 +352,15 @@ prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
   PubMed Central id or ISBN, which are linked through their resolvers; a value such as
   `javascript:` is shown as text and never followed.
 - `timeline` lists the dates in the order a work happens, each said by `PlainDate`;
-  `shows_timeline` is false when the only entry is a year of issue the title block already
-  shows.
-- `detail_sections` is the rest of the record grouped as the editor groups its fields
-  (see [Add and edit form](../../ui/add-and-edit-form.md)), leaving out every field the page
-  draws elsewhere and every group with nothing in it.
+  `shows_timeline` is true only when there is more than one date to line up.
+- `detail_sections` is the rest of the record under the headings of `DETAIL_SECTIONS`
+  (Publication, Other titles, Original publication, Archive and holding, Legal and Physical),
+  leaving out every section with nothing in it. A value of `None`, an empty string or `False`
+  is not held.
 - `completion` lists what a reference of its type usually holds and this one lacks, each with the
   `anchor` of the editor control that adds it, and `by_same_authors` and `in_same_journal` list
-  related references.
+  related references. `by_same_authors` matches the first sixty authors (`RELATED_AUTHORS`),
+  which keeps the query small for a reference with hundreds of them.
 
 `PlainDate(item_date).text()` says one stored date the way a reader does: `4–9 Dec 2017`,
 `Dec 2017`, `2017`, or the text a date was imported as. The `plain_date` template filter of

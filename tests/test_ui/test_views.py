@@ -2349,6 +2349,7 @@ class TestItemDetailView:
     def test_full_date_renders_at_its_own_precision(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="1998-03-14")
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2001")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         assert "14 Mar 1998" in response.content.decode()
 
@@ -2360,6 +2361,7 @@ class TestItemDetailView:
             begin="2020-01-01",
             end="2020-01-05",
         )
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2021")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         content = response.content.decode()
         assert "1\N{EN DASH}5 Jan 2020" in content

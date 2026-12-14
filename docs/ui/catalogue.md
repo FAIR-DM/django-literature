@@ -77,7 +77,7 @@ To import references from a file instead, see
 
 A reference's page opens on a title block: the reference's type and year, its title, every author
 (the first eight, then "and 33 more" with a control that shows the rest), the other roles under
-them, and where it appeared on one line. The journal and the publisher link to their pages.
+them ("Edited by", "Translated by" and so on), and where it appeared on one line. The journal and the publisher link to their pages.
 
 On a wide screen the sidebar starts level with the title and stays in view as the page scrolls:
 
@@ -95,8 +95,9 @@ Under the title come, in this order on a phone: for an editor, **Complete this r
 abstract, folded after about fifteen lines; the keywords as tags; a timeline of the dates the
 reference holds in plain words, such as "4–9 Dec 2017"; the rest of the record under headings;
 and lists of more by the same authors and of what else appeared in the same journal, drawn with
-the [reference card](displaying.md#show-a-reference-as-a-card). The timeline is left out when
-the only date is a year of issue, which the title block already shows.
+the [reference card](displaying.md#show-a-reference-as-a-card). The timeline is drawn only when
+the reference holds more than one date. A date held only as text, such as "in press", is read
+under **Details**, in **Status**, when the reference has one.
 
 **Complete this record** tells an editor what a reference of its type usually holds and this one
 lacks: a journal article without a DOI or pages, a book without a publisher or an ISBN. Each is a

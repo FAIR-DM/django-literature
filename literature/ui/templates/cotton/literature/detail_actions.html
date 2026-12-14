@@ -8,7 +8,7 @@
 {% if read_url and not compact %}<c-button href="{{ read_url }}" target="_blank" rel="noopener" variant="primary" data-literature-read-online><c-icon name="external-link" aria-hidden="true" /> {% translate "Read online" %}</c-button>{% endif %}
 {% if edit_url %}<c-button href="{{ edit_url }}" outline size="{% if compact %}sm{% else %}md{% endif %}" class="{% if compact %}flex-1 whitespace-nowrap px-2{% endif %}" data-literature-edit><c-icon name="edit" aria-hidden="true" /> {% translate "Edit" %}</c-button>{% endif %}
 <span x-data="literatureCopy"
-      class="{% if compact %}flex flex-1{% else %}inline-flex{% endif %}"
+      class="{% if compact %}contents{% else %}inline-flex{% endif %}"
       data-copied="{% translate 'Link copied' %}"
       data-copy-address>
   <c-button type="button" outline size="{% if compact %}sm{% else %}md{% endif %}" class="{% if compact %}flex-1 whitespace-nowrap px-2{% endif %}" x-on:click="copy()" data-literature-copy-link>
