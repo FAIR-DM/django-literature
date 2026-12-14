@@ -1,6 +1,6 @@
 # ADR-0029 — The format is chosen, never detected
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0039](0039-the-import-page-suggests-the-format-from-the-files-name.md)
 - **Context date:** spec 011 (FR-005, FR-007), `literature/ui/forms.py`, issue #50
 
 ## Context

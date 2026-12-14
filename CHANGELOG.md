@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `<c-literature.item-card>`, one card for every list of references: the catalogue's card list, a contributor's page, and the journal and publisher pages. It shows the year, a type badge, the citation key, any role the contributor held other than author, the title, the names (the contributor in bold even past the sixth), where the reference appeared, two lines of the abstract and a link to the DOI, and the whole card opens the reference. `literature/ui/item_list_item.html` now draws it.
+- Journal and publisher pages. `Journals` and `Publishers` in the catalogue's menu list every journal (the "published in" text of an article type) and publisher with how many references each holds, searchable. `journals/view/?name=...` and `publishers/view/?name=...` show one, matched on its stored text ignoring case: its references as cards with the filter toolbar, and a sidebar with abbreviations and ISSN, reference types, frequent contributors and the publishers or journals it appears with. The journal and the publisher on a reference's page link to them. No model is added.
+- The import pages flag an entry whose DOI or exact title the catalogue already holds. A flagged entry is ticked to be left out, reads Skipped and links to the stored reference; unticking it adds it as a new reference. Confirming says how many were left out. Nothing is merged. `literature.duplicates.find_duplicates` makes the comparison and is public, for a project's own pages. [ADR 0038](docs/adr/0038-an-import-flags-entries-the-catalogue-already-holds.md) replaces ADR 0009.
+- The import start page suggests the format from the file's name (`.bib`, `.bibtex`, `.ris`, `.enw`), always shows it, and lets the reader change it before anything is read. [ADR 0039](docs/adr/0039-the-import-page-suggests-the-format-from-the-files-name.md) replaces ADR 0029.
+
+### Changed
+
+- **Breaking:** the filters above the catalogue are one toolbar of dropdowns on the table, the card list and the contributor, journal and publisher pages. Type and Language are tick lists of the values the page holds, each with how many; the issued year is a From and To range, `year_from` and `year_to`, replacing the single `issued_year`. A bookmarked address with `issued_year` no longer narrows. `LanguageFilter`, `TypeFilter`, `YearChoiceField` and `ScalarOrListSelectMultiple` are replaced by `TickListFilter`, `TickListField`, `TickListWidget` and `YearFilter`.
+- The contributor page is redesigned. It is headed by the contributor's initials, name and the years of their references, carries the filter toolbar, and has a sidebar with the roles they are credited as, their reference types, their co-contributors and the journals they appeared in. When other name records are spelled exactly the same it says so and offers **Include their references**; names are still never merged.
+- The import pages are redesigned: a drop zone, format buttons with how to export from Zotero, Mendeley, EndNote and Google Scholar, a review list that shows each entry as its reference with four counts that filter it, and a bar at the foot with the number of references to add. The finished list links each added entry. The preview's "Preview import" title is now "Review import".
+- The catalogue's menu lists Journals and Publishers after Import references.
+
+### Removed
+
+- `literature.ui.tables.OutcomeColumn` and `ImportReportTable`, and the `<c-filter>` component: the import report is a list of references, not a table.
+
 ## [v0.5.0] - 2026-12-14
 
 ### Added

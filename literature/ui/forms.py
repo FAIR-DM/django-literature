@@ -500,6 +500,32 @@ class ImportForm(forms.Form):
         ]
 
 
+#: A position in a file: plain digits, few enough to be a count of entries.
+POSITION_RE = re.compile(r"[0-9]{1,6}")
+
+
+class PositionsField(forms.MultipleChoiceField):
+    """Zero-based positions of entries in a file, read as a set of integers.
+
+    Anything that is not a position is dropped rather than refused, so a mangled value
+    never voids the entries the person did tick.
+    """
+
+    def to_python(self, value):
+        """Keep the values that are whole numbers."""
+        return [
+            item for item in super().to_python(value) if POSITION_RE.fullmatch(item)
+        ]
+
+    def valid_value(self, value):
+        """Accept any position: the page offers only the entries it listed."""
+        return bool(POSITION_RE.fullmatch(value))
+
+    def clean(self, value):
+        """Return the positions as a set of integers."""
+        return {int(position) for position in super().clean(value)}
+
+
 class ConfirmImportForm(forms.Form):
     """Carry out the import a preview described (FS-011, #103).
 
@@ -507,6 +533,11 @@ class ConfirmImportForm(forms.Form):
     nothing on the page can name someone else's upload. The one field names which
     preview the page showed; the view imports only where it matches the session's
     value, which stops a stale page from carrying out a later preview.
+
+    ``skip`` holds the positions of the entries the person ticked to leave out, which
+    the
+    preview flagged as already in the catalogue.
     """
 
     preview = forms.CharField(widget=forms.HiddenInput, required=False)
+    skip = PositionsField(required=False)

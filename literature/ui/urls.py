@@ -2,8 +2,9 @@
 
 from django.urls import path
 
-from . import views
+from . import venues, views
 from .catalogue import catalogue
+from .scopes import JOURNAL, PUBLISHER
 
 app_name = "literature"
 
@@ -35,6 +36,28 @@ urlpatterns = [
         views.ReferenceAutocompleteView.as_view(),
         name="item-autocomplete",
     ),
+    path(
+        "journals/",
+        venues.VenueIndexView.as_view(kind=JOURNAL),
+        name="journal-index",
+    ),
+    path(
+        "journals/view/",
+        venues.VenueDetailView.as_view(kind=JOURNAL),
+        name="journal-detail",
+    ),
+    path(
+        "publishers/",
+        venues.VenueIndexView.as_view(kind=PUBLISHER),
+        name="publisher-index",
+    ),
+    path(
+        "publishers/view/",
+        venues.VenueDetailView.as_view(kind=PUBLISHER),
+        name="publisher-detail",
+    ),
+    # The JSON the sidebar pickers search.
+    path("facets/", venues.FacetsView.as_view(), name="facets"),
     path("<int:pk>/", views.ItemDetailView.as_view(), name="item-detail"),
     path("<int:pk>/update/", views.ItemUpdateView.as_view(), name="item-update"),
     path("<int:pk>/delete/", views.ItemDeleteView.as_view(), name="item-delete"),

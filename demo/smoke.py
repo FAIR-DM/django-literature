@@ -424,7 +424,9 @@ class DemoWalk:
             contributor_name = contributor_match.group("text")
             contributor_url = f"{self.base_url}{contributor_path}"
             contributor_body = self.get(contributor_url)
-            if contributor_name not in contributor_body:
+            # The reference page writes "Family, Given"; the contributor page's heading
+            # reads the name given name first, so the family name is what both carry.
+            if contributor_name.split(", ")[0] not in contributor_body:
                 self.fail(
                     contributor_url,
                     200,
@@ -690,7 +692,7 @@ class DemoWalk:
 
         import_form_body = self.get(import_url)
         fields = form_fields(import_form_body)
-        if "format" not in fields or "file" not in fields:
+        if 'name="format"' not in import_form_body or "file" not in fields:
             self.fail(
                 import_url,
                 200,
@@ -810,7 +812,7 @@ class DemoWalk:
                 f"confirming the preview did not redirect to the catalogue (landed on {landed_url})",
                 list_after_confirm_body,
             )
-        if "2 created" not in list_after_confirm_body:
+        if "2 references added" not in list_after_confirm_body:
             self.fail(
                 list_url,
                 200,

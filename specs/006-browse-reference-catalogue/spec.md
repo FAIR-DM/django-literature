@@ -45,7 +45,7 @@ Someone has a project with references already in it — imported from a BibTeX o
 
 **Acceptance Scenarios**:
 
-1. **Given** a project with the core and the interface installed and the URLs included, **When** a reader opens the catalogue page, **Then** the references are listed, most recently added first, each showing its title, item type, authors (or editors when it has no authors), issued year, DOI where it has one, the start of its abstract and its citation key.
+1. **Given** a project with the core and the interface installed and the URLs included, **When** a reader opens the catalogue page, **Then** the references are listed, most recently added first, each as a reference card showing its year, its item type, its citation key, its title, its authors (or editors when it has no authors), where it appeared, the first two lines of its abstract and its DOI where it has one, and the whole card opens the reference.
 2. **Given** a catalogue holding more references than fit on one page, **When** the reader opens the catalogue, **Then** one page of results is rendered with a statement of where in the catalogue they are and a way to move through the rest.
 3. **Given** a catalogue holding no references, **When** the reader opens the catalogue, **Then** the page renders and states that there is nothing stored.
 4. **Given** a listed reference, **When** the reader follows it, **Then** they arrive at that reference's own page.
@@ -104,6 +104,8 @@ A reader looking at a reference recognises one of its authors and wants to know 
 5. **Given** a contributor stored as an unparsed or institutional name, **When** a reader opens their page, **Then** the name is shown as the store holds it.
 6. **Given** a contributor credited on nothing, **When** a reader opens their page, **Then** the page renders and states that there is nothing stored against them.
 7. **Given** a contributor that does not exist, **When** a reader requests their page, **Then** the response is a not-found, not an error.
+8. **Given** a contributor page, **When** it is opened, **Then** it is headed by the name's initials, the name and the span of years the references were issued in, and its sidebar shows the roles they are credited as, their reference types as bars, and their co-contributors and the journals they appeared in as searchable lists.
+9. **Given** other name records spelled exactly the same, **When** the page is opened, **Then** the sidebar says how many, and "Include their references" widens the list to them, while the records stay separate.
 
 ---
 
@@ -125,6 +127,27 @@ A developer building a project on the package has pages of their own that mentio
 6. **Given** a page listing many references prefetched as documented, **When** it renders, **Then** the component adds no query per reference.
 
 ---
+
+### User Story 6 - Follow a journal or a publisher to everything it holds (Priority: P6)
+
+A reader looking at a reference wants the other references from the same journal or the same publisher. The journal and the publisher on the reference page are links. Following one opens that journal's or publisher's own page: its references as cards, with the same filter toolbar as the catalogue, and a sidebar with its abbreviations and ISSN, the types of reference it holds, its frequent contributors and the publishers (or journals) it appears with, each a searchable list. The catalogue's menu also lists every journal and every publisher on index pages, with how many references each holds. Journals and publishers are not stored: a journal is the "published in" text of an article type, a publisher is the publisher text, matched as stored ignoring case, so the same journal written two ways is two pages.
+
+**Why this priority**: It reuses everything the contributor page needs, and nothing else depends on it.
+
+**Independent Test**: Open a reference with a journal and a publisher, follow each, and confirm the page lists exactly the references that hold that text.
+
+**Acceptance Scenarios**:
+
+1. **Given** a reference with a journal and a publisher, **When** its page is opened, **Then** each is a link to its own page.
+2. **Given** the journals index, **When** it is opened, **Then** every journal is listed with how many references it holds, and a search narrows the list by name.
+3. **Given** the publishers index, **When** it is opened, **Then** every publisher is listed in the same way, and neither index links across to the other.
+4. **Given** a journal's page, **When** it is opened, **Then** it lists the references whose "published in" text is the journal's, ignoring case, as cards with the filter toolbar.
+5. **Given** a journal's page, **When** its sidebar is read, **Then** it shows the journal's abbreviations and ISSN where the references carry them, the types it holds as bars, its frequent contributors and the publishers it appears with.
+6. **Given** the catalogue's menu, **When** it is read, **Then** Journals and Publishers are entries.
+7. **Given** a journal or publisher no reference holds, **When** its page is requested, **Then** the response is a not-found, not an error.
+
+---
+
 
 ### Edge Cases
 
@@ -162,7 +185,7 @@ A developer building a project on the package has pages of their own that mentio
 **The catalogue list**
 
 - **FR-012**: The app MUST offer a page listing the references in the catalogue.
-- **FR-013**: Each entry MUST be the reference component (FR-039) in a card, showing the start of the abstract where the item holds one, followed by the citation key. Where an item has no title, the entry MUST fall back to its citation key rather than rendering empty.
+- **FR-013**: Each entry MUST be a reference card, `<c-literature.item-card>`, used by every list of references: the year, a type badge, the citation key, any role other than author, the title, the names with the contributor whose page it is in bold even past the sixth, where it appeared, two lines of the abstract and a link to the DOI, with the whole card opening the reference.
 - **FR-014**: The list MUST be paginated, and MUST NOT render the whole catalogue on one page at any catalogue size.
 - **FR-015**: The list MUST use one fixed order — most recently added first, the catalogue's declared default. Offering a choice of order is out of scope.
 - **FR-016**: Each entry MUST link to that reference's own page.
@@ -184,11 +207,17 @@ A developer building a project on the package has pages of their own that mentio
 
 - **FR-032**: The app MUST offer a page for one contributor, addressed by the contributor record's primary key. A stored name is not unique and carries no other stable handle, so nothing else can address the page.
 - **FR-033**: The page MUST show the contributor's name as the store holds it, including an unparsed or institutional name, without splitting it into parts it does not have.
-- **FR-034**: The page MUST list the items the contributor is credited on, each entry the catalogue's entry under FR-013, linking to that reference's page.
+- **FR-034**: The page MUST list the items the contributor is credited on, each a reference card under FR-013 that also names any role the contributor held other than author, and carry the same filter toolbar as the catalogue.
 - **FR-035**: An item on which the contributor held more than one role MUST appear once.
 - **FR-036**: The list MUST be paginated and ordered exactly as the catalogue list is under FR-014, FR-015 and FR-017.
 - **FR-037**: A contributor credited on nothing MUST render the page with a stated empty result, and a request for a contributor that does not exist MUST produce a not-found.
 - **FR-038**: Two contributor records holding identical names MUST keep separate pages. The interface MUST NOT merge them or attempt to decide that two stored names are the same person.
+- **FR-044**: The contributor page MUST be headed by the name's initials (an organisation by a mark), the name and how many references over which years, and its sidebar MUST show "Credited as" with counts, the reference types as bars, and "Co-contributors" and "Published in" as searchable lists of links fed by one JSON address.
+- **FR-045**: When other name records carry exactly the same spelling, the page MUST say how many and offer "Include their references", which widens the list to them. Names are never merged.
+- **FR-046**: The app MUST offer index pages for journals and for publishers, each listing every one in the catalogue with how many references it holds, searchable by name, and each an entry in the catalogue's menu. Neither index MUST link to the other.
+- **FR-047**: The app MUST offer a page for one journal and one for one publisher, addressed by the stored text, matched ignoring case, listing its references as cards under FR-013 with the filter toolbar. A journal is the "published in" text of an article type; a publisher is the publisher text. No model is added, and the same text written two ways is two pages.
+- **FR-048**: A journal's or publisher's sidebar MUST show its abbreviations and ISSN, its reference types as bars, its frequent contributors and the publishers (or journals) it appears with, each as a searchable list.
+- **FR-049**: The journal and the publisher on a reference's page MUST link to these pages, and a page for text no reference holds MUST produce a not-found response.
 
 **Showing a reference on a project's page**
 
@@ -213,6 +242,7 @@ A developer building a project on the package has pages of their own that mentio
 - **User Story 3** carries FR-002 and FR-006, and is what FR-001's separation exists for.
 - **User Story 4** carries FR-032 through FR-038, and depends on FR-022 for the link that reaches it and on FR-013 for what its entries carry.
 - **User Story 5** carries FR-039 through FR-043, and FR-013 makes the catalogue's own entries use the same component.
+- **User Story 6** carries FR-046 through FR-049, and depends on FR-013 for what its entries carry.
 - **FR-004, FR-005, FR-007, FR-010 and FR-011** constrain the feature as a whole and every story's acceptance is judged against them.
 - **FR-009** is a process requirement covering the run, verified by the presence or absence of entries under *Component gaps*.
 - **FR-027 through FR-031** are boundary and documentation requirements, verified by inspection.

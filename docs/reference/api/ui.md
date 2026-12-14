@@ -12,26 +12,26 @@ table and the card presentation narrow to the same set of references.
   name, and every identifier's value. `ItemFilterSet.q` searches them with
   `CatalogueSearchFilter`, django-mvp's `SearchFilter` reading each word as a DOI would be
   stored. The catalogue and the reference picker's autocomplete view share it.
-- `ItemFilterSet` — the search and the three filters: item type, issued year and
-  language. It lists every filter explicitly and pins `Meta.fields` to an empty list,
-  so nothing is generated over fields the catalogue does not filter on. A contributor
-  is found through the search, which matches every credited name.
+- `ItemFilterSet` — the search and the filters above every list of references: item type and
+  language as tick lists of the values the page holds, each with how many, and the issued year as
+  one From and To range (`year_from`, `year_to`). It lists every filter explicitly and pins
+  `Meta.fields` to an empty list, so nothing is generated over fields the catalogue does not filter
+  on. The filter form carries the layout that draws the toolbar: a joined search box and button,
+  then a dropdown for each filter. A contributor is found through the search, which matches every
+  credited name. The choices are counted over the queryset the filter set is given, so a
+  contributor's page offers only the types that contributor is credited on.
 - `ItemTableFilterSet` — `ItemFilterSet` plus a hidden `sort` field that carries the
   table's column order through the filter form, so applying a filter keeps the sort.
-- `LanguageFilter` — offers the language values the catalogue actually holds, read
-  from stored data on each request rather than from a fixed list a project has to keep
-  in step.
-- `YearFilter` — offers the years the catalogue's issued dates fall in, newest first,
-  read from stored data on each request. Its field, `YearChoiceField`, still accepts a
-  year that is not on offer, so an old address carrying one narrows to nothing rather
-  than being ignored.
+- `TickListFilter` — one or several stored values, any of which may match. Its field,
+  `TickListField`, accepts any value, so an old address carrying a value the page holds none of
+  narrows to nothing rather than being ignored. Its widget, `TickListWidget`, accepts either one
+  stored value or several.
+- `YearFilter` — one end of the year range. Its field is an integer from 1 to 9999, so a value that
+  is not a year is ignored.
+- `counted` and `language_name` — the tick lists' choices: the values a page holds with how many
+  of each, and a language's name from its code.
 - `annotate_issued` — annotates a queryset with `issued`, taken from the issued date
   slot. The year filter narrows on it and the table sorts on it.
-- `TypeFilter` — the item-type filter, any of several types. Its field,
-  `TypeChoiceField`, declares `ScalarOrListSelectMultiple` as its own default widget,
-  which is what lets django-mvp's toolbar draw it as a checkbox dropdown.
-- `ScalarOrListSelectMultiple` — the item-type widget. It accepts either one stored
-  value or several, so choosing two types widens the result to either of them.
 
 To change what a project's catalogue filters on, subclass `ItemFilterSet` and
 `ItemTableFilterSet` (or only the one whose view the project uses) and set the
@@ -46,6 +46,30 @@ and why the search and filter definition lives in exactly one place
 .. automodule:: literature.ui.filters
    :members:
    :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.scopes` and `literature.ui.venues`
+
+What a page about one contributor, journal or publisher says about its references, and the journal
+and publisher pages themselves. Journals and publishers have no model: a journal is the "published
+in" text of an article type, a publisher is the publisher text, both matched as stored ignoring case.
+
+- `JOURNAL` and `PUBLISHER` — the two `VenueKind`s, each naming the stored text, its pages and its
+  URL names (`literature:journal-index`, `literature:journal-detail`, `literature:publisher-index`,
+  `literature:publisher-detail`).
+- `VenueKind.q`, `VenueKind.url`, `VenueKind.venues_in` — the filter for the references a venue holds, the address of its page, and the venues a scope appeared in
+  (`/journals/view/?name=...`).
+- `name_text` and `spelling_q` (in `literature.ui.contributors`) write a name in reading order and
+  find the records spelled exactly like it.
+- `scope_summary`, `people_in`, `facet_url` — the counts a heading and a sidebar show,
+  and the address of the JSON a sidebar picker searches (`literature:facets`).
+- `VenueIndexView`, `VenueDetailView`, `FacetsView` — the index page, the page of one venue, and
+  the picker's JSON.
+
+```{eval-rst}
+.. automodule:: literature.ui.scopes
+   :members:
    :show-inheritance:
 ```
 
@@ -275,7 +299,12 @@ in the session, held by the view.
 `total` counts the result already carries. `ImportReportRow` is the frozen row itself: a position
 numbered from one, the entry's outcome, its citation key where the source supplies one, its reason
 where it has one — a failure's, or a skip's own reason for what it recognised and set aside —
-and the URL of the reference it created where it created one.
+and the URL of the reference it created where it created one. Given the entries as CSL JSON
+(`read_entries`), a row also carries an `EntrySummary` (title, byline, year and where it appeared),
+and, for a preview built with `flag_duplicates`, the stored reference the entry already holds in
+`duplicate_of`. `summarise` reads an entry's title, byline, year and venue for it, `suggest_format`
+suggests a format from a file's name, and `leaving_out` returns a format that skips the entries at
+given positions. `PositionsField` reads the positions the confirmation form carries. `ImportReport.flagged`, `flagged_positions` and `new` count and place those entries.
 
 ```{eval-rst}
 .. automodule:: literature.ui.importing
@@ -289,24 +318,6 @@ and the URL of the reference it created where it created one.
 `ItemTable` is the catalogue's table presentation — the columns `ItemTableView` renders,
 and the ordering it sorts by.
 
-`ImportReportTable` renders an import report's rows. It takes a plain list rather than a
-queryset, since a report is built from one import's result and never queried. Its outcome column
-renders each row's outcome as a colour-coded badge, created, skipped and failed each their own
-variant. A created row's position number links to the reference it produced, and a skipped or
-failed row's does not.
-
-The preview builds the same table with per-row attributes, one expression per row naming that
-row's outcome, which is what lets the filter above the table hide rows without a request. The
-one-step report builds it without them, so its rows carry nothing that would need a filter on the
-page to make sense of.
-
-`OutcomeColumn` is that column. It is a template column, so the badge is rendered by a template
-and escaped like any other, rather than built as a marked-safe string in Python. It maps each
-outcome to its own badge variant and wraps the outcome's own translated label, which is what the
-cell carried before it was a badge — the colour is added to the label, never substituted for it.
-The mapping is a class attribute, `VARIANTS`, so a project that renders the report itself can
-subclass the column and map the three outcomes to different variants.
-
 ```{eval-rst}
 .. automodule:: literature.ui.tables
    :members:
@@ -316,22 +327,7 @@ subclass the column and map the three outcomes to different variants.
 
 ## Components
 
-`<c-filter>` is the outcome filter above the preview's table. It takes one attribute,
-`outcomes`, a sequence of value, label and variant triples, and renders a radio button per
-outcome plus a reset back to all of them. Choosing one writes the value into `outcome` on the
-surrounding scope, which every table row reads to decide whether to show itself, so
-narrowing the table issues no request and reloads nothing.
-
-The variant is the badge variant that outcome already uses, passed in rather than decided
-here, so a button and the badges it will leave behind carry the same colour. A project that
-subclasses `OutcomeColumn` to remap the outcomes moves the filter with it and cannot end up
-with the two disagreeing. The reset carries no outcome's colour, because it names no outcome.
-
-The component opens no scope of its own and wraps itself in no form, both deliberately: it
-reads and writes the scope the page around it opens, and it has no server to submit to.
-Anything on a page that reads `outcome` narrows with it, and the counts the preview renders
-above it do not read it, which is what keeps them describing the whole file while the table
-beneath shows part of one.
-
-A project rendering its own import report can use the component the same way, by opening a
-scope holding `outcome` and giving its rows something that reads it.
+`<c-literature.import-rows>` draws an import report's entries as the references they describe, each with its
+outcome as a badge, its reason where it has one and, in a preview, the tick that leaves a flagged
+entry out. It takes `rows`, the report's `ImportReport.rows`, and `preview`. The preview page around
+it supplies the Alpine state `show` (which outcome is listed) and `skips` (the positions ticked).

@@ -1,0 +1,13 @@
+{% load crispy_forms_tags i18n %}
+{# @description The search and the filters above a list of references, each filter behind a toolbar dropdown, then how many references match and a way to clear the filters. #}
+{# @prop form:text | description:"The filter set's form, which carries the layout that draws the toolbar." #}
+{# @prop count:number | description:"How many references match." #}
+{# @prop clear_url:text | description:"Where Clear filters goes; the link is left out when empty." #}
+<c-vars form count clear_url="" />
+<div class="flex flex-col gap-3 mt-3" data-filter-toolbar>
+  {% crispy form %}
+  <div class="flex items-center justify-between gap-2 text-sm">
+    <span class="text-base-content/70" data-result-count>{% blocktranslate count n=count %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}</span>
+    {% if clear_url %}<c-link variant="primary" href="{{ clear_url }}" data-clear-filters>{% translate "Clear filters" %}</c-link>{% endif %}
+  </div>
+</div>

@@ -48,4 +48,6 @@ rest of this documentation covers the how.
 0035-citation-processor-variables-are-not-stored
 0036-writing-asks-for-a-model-permission
 0037-the-reference-picker-is-a-django-tomselect-field
+0038-an-import-flags-entries-the-catalogue-already-holds
+0039-the-import-page-suggests-the-format-from-the-files-name
 ```

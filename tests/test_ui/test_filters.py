@@ -41,10 +41,51 @@ class TestItemFilterSetType:
         )
         assert list(filterset.qs) == [book]
 
-    def test_choices_are_the_translatable_type_labels(self):
+    def test_several_types_widen_the_catalogue(self):
+        book = ItemFactory(type=ItemType.BOOK)
+        article = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        ItemFactory(type=ItemType.THESIS)
+        filterset = ItemFilterSet(
+            data={"type": [ItemType.BOOK, ItemType.ARTICLE_JOURNAL]},
+            queryset=Item.objects.all(),
+        )
+        assert set(filterset.qs) == {book, article}
+
+    def test_a_type_the_scope_holds_none_of_narrows_to_nothing(self):
+        ItemFactory(type=ItemType.BOOK)
+        filterset = ItemFilterSet(
+            data={"type": ItemType.THESIS}, queryset=Item.objects.all()
+        )
+        assert list(filterset.qs) == []
+
+    def test_a_blank_type_is_no_filter(self):
+        item = ItemFactory()
+        filterset = ItemFilterSet(data={"type": ""}, queryset=Item.objects.all())
+        assert list(filterset.qs) == [item]
+
+    def test_choices_are_the_types_the_scope_holds_with_how_many_each(self):
+        ItemFactory.create_batch(2, type=ItemType.BOOK)
+        ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        choices = list(filterset.filters["type"].field.choices)
-        assert (ItemType.BOOK, ItemType.BOOK.label) in choices
+        choices = dict(filterset.filters["type"].extra["choices"])
+        assert list(choices) == [ItemType.BOOK, ItemType.ARTICLE_JOURNAL]
+        assert choices[ItemType.BOOK].endswith("(2)")
+
+    def test_counts_are_of_the_scope_not_of_the_catalogue(self):
+        mine = ItemFactory(type=ItemType.BOOK)
+        ItemFactory(type=ItemType.THESIS)
+        filterset = ItemFilterSet(data={}, queryset=Item.objects.filter(pk=mine.pk))
+        assert list(dict(filterset.filters["type"].extra["choices"])) == [ItemType.BOOK]
+
+    def test_a_reference_credited_twice_in_the_scope_is_counted_once(self):
+        item = ItemFactory(type=ItemType.BOOK)
+        darwin = NameFactory(family="Darwin")
+        ItemNameFactory(item=item, name=darwin, role=NameRole.AUTHOR)
+        ItemNameFactory(item=item, name=darwin, role=NameRole.EDITOR)
+        scope = Item.objects.filter(item_names__name=darwin).distinct()
+        filterset = ItemFilterSet(data={}, queryset=scope)
+        choices = dict(filterset.filters["type"].extra["choices"])
+        assert choices[ItemType.BOOK].endswith("(1)")
 
 
 @pytest.mark.django_db
@@ -113,40 +154,36 @@ class TestItemFilterSetDistinct:
         ItemNameFactory(item=item, name=darwin, role=NameRole.AUTHOR)
         ItemNameFactory(item=item, name=darwin, role=NameRole.EDITOR)
         filterset = ItemFilterSet(
-            data={"q": "darwin", "issued_year": "2020"}, queryset=Item.objects.all()
+            data={"q": "darwin", "year_from": "2020"}, queryset=Item.objects.all()
         )
         assert list(filterset.qs) == [item]
 
 
 @pytest.mark.django_db
 class TestItemFilterSetLanguage:
-    @staticmethod
-    def _computed_choices(filterset):
-        language_filter = filterset.filters["language"]
-        _ = (
-            language_filter.field
-        )  # triggers LanguageFilter.field, which populates extra["choices"]
-        return language_filter.extra["choices"]
-
-    def test_choices_are_the_distinct_stored_languages(self):
+    def test_choices_are_the_stored_languages_with_how_many_each(self):
+        ItemFactory(language="en")
         ItemFactory(language="en")
         ItemFactory(language="fr")
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        values = {value for value, _ in self._computed_choices(filterset)}
-        assert values == {"en", "fr"}
+        choices = dict(filterset.filters["language"].extra["choices"])
+        assert list(choices) == ["en", "fr"]
+        assert choices["en"].endswith("(2)")
 
     def test_choices_never_include_the_empty_string(self):
         ItemFactory(language="")
         ItemFactory(language="en")
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        values = {value for value, _ in self._computed_choices(filterset)}
-        assert "" not in values
+        values = [
+            choice[0] for choice in filterset.filters["language"].extra["choices"]
+        ]
+        assert values == ["en"]
 
-    def test_choices_never_offer_a_value_the_catalogue_does_not_hold(self):
-        ItemFactory(language="en")
+    def test_a_language_without_a_known_name_is_offered_as_stored(self):
+        ItemFactory(language="xx-private")
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        values = {value for value, _ in self._computed_choices(filterset)}
-        assert "de" not in values
+        choices = dict(filterset.filters["language"].extra["choices"])
+        assert choices["xx-private"].startswith("xx-private")
 
     def test_narrows_to_the_chosen_language(self):
         en_item = ItemFactory(language="en")
@@ -154,115 +191,70 @@ class TestItemFilterSetLanguage:
         filterset = ItemFilterSet(data={"language": "en"}, queryset=Item.objects.all())
         assert list(filterset.qs) == [en_item]
 
+    def test_several_languages_widen_the_catalogue(self):
+        en_item = ItemFactory(language="en")
+        fr_item = ItemFactory(language="fr")
+        ItemFactory(language="de")
+        filterset = ItemFilterSet(
+            data={"language": ["en", "fr"]}, queryset=Item.objects.all()
+        )
+        assert set(filterset.qs) == {en_item, fr_item}
+
 
 @pytest.mark.django_db
-class TestItemFilterSetIssuedYear:
-    def test_a_year_only_stored_date_qualifies(self):
+class TestItemFilterSetYearRange:
+    @staticmethod
+    def issued(year, **kwargs):
         item = ItemFactory()
-        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
-        other = ItemFactory()
-        ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
-        filterset = ItemFilterSet(
-            data={"issued_year": 2020}, queryset=Item.objects.all()
-        )
-        assert list(filterset.qs) == [item]
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin=year, **kwargs)
+        return item
 
-    def test_a_range_qualifies_for_the_year_it_begins_in(self):
-        item = ItemFactory()
-        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2019", end="2021")
-        other = ItemFactory()
-        ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
-        filterset = ItemFilterSet(
-            data={"issued_year": 2019}, queryset=Item.objects.all()
-        )
-        assert list(filterset.qs) == [item]
+    def test_from_keeps_that_year_and_later(self):
+        self.issued("2019")
+        keep = [self.issued("2020"), self.issued("2021")]
+        filterset = ItemFilterSet(data={"year_from": 2020}, queryset=Item.objects.all())
+        assert set(filterset.qs) == set(keep)
 
-    def test_a_range_does_not_qualify_for_a_year_it_only_ends_in(self):
-        item = ItemFactory()
-        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2019", end="2021")
+    def test_to_keeps_that_year_and_earlier(self):
+        keep = [self.issued("2019"), self.issued("2020")]
+        self.issued("2021")
+        filterset = ItemFilterSet(data={"year_to": 2020}, queryset=Item.objects.all())
+        assert set(filterset.qs) == set(keep)
+
+    def test_both_bound_the_years_held(self):
+        self.issued("2018")
+        inside = self.issued("2020")
+        self.issued("2022")
         filterset = ItemFilterSet(
-            data={"issued_year": 2021}, queryset=Item.objects.all()
+            data={"year_from": 2019, "year_to": 2021}, queryset=Item.objects.all()
         )
-        assert list(filterset.qs) == []
+        assert list(filterset.qs) == [inside]
+
+    def test_a_range_counts_in_the_year_it_begins(self):
+        item = self.issued("2019", end="2021")
+        filterset = ItemFilterSet(data={"year_from": 2021}, queryset=Item.objects.all())
+        assert item not in filterset.qs
 
     def test_a_reference_with_no_issued_date_is_excluded(self):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2020")
-        filterset = ItemFilterSet(
-            data={"issued_year": 2020}, queryset=Item.objects.all()
-        )
+        filterset = ItemFilterSet(data={"year_from": 2000}, queryset=Item.objects.all())
         assert list(filterset.qs) == []
 
-    def test_a_reference_carrying_no_date_at_all_is_excluded(self):
-        ItemFactory()
+    @pytest.mark.parametrize("value", ["notanumber", "0", "10000"])
+    def test_a_value_that_is_not_a_year_is_ignored(self, value):
+        item = ItemFactory()
         filterset = ItemFilterSet(
-            data={"issued_year": 2020}, queryset=Item.objects.all()
+            data={"year_from": value, "year_to": value}, queryset=Item.objects.all()
         )
-        assert list(filterset.qs) == []
+        assert list(filterset.qs) == [item]
 
     def test_unfiltered_the_annotation_is_still_present_for_ordering(self):
-        # The annotation is
-        # applied unconditionally in filter_queryset(), so a view relying on
-        # it for sort (ItemTable.order_issued) gets it whether or not a year
-        # was requested.
-        item = ItemFactory()
-        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
+        # filter_queryset() annotates unconditionally, so ItemTable.order_issued can
+        # sort whether or not a year was asked for.
+        item = self.issued("2020")
         undated = ItemFactory()
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
         annotated = {row.pk: row.issued for row in filterset.qs}
         assert annotated[item.pk] is not None
         assert annotated[undated.pk] is None
-
-
-@pytest.mark.django_db
-class TestYearFilter:
-    @staticmethod
-    def _choices(filterset):
-        """The offered years, without the empty choice that clears the filter."""
-        choices = filterset.filters["issued_year"].field.choices
-        return [(value, label) for value, label in choices if value]
-
-    def test_choices_are_the_issued_years_held_newest_first(self):
-        for begin in ("2019", "2021", "2020"):
-            ItemDateFactory(item=ItemFactory(), date_type=DateType.ISSUED, begin=begin)
-        filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        assert [value for value, _ in self._choices(filterset)] == [
-            "2021",
-            "2020",
-            "2019",
-        ]
-
-    def test_a_year_held_by_several_references_is_offered_once(self):
-        ItemDateFactory(item=ItemFactory(), date_type=DateType.ISSUED, begin="2020")
-        ItemDateFactory(
-            item=ItemFactory(), date_type=DateType.ISSUED, begin="2020-05-01"
-        )
-        filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        assert [value for value, _ in self._choices(filterset)] == ["2020"]
-
-    def test_a_year_held_only_by_another_date_slot_is_not_offered(self):
-        ItemDateFactory(item=ItemFactory(), date_type=DateType.ACCESSED, begin="2018")
-        filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        assert self._choices(filterset) == []
-
-    def test_a_year_no_reference_was_issued_in_narrows_to_nothing(self):
-        ItemDateFactory(item=ItemFactory(), date_type=DateType.ISSUED, begin="2020")
-        filterset = ItemFilterSet(
-            data={"issued_year": "1999"}, queryset=Item.objects.all()
-        )
-        assert list(filterset.qs) == []
-
-    def test_a_value_that_is_not_a_year_is_ignored(self):
-        item = ItemFactory()
-        filterset = ItemFilterSet(
-            data={"issued_year": "notanumber"}, queryset=Item.objects.all()
-        )
-        assert list(filterset.qs) == [item]
-
-    @pytest.mark.parametrize("year", ["0", "10000"])
-    def test_a_year_outside_the_calendar_is_ignored(self, year):
-        item = ItemFactory()
-        filterset = ItemFilterSet(
-            data={"issued_year": year}, queryset=Item.objects.all()
-        )
-        assert list(filterset.qs) == [item]
