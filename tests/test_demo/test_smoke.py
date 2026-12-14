@@ -32,6 +32,7 @@ from demo.smoke import (
     encode_multipart,
     form_fields,
 )
+from literature.ui.contributors import name_text
 from tests.factories import ItemFactory, ItemNameFactory
 
 DEMO_URLS = Path(__file__).resolve().parent.parent.parent / "demo" / "urls.py"
@@ -118,7 +119,7 @@ class TestContributorLinkPattern:
         assert match.group("path") == reverse(
             "literature:contributor-detail", kwargs={"pk": item_name.name.pk}
         )
-        assert match.group("text") == str(item_name.name)
+        assert match.group("text") == name_text(item_name.name)
 
 
 class TestPatternPrefix:

@@ -464,9 +464,8 @@ class DemoWalk:
             contributor_name = contributor_match.group("text")
             contributor_url = f"{self.base_url}{contributor_path}"
             contributor_body = self.get(contributor_url)
-            # The reference page writes "Family, Given"; the contributor page's heading
-            # reads the name given name first, so the family name is what both carry.
-            if contributor_name.split(", ")[0] not in contributor_body:
+            # Both pages write the name given name first.
+            if contributor_name not in contributor_body:
                 self.fail(
                     contributor_url,
                     200,
