@@ -118,6 +118,13 @@ Documentation ships in the story that introduces each name.
   `docs/ui/catalogue.md` says the CSL JSON download carries every stored CSL field, including those the page
   does not show.
 
+### Group 11 — Title case follows CSL 1.0.2
+
+- [ ] T023 [US1] — `text-case="title"` follows the CSL 1.0.2 title case rules in every style: the stop
+  words of the specification's `stop-words.json` (including multi-word ones and the elided `d'`) stay
+  lowercase unless first, last or after a colon, and each part of a hyphenated word is capitalised. Fixed
+  inside `literature.ui` on the parsed style, never in the installed package.
+
 ## Phase 3: User Story 2 — A reader downloads a reference for their reference manager (P2)
 
 ### Group 5 — The writers
