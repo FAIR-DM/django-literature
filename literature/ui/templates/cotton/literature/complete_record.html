@@ -1,0 +1,20 @@
+{% load i18n %}
+{# @description A prompt for editors: what a reference of this type usually holds and this one lacks, each as a button that opens the editor on that field. #}
+{# @prop prompts:text | description:"What is missing, as dicts with a label and an anchor, the id of the editor's control." #}
+{# @prop edit_url:text | description:"The editor's address; each button adds the anchor to it." #}
+{# @prop type_label:text | description:"The reference's type, in words, for the sentence under the heading." #}
+<c-vars prompts edit_url type_label />
+<section class="rounded-box border border-warning/40 bg-warning/5 p-4 flex flex-col gap-3" aria-labelledby="complete-record-heading" data-literature-complete-record {{ attrs }}>
+  <div class="flex items-start gap-3">
+    <span class="text-warning mt-0.5"><c-icon name="info" aria-hidden="true" /></span>
+    <div>
+      <h2 id="complete-record-heading" class="text-base font-semibold leading-tight">{% translate "Complete this record" %}</h2>
+      <p class="text-sm text-base-content/70">{% blocktranslate with type=type_label|lower %}A {{ type }} usually has these. Citations print them when they're there.{% endblocktranslate %}</p>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-2 ps-8">
+    {% for prompt in prompts %}
+      <c-button href="{{ edit_url }}#{{ prompt.anchor }}" size="sm" outline class="border-dashed" data-literature-complete-item><c-icon name="plus" aria-hidden="true" /> {{ prompt.label }}</c-button>
+    {% endfor %}
+  </div>
+</section>

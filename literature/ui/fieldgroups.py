@@ -239,8 +239,8 @@ class FieldGroups:
         This is the forced-visible set FR-010 and FR-014
         (specs/008-add-edit-remove-references/spec.md) ask for: a group the
         current type would not otherwise show still renders when a stored
-        value lives in one of its fields. "Non-empty" matches
-        :func:`literature.ui.fields.field_sections`.
+        value lives in one of its fields. "Non-empty" matches what
+        the reference page carries in its detail sections.
 
         Args:
             item: The item to inspect.

@@ -4,6 +4,7 @@ import pytest
 
 from literature.choices import DateType, IdentifierType, NameRole
 from literature.models import Item
+from literature.ui.fieldgroups import GROUP_LABELS
 from literature.ui.reference_page import ReferencePage
 from tests.factories import (
     ItemDateFactory,
@@ -167,6 +168,30 @@ class TestTimeline:
         ItemDateFactory(item=item, date_type=DateType.EVENT_DATE, begin="2017-12-04")
         assert page_for(item).timeline[0]["text"] == "4 Dec 2017"
 
+    @pytest.mark.parametrize(
+        ("slot", "begin", "end", "shown"),
+        [
+            (DateType.ISSUED, "2017", None, False),
+            (DateType.ISSUED, "2017-12", None, True),
+            (DateType.ISSUED, "2017", "2019", True),
+            (DateType.EVENT_DATE, "2017", None, True),
+        ],
+    )
+    def test_a_lone_year_of_issue_adds_nothing_to_the_title_block(
+        self, slot, begin, end, shown
+    ):
+        item = ItemFactory()
+        ItemDateFactory(item=item, date_type=slot, begin=begin, end=end)
+        assert page_for(item).shows_timeline is shown
+
+    def test_a_date_held_only_as_text_is_shown(self):
+        item = ItemFactory()
+        ItemDateFactory(item=item, begin=None, literal="in press")
+        assert page_for(item).shows_timeline is True
+
+    def test_no_dates_no_timeline(self):
+        assert page_for(ItemFactory()).shows_timeline is False
+
 
 @pytest.mark.django_db
 class TestDetails:
@@ -183,6 +208,16 @@ class TestDetails:
         values = self.values(item)
         assert "2nd" in values
         assert not {"T", "J", "1"} & values
+
+    def test_a_value_sits_under_its_groups_heading(self):
+        sections = page_for(ItemFactory(edition="2nd")).detail_sections
+        assert [section["label"] for section in sections] == [
+            GROUP_LABELS["publication"]
+        ]
+
+    def test_blank_values_are_not_carried(self):
+        item = ItemFactory(edition="", medium="")
+        assert page_for(item).detail_sections == []
 
     def test_a_group_with_nothing_in_it_is_left_out(self):
         assert page_for(ItemFactory()).detail_sections == []

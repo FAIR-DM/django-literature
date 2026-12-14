@@ -1,0 +1,16 @@
+{% load i18n %}
+{# @description An abstract set for reading, folded after about fifteen lines with a button to read the whole of it. #}
+{# @prop text:text | description:"The abstract." #}
+{# @prop fold_after:number | default:900 | description:"How many characters an abstract may run to before it folds." #}
+<c-vars text fold_after=900 />
+<section aria-labelledby="abstract-heading" x-data="{ open: false, long: {{ text|length }} > {{ fold_after }} }" data-literature-abstract {{ attrs }}>
+  <h2 id="abstract-heading" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-2">{% translate "Abstract" %}</h2>
+  <div class="relative">
+    <div class="font-serif text-[1.0625rem] leading-[1.7] max-w-[68ch] text-base-content/90 whitespace-pre-line" x-bind:class="long && !open ? 'max-h-64 overflow-hidden' : ''">{{ text }}</div>
+    <div x-show="long && !open" class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-base-200 to-transparent pointer-events-none"></div>
+  </div>
+  <c-button type="button" ghost size="sm" class="mt-1 -ms-3" x-show="long" x-on:click="open = !open">
+    <span x-show="!open">{% translate "Read the whole abstract" %}</span>
+    <span x-show="open" x-cloak>{% translate "Show less" %}</span>
+  </c-button>
+</section>

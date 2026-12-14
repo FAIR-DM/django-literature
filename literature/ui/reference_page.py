@@ -87,6 +87,11 @@ class Credits:
         """Return every author, in credited order."""
         return [link.name for link in self.links if link.role == NameRole.AUTHOR]
 
+    @cached_property
+    def author_pks(self):
+        """Return the primary keys of the authors, for a card to set in bold."""
+        return [name.pk for name in self.authors]
+
     @property
     def shown(self):
         """Return the authors the title block names."""
@@ -257,6 +262,23 @@ class ReferencePage:
             }
             for item_date in dates
         ]
+
+    @property
+    def shows_timeline(self):
+        """Return whether the timeline says anything the title block does not.
+
+        The title block names the year of ``issued``, so a reference whose only date
+        is its year of issue has nothing to add. A date held only as text says nothing
+        there, so it is shown.
+        """
+        if len(self.timeline) > 1:
+            return True
+        if not self.timeline:
+            return False
+        only = self.item.item_dates.all()[0]
+        if only.date_type != DateType.ISSUED or only.end:
+            return True
+        return not only.begin or bool(only.begin.month)
 
     @cached_property
     def detail_sections(self):
