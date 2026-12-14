@@ -786,6 +786,12 @@ def editor_page(signed_in, live_server):
     return signed_in
 
 
+def open_editor(page, live_server, item):
+    """Open the edit page of *item* and wait for its form."""
+    page.goto(f"{live_server.url}{reverse('literature:item-update', args=[item.pk])}")
+    page.wait_for_selector("[data-editor-form]", state="visible")
+
+
 def browser_state(page):
     """Return the state the editor holds right now."""
     return page.evaluate(
@@ -1035,10 +1041,7 @@ class TestBrowserIdentifiers:
             ("URL", "ftp://files.example.org/a"),
         ]:
             ItemIdentifierFactory(item=item, type=kind, value=value)
-        signed_in.goto(
-            f"{live_server.url}{reverse('literature:item-update', args=[item.pk])}"
-        )
-        signed_in.wait_for_selector("[data-editor-form]", state="visible")
+        open_editor(signed_in, live_server, item)
         signed_in.click("[data-editor-save]")
         signed_in.wait_for_url(f"**{item.get_absolute_url()}", wait_until="commit")
 
@@ -1162,6 +1165,60 @@ class TestBrowserSaving:
             " window.dispatchEvent(e); return e.defaultPrevented; })()"
         )
         assert prevented
+
+
+@in_browser
+class TestBrowserWhatTheEditPageShows:
+    def test_a_field_outside_the_types_own_groups_is_drawn_when_it_holds_a_value(
+        self, signed_in, live_server
+    ):
+        # A book has no reviewed work, so the field is drawn only for one that holds one.
+        empty = ItemFactory(type=ItemType.BOOK, reviewed_title="")
+        open_editor(signed_in, live_server, empty)
+        assert signed_in.locator("#field-reviewed_title").count() == 0
+        held = ItemFactory(type=ItemType.BOOK, reviewed_title="A reviewed work")
+        open_editor(signed_in, live_server, held)
+        assert signed_in.locator("#field-reviewed_title").count() == 1
+
+    def test_a_date_slot_the_type_does_not_lead_with_is_drawn_when_it_holds_a_date(
+        self, signed_in, live_server
+    ):
+        slot = DateType.EVENT_DATE
+        empty = ItemFactory(type=ItemType.BOOK)
+        open_editor(signed_in, live_server, empty)
+        assert not signed_in.locator(f'[data-editor-date="{slot}"]').is_visible()
+        held = ItemFactory(type=ItemType.BOOK)
+        ItemDateFactory(item=held, date_type=slot, begin="2001-05")
+        open_editor(signed_in, live_server, held)
+        assert signed_in.locator(f'[data-editor-date="{slot}"]').is_visible()
+
+    def test_a_problem_in_a_folded_field_opens_more_details_to_show_it(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.BOOK)
+        open_editor(signed_in, live_server, item)
+        assert not signed_in.locator("#more-body").is_visible()
+        signed_in.evaluate(
+            """() => {
+                const root = document.querySelector("[data-literature-editor]");
+                Alpine.$data(root).state.fields.volume = "9".repeat(600);
+            }"""
+        )
+        signed_in.click("[data-editor-save]")
+        signed_in.wait_for_selector("#field-volume", state="visible")
+        assert signed_in.locator("#more-body").is_visible()
+
+    def test_changing_the_type_and_saving_keeps_values_the_new_type_does_not_use(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.BOOK, reviewed_title="A reviewed work")
+        open_editor(signed_in, live_server, item)
+        signed_in.select_option("#field-type", ItemType.ARTICLE_JOURNAL)
+        signed_in.click("[data-editor-save]")
+        signed_in.wait_for_url(f"**{item.get_absolute_url()}", wait_until="commit")
+        item.refresh_from_db()
+        assert item.type == ItemType.ARTICLE_JOURNAL
+        assert item.reviewed_title == "A reviewed work"
 
 
 @in_browser
