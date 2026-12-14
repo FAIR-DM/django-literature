@@ -110,12 +110,23 @@ writes, so the HTML is safe to mark safe in a template. `plain` turns that HTML 
 
 The formatter parses each style for itself and installs four elements of its own for that parse
 (`StyleDate`, `StyleName`, `StyleSubstitute` and `StyleText`); the installed citeproc-py and the
-style files are not changed. They apply four rules of the CSL specification that citeproc-py
+style files are not changed. They apply five rules of the CSL specification that citeproc-py
 leaves out, to every style and reference. A reference with no author does not repeat its title
 in the slot the style gave it. A name carrying `initialize="false"` is written in full, and an
 initial in it takes the style's `initialize-with`. A literal date such as "in press" is drawn
 only by a date part for the year. A date range is drawn in the order of the locale's date
 parts, so a conference held on 4 to 9 December 2017 reads "December 4–9, 2017" in Chicago.
+
+Title case follows the Title Case Conversion rules of CSL 1.0.2 for English items, which are
+those whose `language` is absent or begins with `en` while the style's locale is English
+(`title_case`). A stop word of the specification's list stays lowercase unless it is the first
+or last word, follows a colon or follows a dash standing alone, and each part of a hyphenated
+word is capitalised, so "Thermal conductivity of rocks under in-situ conditions" reads "Thermal
+Conductivity of Rocks under In-Situ Conditions". The list is `stop-words.json` beside the style
+files, found at `STOP_WORDS_PATH` and read by `stop_words`. Its entries may be several words
+("according to") or an elided article (`d'`, so "d'inverno" stays lowercase), which `stopped`
+and `elision` find in a title; `bare` strips the punctuation round a word before it is matched.
+An item in another language, and a string written wholly in capitals, are left as written.
 
 The style files and their licence (CC BY-SA 3.0) are described in
 `literature/ui/static/literature/styles/README.md`.

@@ -146,7 +146,14 @@ def stop_words():
 
 
 def bare(word):
-    """Return *word* lowercased, without the punctuation around it."""
+    """Return a word lowercased, without the punctuation around it.
+
+    Args:
+        word: A word of a title.
+
+    Returns:
+        The word as it is matched against the stop words.
+    """
     return str(word).strip(EDGE_MARKS).lower().replace("\u2019", "'")
 
 
@@ -193,12 +200,12 @@ def title_case(text):
     """Return *text* in title case as CSL 1.0.2 defines it for English.
 
     The first letter of each lowercase word is capitalised, and a word in mixed or
-    upper case is left as written (the specification also lowercases the rest of
-    a string in capitals, which would turn a journal's acronym into a word, so a
-    string in capitals is left as the processor leaves it). Stop words are lowercased unless they are the
-    first or last word or follow a colon or a dash standing alone. The parts of a hyphenated word count as
-    words of their own, but a hyphenated word always begins with a capital, as in
-    "In-Situ".
+    upper case is left as written. The specification also lowercases the rest of a
+    string in capitals, which would turn a journal's acronym into a word, so a
+    string in capitals is left as the processor leaves it. Stop words are
+    lowercased unless they are the first or last word, follow a colon, or follow a
+    dash standing alone. The parts of a hyphenated word count as words of their
+    own, but a hyphenated word always begins with a capital, as in "In-Situ".
 
     Args:
         text: The processor's string for the field, which may hold marked-up pieces.
