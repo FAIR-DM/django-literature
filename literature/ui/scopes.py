@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from django.db.models import Count, Max, Min, Q
 from django.db.models.functions import Lower
 from django.urls import reverse
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from literature.choices import ItemType
@@ -49,9 +50,9 @@ class VenueKind:
 
     slug: str
     field: str
-    title: str
-    singular: str
-    lead: str
+    title: str | Promise
+    singular: str | Promise
+    lead: str | Promise
     icon: str
     index_name: str
     detail_name: str
