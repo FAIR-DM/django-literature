@@ -27,23 +27,23 @@
       </div>
       <div class="flex items-center justify-between gap-2 text-sm">
         <span class="text-base-content/70">{% blocktranslate count n=report.total %}{{ n }} entry{% plural %}{{ n }} entries{% endblocktranslate %}</span>
-        <c-button type="button" link variant="primary" size="sm" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'" text="{% translate 'Show all' %}" />
+        <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'">{% translate "Show all" %}</button>
       </div>
       {% if report.flagged %}
         {% blocktranslate with n=report.flagged asvar duplicates_title %}{{ n }} of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
         {% blocktranslate with n=report.flagged asvar duplicates_live %}__SKIPPED__ of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
         <c-alert variant="warning" soft icon="warning" role="status" title="{{ duplicates_title }}" x-effect='$el.querySelector(".font-semibold").textContent = $el.dataset.live.replace("__SKIPPED__", skips.length)' data-live="{{ duplicates_live }}" data-import-duplicates>
-          <p>{% translate "Each is ticked to be skipped. Untick any that aren't the same reference, and it will be added." %}</p>
+          <p class="mt-2">{% translate "Each is ticked to be skipped. Untick any that aren't the same reference, and it will be added." %}</p>
           <div class="flex flex-wrap gap-2 -ms-2 mt-2">
-            <c-button size="xs" ghost type="button" x-on:click="show = 'flagged'" x-show="show !== 'flagged'" text="{% translate 'Review them' %}" data-review-duplicates />
-            <c-button size="xs" ghost type="button" x-on:click="skips = {{ flagged_positions|safe }}" text="{% translate 'Skip them all' %}" data-skip-all />
-            <c-button size="xs" ghost type="button" x-on:click="skips = []" text="{% translate 'Add them all' %}" data-keep-all />
+            <c-button size="xs" ghost type="button" class="leading-5" x-on:click="show = 'flagged'" x-show="show !== 'flagged'" text="{% translate 'Review them' %}" data-review-duplicates />
+            <c-button size="xs" ghost type="button" class="leading-5" x-on:click="skips = {{ flagged_positions|safe }}" text="{% translate 'Skip them all' %}" data-skip-all />
+            <c-button size="xs" ghost type="button" class="leading-5" x-on:click="skips = []" text="{% translate 'Add them all' %}" data-keep-all />
           </div>
         </c-alert>
       {% endif %}
       <c-literature.import-rows :rows="report.rows" preview />
-      <div class="sticky bottom-0 z-30 -mx-4 md:mx-0" data-import-actions>
-        <div class="border-t md:border md:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 flex flex-wrap items-center gap-2">
+      <div class="sticky bottom-0 z-30 -mx-4" data-import-actions>
+        <div class="border-t border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 flex flex-wrap items-center gap-2">
           <form method="post" action="{% url 'literature:item-import-restart' %}">{% csrf_token %}
             <c-button type="submit" size="sm" ghost icon="arrow-left" text="{% translate 'Choose another file' %}" data-import-restart />
           </form>

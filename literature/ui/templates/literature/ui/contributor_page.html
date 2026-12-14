@@ -21,7 +21,7 @@
         <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="credited-as-heading" data-credited-as>
           <h2 id="credited-as-heading" class="text-sm font-semibold mb-2">{% translate "Credited as" %}</h2>
           <ul class="flex flex-wrap gap-2">
-            {% for role in credited_as %}<li><c-badge soft class="gap-1">{{ role.label }} <span class="tabular-nums text-base-content/60">{{ role.count }}</span></c-badge></li>{% endfor %}
+            {% for role in credited_as %}<li class="text-sm"><c-badge soft class="gap-1">{{ role.label }} <span class="tabular-nums text-base-content/60">{{ role.count }}</span></c-badge></li>{% endfor %}
           </ul>
         </section>
       {% endif %}

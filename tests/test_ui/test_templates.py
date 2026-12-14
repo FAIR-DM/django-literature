@@ -293,6 +293,9 @@ APPROVED_LOOK_ALLOWED = {
         "text-base-content/70",
     },
     "import_preview.html": {
+        "leading-5",
+        "link",
+        "link-primary",
         "-ms-2",
         "-mx-4",
         "backdrop-blur",
