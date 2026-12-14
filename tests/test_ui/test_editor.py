@@ -13,7 +13,7 @@ from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.models import Item, ItemName, Name
 from literature.ui import kinds
 from literature.ui.editor import EditorConfig, EditorState, csl_state
-from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
+from literature.ui.fieldgroups import COMMON_TYPES, IDENTIFIER_ORDER, FieldLabels
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -117,6 +117,17 @@ class TestEditorStateFromItem:
             "end": "2019-04",
             "text": "",
         }
+
+    def test_lists_identifiers_in_the_order_the_add_buttons_offer_them(self):
+        item = ItemFactory()
+        for kind, value in (
+            ("ARK", "ark:/1/x"),
+            ("ISSN", "1742-2094"),
+            ("DOI", "10.1000/xyz"),
+        ):
+            ItemIdentifierFactory(item=item, type=kind, value=value)
+        rows = EditorState.from_item(item)["identifiers"]
+        assert [row["type"] for row in rows] == ["DOI", "ISSN", "ARK"]
 
     def test_shows_a_date_held_only_as_text_by_its_text(self):
         item = ItemFactory()
@@ -650,7 +661,8 @@ class TestEditorConfig:
     def test_offers_every_role_date_slot_and_identifier_type(self, config):
         assert [role["value"] for role in config["roles"]] == list(NameRole.values)
         assert [slot["value"] for slot in config["dates"]] == list(DateType.values)
-        assert config["identifierTypes"] == list(IdentifierType.values)
+        assert config["identifierTypes"] == list(IDENTIFIER_ORDER)
+        assert set(IDENTIFIER_ORDER) == set(IdentifierType.values)
 
     def test_every_field_a_type_shows_up_front_is_a_column(self, config):
         names = {
@@ -717,8 +729,8 @@ class TestEditorStateFromValue:
             {"contributors": "Doe"},
             {"contributors": ["Doe"]},
             {"contributors": [3]},
-            {"identifiers": "10.1/x"},
-            {"identifiers": ["10.1/x"]},
+            {"identifiers": "10.1000/xyz"},
+            {"identifiers": ["10.1000/xyz"]},
             {"dates": []},
             {"dates": {"issued": "2017"}},
             {"dates": {"issued": ["2017"]}},
@@ -937,6 +949,28 @@ class TestBrowserContributors:
         roles = [row["role"] for row in browser_state(editor_page)["contributors"]]
         assert roles == ["author", "author", "author", "editor"]
 
+    def test_the_names_of_a_rows_controls_follow_what_the_row_is_now(self, editor_page):
+        paste(editor_page, FAMILY, "Vaswani, Ashish")
+        row = editor_page.locator(ROW).first
+        toggle = row.locator("[data-editor-org-toggle]")
+        handle = row.locator("[data-handle]")
+        person_toggle = toggle.get_attribute("aria-label")
+        person_handle = handle.get_attribute("aria-label")
+        toggle.click()
+        editor_page.wait_for_function(
+            "arg => document.querySelector('[data-editor-org-toggle]')"
+            ".getAttribute('aria-label') !== arg",
+            arg=person_toggle,
+        )
+        assert handle.get_attribute("aria-label") != person_handle
+        toggle.click()
+        editor_page.wait_for_function(
+            "arg => document.querySelector('[data-editor-org-toggle]')"
+            ".getAttribute('aria-label') === arg",
+            arg=person_toggle,
+        )
+        assert handle.get_attribute("aria-label") == person_handle
+
     def test_removing_a_row_moves_focus_to_a_neighbour_and_then_to_the_add_button(
         self, editor_page
     ):
@@ -1131,6 +1165,25 @@ class TestBrowserLiveCitation:
             " && document.querySelector('[data-literature-entry]')"
             ".innerText.includes('Vaswani')"
         )
+
+    def test_an_empty_draft_shows_what_the_server_draws_for_it(self, editor_page):
+        editor_page.wait_for_function(
+            "(document.querySelector('[data-literature-entry]') || {}).innerText"
+        )
+        assert not editor_page.locator("[data-literature-empty]").is_visible()
+        assert not editor_page.locator("[data-literature-copy-entry]").count()
+
+    def test_the_hint_to_fill_it_in_shows_when_the_server_cannot_draw_it(
+        self, signed_in, live_server
+    ):
+        signed_in.route(
+            f"**{reverse('literature:item-citation-draft')}",
+            lambda route: route.fulfill(
+                json={"style": "apa", "html": "", "text": "", "drawn": False}
+            ),
+        )
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}?type=book")
+        signed_in.wait_for_selector("[data-literature-empty]", state="visible")
 
     def test_the_bar_is_hidden_until_the_form_is_shown(self, signed_in, live_server):
         signed_in.goto(f"{live_server.url}{reverse(ADD)}")

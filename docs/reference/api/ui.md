@@ -405,7 +405,7 @@ the name other code imports.
 `EditorConfig.build()` returns what the page's script lays any type out by, as data `json_script`
 can draw: the type groups for the type select, each column's label and help, the labels a type reads
 differently, the fields each type leads with, the roles and date slots each type credits, the
-common types, the identifier types and the CSL JSON key each column is sent under. It reads the
+common types, the identifier types (in `IDENTIFIER_ORDER`) and the CSL JSON key each column is sent under. It reads the
 labels and tables of `literature.ui.fieldgroups`; the words the script adds around them come from
 the page's template. `literature.converters.django_field_to_csl_key()` gives a column's CSL JSON
 key.

@@ -5,9 +5,13 @@
 {# @slot The section's content. #}
 <c-vars id title />
 <section id="{{ id }}" class="literature-editor-card flex flex-col gap-4" aria-labelledby="{{ id }}-h" {{ attrs }}>
-  <div class="flex flex-wrap items-baseline justify-between gap-2">
+  {% if aside %}
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="{{ id }}-h" class="font-semibold text-lg">{{ title }}</h2>
+      {{ aside }}
+    </div>
+  {% else %}
     <h2 id="{{ id }}-h" class="font-semibold text-lg">{{ title }}</h2>
-    {{ aside }}
-  </div>
+  {% endif %}
   {{ slot }}
 </section>

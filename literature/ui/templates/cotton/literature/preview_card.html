@@ -1,5 +1,5 @@
 {% load i18n %}
-{# @description The citation preview: the reference drawn in a citation style, a list to change the style, and buttons to copy the citation and its in-text form. The header folds it; whether it is open is remembered in the browser, with the layout. On a reference page it arrives with the citation drawn; in the editor (draft) it draws what is typed so far by asking the draft address, a moment after each change. citation.js does the folding, the redrawing and the copying. Pair it with c-literature.toasts and load literature/citation.js. #}
+{# @description The citation preview: the reference drawn in a citation style, a list to change the style, and buttons to copy the citation and its in-text form (not in the editor's draft, which only shows what is typed). The header folds it; whether it is open is remembered in the browser, with the layout. On a reference page it arrives with the citation drawn; in the editor (draft) it draws what is typed so far by asking the draft address, a moment after each change. citation.js does the folding, the redrawing and the copying. Pair it with c-literature.toasts and load literature/citation.js. #}
 {# @prop citation:text | description:"The reference drawn in the reader's style: a literature.ui.citations.Citation, or nothing when the style cannot draw it. Leave out for a draft." #}
 {# @prop style:text | description:"The identifier of the style the citation is drawn in." #}
 {# @prop styles:text | description:"The styles to offer, as (identifier, label) pairs." #}
@@ -67,6 +67,7 @@
           <p class="text-error" x-show="failed" data-literature-failed>{% translate "This style could not be drawn." %}</p>
           {% if citation %}</template>{% endif %}
         </div>
+        {% if not draft %}
         {% if not citation %}<template x-if="!failed && !empty">{% endif %}
         <c-button type="button"
                   variant="primary"
@@ -79,7 +80,9 @@
           <template x-if="copied === 'entry'"><span class="inline-flex items-center gap-2"><c-icon name="check" aria-hidden="true" /> {% translate "Copied" %}</span></template>
         </c-button>
         {% if not citation %}</template>{% endif %}
+        {% endif %}
       </div>
+      {% if not draft %}
       {% if citation.in_text %}<div class="flex items-center gap-2 text-sm border-t border-base-300 pt-2" x-show="inText">{% else %}<template x-if="inText"><div class="flex items-center gap-2 text-sm border-t border-base-300 pt-2">{% endif %}
         <span class="literature-preview-muted">{% translate "In text" %}</span>
         <span class="min-w-0 truncate" x-html="inTextHtml" data-literature-in-text>{{ citation.in_text_html|safe }}</span>
@@ -91,6 +94,7 @@
                   aria-label="{% translate 'Copy the in-text citation' %}"
                   data-literature-copy-in-text><c-icon name="copy" aria-hidden="true" /></c-button>
       </div>{% if not citation.in_text %}</template>{% endif %}
+      {% endif %}
     </div>
     {% if draft and not rail %}<c-literature.editor-savebar :cancel_url="cancel_url" :save_label="save_label" />{% endif %}
   </div>

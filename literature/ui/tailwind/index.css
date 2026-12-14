@@ -117,6 +117,17 @@
   color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
 }
 
+/* Help text a little stronger than the muted hint: a dialog's explanation and the
+   start screen's secondary controls. */
+.literature-editor-quiet {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+/* The contributor drag handle, which stays out of the way until it is wanted. */
+.literature-editor-faint {
+  color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
 /* A message that lines up under an identifier's value box, past its kind box. */
 .literature-editor-indent {
   @apply ps-30;

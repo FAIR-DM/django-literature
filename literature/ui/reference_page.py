@@ -14,6 +14,7 @@ from literature.ui.dates import PlainDate
 from literature.ui.fieldgroups import (
     DATE_LABELS,
     EXPECTED,
+    IDENTIFIER_ORDER,
     FieldLabels,
 )
 from literature.ui.links import web_url
@@ -97,16 +98,6 @@ TIMELINE_ORDER = (
     DateType.EVENT_DATE,
     DateType.ORIGINAL_DATE,
     DateType.ACCESSED,
-)
-
-#: The order identifiers are listed in; anything else follows.
-IDENTIFIER_ORDER = (
-    IdentifierType.DOI,
-    IdentifierType.URL,
-    IdentifierType.ISBN,
-    IdentifierType.ISSN,
-    IdentifierType.PMID,
-    IdentifierType.PMCID,
 )
 
 

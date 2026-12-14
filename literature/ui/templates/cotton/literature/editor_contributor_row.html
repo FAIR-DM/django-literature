@@ -7,8 +7,8 @@
     x-on:dragover="dragOver(i, $event)" x-on:drop.prevent="dragEnd()">
   <span x-show="groupStart(i)" class="absolute -top-3.5 inset-x-0 border-t border-base-300" aria-hidden="true" data-editor-role-divider></span>
   <div class="order-2 sm:order-1 flex items-center gap-1">
-    <button type="button" class="btn btn-ghost btn-xs btn-square cursor-grab hidden sm:inline-flex mt-1 literature-editor-muted" draggable="true" data-handle
-            x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)" x-bind="{ 'aria-label': t('move.handle', { name: rowLabel(row) }) }"><c-icon name="drag" aria-hidden="true" /></button>
+    <button type="button" class="btn btn-ghost btn-xs btn-square cursor-grab hidden sm:inline-flex mt-1 literature-editor-faint" draggable="true" data-handle
+            x-on:dragstart="dragStart(i, $event)" x-on:dragend="dragEnd()" x-on:keydown="handleKey(i, $event)" x-effect="$el.setAttribute('aria-label', t('move.handle', { name: rowLabel(row) }))"><c-icon name="drag" aria-hidden="true" /></button>
     <span class="text-xs tabular-nums w-5 text-end hidden sm:inline literature-editor-muted" x-effect="$el.textContent = i + 1"></span>
     <label class="sr-only" :for="'contributor-' + row.key + '-role'">{% translate "Role" %}</label>
     <select :id="'contributor-' + row.key + '-role'" class="select select-sm w-32" x-model="row.role" x-on:change="regroup(row)" data-editor-role>
@@ -54,7 +54,7 @@
   </div>
   <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
     <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'"
-            x-on:click="row.org = !row.org" :aria-pressed="row.org" data-editor-org-toggle x-bind="{ 'aria-label': row.org ? t('org.is') : t('org.is.not'), 'title': row.org ? t('org.switch.person') : t('org.switch.org') }">
+            x-on:click="row.org = !row.org" :aria-pressed="row.org" data-editor-org-toggle x-effect="$el.setAttribute('aria-label', row.org ? t('org.is') : t('org.is.not')); $el.title = row.org ? t('org.switch.person') : t('org.switch.org')">
       <span x-show="!row.org"><c-icon name="person" aria-hidden="true" /></span><span x-show="row.org" x-cloak><c-icon name="people" aria-hidden="true" /></span>
     </button>
     <div class="indicator" x-show="!row.org">
@@ -64,10 +64,10 @@
               aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-editor-name-details><c-icon name="ellipsis" aria-hidden="true" /></button>
     </div>
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)"
-            data-move="up" x-bind="{ 'aria-label': t('move.up', { name: rowLabel(row) }) }"><c-icon name="chevron-up" aria-hidden="true" /></button>
+            data-move="up" x-effect="$el.setAttribute('aria-label', t('move.up', { name: rowLabel(row) }))"><c-icon name="chevron-up" aria-hidden="true" /></button>
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, 1)" :disabled="!canMove(i, 1)"
-            data-move="down" x-bind="{ 'aria-label': t('move.down', { name: rowLabel(row) }) }"><c-icon name="chevron-down" aria-hidden="true" /></button>
+            data-move="down" x-effect="$el.setAttribute('aria-label', t('move.down', { name: rowLabel(row) }))"><c-icon name="chevron-down" aria-hidden="true" /></button>
     <button type="button" class="btn btn-ghost btn-xs btn-square text-error" x-on:click="removeContributor(i)"
-            :id="'contributor-' + row.key + '-remove'" data-editor-remove-contributor x-bind="{ 'aria-label': t('remove.name', { name: rowLabel(row) }) }"><c-icon name="trash" aria-hidden="true" /></button>
+            :id="'contributor-' + row.key + '-remove'" data-editor-remove-contributor x-effect="$el.setAttribute('aria-label', t('remove.name', { name: rowLabel(row) }))"><c-icon name="trash" aria-hidden="true" /></button>
   </div>
 </li>

@@ -39,7 +39,7 @@
             {% endfor %}
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm">
-            <label for="other-type" class="literature-editor-muted">{% translate "Something else:" %}</label>
+            <label for="other-type" class="literature-editor-quiet">{% translate "Something else:" %}</label>
             <select id="other-type" class="select select-sm w-60" x-on:change="$event.target.value && chooseType($event.target.value)">
               <option value="">{% translate "Choose a type…" %}</option>
               <template x-for="g in config.typeGroupsForSelect" :key="g.label">
@@ -59,12 +59,12 @@
       <div class="lg:max-w-[calc(46rem+20rem+2rem)] mx-auto mb-6">
         <header class="flex flex-col gap-2">
           {% if not item %}
-            <button type="button" class="self-start btn btn-ghost btn-sm -ms-3 literature-editor-muted" x-on:click="startOver()" data-editor-start-over><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Start over" %}</button>
+            <button type="button" class="self-start btn btn-ghost btn-sm -ms-3 literature-editor-quiet" x-on:click="startOver()" data-editor-start-over><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Start over" %}</button>
           {% endif %}
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">{% if item %}{% translate "Edit reference" %}{% else %}{% translate "Add a reference" %}{% endif %}</h1>
+            <h1 class="flex-1 text-2xl md:text-3xl font-semibold tracking-tight">{% if item %}{% translate "Edit reference" %}{% else %}{% translate "Add a reference" %}{% endif %}</h1>
             {# Where checking a stored reference against its identifier goes: a button here. Empty until that feature fills it. #}
-            <div data-editor-seam="refill"></div>
+            <div class="empty:hidden" data-editor-seam="refill"></div>
           </div>
           <div x-show="source" x-cloak class="alert alert-info alert-soft text-sm py-2" data-editor-source>
             <c-icon name="info" aria-hidden="true" />

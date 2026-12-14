@@ -97,14 +97,16 @@
       return { iso: "", ok: false };
     }
 
-    // "2017-12-04" as the reader's language says a date.
-    static say(iso) {
+    // "2017-12-04" as the page's language says a date: the month's name from the
+    // language, the order of day, month and year from the page's own translated
+    // patterns ("{day} {month} {year}"), so it never follows the browser's locale.
+    static say(iso, pattern) {
       if (!iso) return "";
       const [year, month, day] = iso.split("-").map(Number);
+      if (!month) return String(year);
       const lang = document.documentElement.lang || undefined;
-      if (day) return new Date(year, month - 1, day).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
-      if (month) return new Date(year, month - 1, 1).toLocaleDateString(lang, { month: "long", year: "numeric" });
-      return String(year);
+      const name = new Date(year, month - 1, 1).toLocaleDateString(lang, { month: "long" });
+      return day ? pattern.full(day, name, year) : pattern.month(name, year);
     }
   }
 
@@ -450,10 +452,7 @@
         // ----- what the bar and rail follow -----
         publish() {
           window.dispatchEvent(new CustomEvent("literature-editor-status", { detail: { mode: this.mode, dirty: this.dirty, saving: this.saving } }));
-          window.dispatchEvent(new CustomEvent("literature-editor-draft", { detail: { csl: this.mode === "edit" && this.drawable ? this.toCsl() : null } }));
-        },
-        get drawable() {
-          return !!(this.state.type && (this.state.fields.title || "").trim());
+          window.dispatchEvent(new CustomEvent("literature-editor-draft", { detail: { csl: this.mode === "edit" ? this.toCsl() : null } }));
         },
 
         // ----- layout by type -----
@@ -848,7 +847,13 @@
           const read = DateReader.read(text);
           if (!read.ok) return { bad: true, text: this.t("date.bad") };
           if (/^\d{4}$/.test(text.trim())) return null;
-          return { bad: false, text: DateReader.say(read.iso) };
+          return {
+            bad: false,
+            text: DateReader.say(read.iso, {
+              full: (day, month, year) => this.t("date.say.full", { day, month, year }),
+              month: (month, year) => this.t("date.say.month", { month, year }),
+            }),
+          };
         },
         tidyDate(slot, which) {
           const read = DateReader.read(this.dateInput(slot, which));

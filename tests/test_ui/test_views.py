@@ -3892,9 +3892,7 @@ class TestEditorPageEditPage:
     def test_the_seam_for_checking_a_reference_is_there_and_empty(
         self, editor_edit_page
     ):
-        assert (
-            '<div data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
-        )
+        assert 'data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
 
     def test_the_page_opens_on_the_form(self, editor_edit_page):
         assert page_attribute(editor_edit_page, "data-mode") == "edit"

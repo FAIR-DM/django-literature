@@ -154,8 +154,10 @@
             drawn = null;
           }
           if (turn !== this.turn) return;
-          this.empty = false;
-          this.failed = !drawn || !drawn.drawn;
+          // The draft's answer that it cannot draw this yet is the hint to fill it in;
+          // only a draw that failed to be asked or answered is a failure.
+          this.empty = !!this.draftUrl && !!drawn && !drawn.drawn;
+          this.failed = !this.empty && (!drawn || !drawn.drawn);
           this.html = this.failed ? "" : drawn.html;
           this.text = this.failed ? "" : drawn.text;
           this.inText = this.failed ? "" : drawn.in_text || "";

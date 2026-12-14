@@ -101,6 +101,9 @@ One row for each identifier: a type and a value.
 - **Type.** The six known types are DOI, ISBN, ISSN, URL, PMID and PMCID. A known type typed in
   another case, `isbn` for `ISBN`, is the same type. Any other type, such as arXiv or Handle, can
   be typed in and is stored as typed.
+- **Order.** Identifiers are listed, and the add buttons offered, in the order DOI, URL, ISBN,
+  ISSN, PMID, PMCID (`IDENTIFIER_ORDER` in `literature.ui.fieldgroups`); any other type follows.
+  Saving keeps that order.
 - **One of each type.** A reference holds at most one identifier of each type. A second of a type
   it already holds is refused with a message on that row.
 - **Checking.** A value of a known type is checked against that type's shape as it is typed and
@@ -149,7 +152,7 @@ than its column, and a post with more than 500 contributors or 100 identifiers a
 way. The page's own form has no `state` field and does not work without its script. For a script
 or a test that posts a form, the same value in the form field `state` is read too: a problem
 draws the page again with the errors and everything typed, and a save redirects to the reference
-with a message.
+with a message ("Saved." or "Added to the catalogue."), which the reference page shows.
 
 The reference, its contributors, its identifiers and its dates are written in one transaction, so
 anything refused stores nothing. Adding needs the `literature.add_item` permission and editing
@@ -185,7 +188,9 @@ arguments:
 - `show_help_text`, `True` by default, draws the line of help under each field. Set it to `False`
   for a team that knows the fields well.
 - `preview_position` is `"footer"` by default, the live citation in a bar along the foot of the
-  window, or `"rail"` for the side column.
+  window, or `"rail"` for the side column. The live citation shows what the server draws for
+  what is typed so far, even an empty draft; "Fill in a title and a name to see it." appears only
+  when the server cannot draw it. It carries no Copy buttons: those belong to the reference page.
 
 ```python
 from literature.ui import views

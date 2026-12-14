@@ -16,7 +16,7 @@
          :class="err('fields.' + {{ field }}) && 'input-error'"
          :aria-invalid="!!err('fields.' + {{ field }})"
          :aria-describedby="'field-' + {{ field }} + '-note'"
-         autocomplete="off" x-bind="{ 'placeholder': placeholder({{ field }}) }">
+         autocomplete="off" x-effect="$el.placeholder = placeholder({{ field }})">
 </template>
 <p :id="'field-' + {{ field }} + '-note'" class="text-error text-xs mt-1" x-show="err('fields.' + {{ field }})" x-effect="$el.textContent = err('fields.' + {{ field }})"></p>
 {% if show_help %}

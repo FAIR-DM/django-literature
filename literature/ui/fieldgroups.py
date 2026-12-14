@@ -2,7 +2,7 @@
 
 from django.utils.translation import gettext_lazy as _
 
-from literature.choices import DateType, ItemType, NameRole
+from literature.choices import DateType, IdentifierType, ItemType, NameRole
 
 #: Field membership, one field in exactly one group. CSL publishes no type-to-field
 #: mapping, so this one follows specs/008-add-edit-remove-references/plan.md D-1; it
@@ -502,6 +502,17 @@ EXPECTED = {
     "entry-encyclopedia": ["author", "issued", "container_title", "publisher"],
     "review-book": ["author", "issued", "container_title", "reviewed_title"],
 }
+
+#: The order identifiers are listed in on the reference page and the editor, and the
+#: order the editor's add buttons offer them; any other kind follows.
+IDENTIFIER_ORDER = (
+    IdentifierType.DOI,
+    IdentifierType.URL,
+    IdentifierType.ISBN,
+    IdentifierType.ISSN,
+    IdentifierType.PMID,
+    IdentifierType.PMCID,
+)
 
 #: The types offered as tiles when entering a reference by hand.
 COMMON_TYPES = [

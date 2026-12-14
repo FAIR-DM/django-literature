@@ -45,6 +45,7 @@ from literature.ui.fieldgroups import (
     COMMON_TYPES,
     DATE_LABELS,
     GROUPS,
+    IDENTIFIER_ORDER,
     OWN_PLACE,
     PRIMARY,
     TYPE_DATE_SLOTS,
@@ -144,7 +145,13 @@ class EditorState:
             for part in cls.NAME_TEXT:
                 row[part] = getattr(link.name, part) or ""
             state["contributors"].append(row)
-        for identifier in item.item_identifiers.all():
+        place: dict[str, int] = {
+            kind: position for position, kind in enumerate(IDENTIFIER_ORDER)
+        }
+        for identifier in sorted(
+            item.item_identifiers.all(),
+            key=lambda held: place.get(held.type, len(place)),
+        ):
             state["identifiers"].append(
                 {"type": identifier.type, "value": identifier.value}
             )
@@ -869,7 +876,7 @@ class EditorConfig:
                 {"value": value, "label": str(DATE_LABELS.get(value, label))}
                 for value, label in DateType.choices
             ],
-            "identifierTypes": list(IdentifierType.values),
+            "identifierTypes": list(IDENTIFIER_ORDER),
             "identifierPatterns": dict(IDENTIFIER_PATTERNS),
             "cslKeys": {
                 name: django_field_to_csl_key(name)

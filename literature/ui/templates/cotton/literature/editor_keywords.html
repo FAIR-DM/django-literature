@@ -5,7 +5,7 @@
   <template x-for="(k, i) in keywords" :key="k + i">
     <span class="badge badge-soft gap-1">
       <span x-effect="$el.textContent = k"></span>
-      <button type="button" class="opacity-60 hover:opacity-100" x-on:click.stop="removeKeyword(i)" x-bind="{ 'aria-label': t('remove.keyword', { name: k }) }">&times;</button>
+      <button type="button" class="opacity-60 hover:opacity-100" x-on:click.stop="removeKeyword(i)" x-effect="$el.setAttribute('aria-label', t('remove.keyword', { name: k }))">&times;</button>
     </span>
   </template>
   <input id="keyword-input" x-ref="kw" type="text" class="flex-1 min-w-32 bg-transparent outline-none text-sm"
