@@ -2001,8 +2001,7 @@ class TestItemImportView:
         response = client.get(reverse("literature:item-import"))
         assert response.status_code == 200
         content = response.content.decode()
-        assert "<select" in content
-        assert 'name="format"' in content
+        assert re.search(r'<input[^>]+name="format"[^>]+value="bibtex"', content)
         assert 'type="file"' in content
 
     def test_a_valid_bibtex_upload_creates_the_reference_and_responds_with_the_report(
@@ -2392,6 +2391,125 @@ class TestItemImportConfirm:
         assert Item.objects.count() == 1
         client.post(reverse("literature:item-import-confirm"), fields, follow=True)
         assert Item.objects.count() == 1
+
+
+SAMPLE_BIB = (
+    "@article{one, title={A First Held Reference}, doi={10.1000/one}, year={2020}}\n"
+    "@article{two, title={A Second Held Reference}, doi={10.1000/two}, year={2021}}\n"
+    "@article{three, title={A Third Fresh Reference}, doi={10.1000/three}, year={2022}}\n"
+)
+
+
+class TestItemImportFlagsHeldEntries:
+    @staticmethod
+    def hold(doi=None, title=None):
+        """Store a reference the sample file's entry would duplicate."""
+        item = ItemFactory(**({"title": title} if title else {}))
+        if doi:
+            ItemIdentifierFactory(item=item, type=IdentifierType.DOI, value=doi)
+        return item
+
+    def test_the_preview_flags_the_entries_whose_doi_or_title_the_catalogue_holds(
+        self, preview_import, db
+    ):
+        by_doi = self.hold(doi="10.1000/one")
+        by_title = self.hold(title="A Second Held Reference")
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert [row.duplicate_of for row in report.rows] == [by_doi, by_title, None]
+
+    def test_every_flagged_entry_starts_ticked_to_be_left_out(self, preview_import, db):
+        self.hold(doi="10.1000/one")
+        context = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context
+        assert context["flagged_positions"] == ["0"]
+
+    def test_a_preview_of_a_file_the_catalogue_holds_none_of_flags_nothing(
+        self, preview_import, db
+    ):
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert report.flagged == 0
+
+    def test_confirming_leaves_out_the_entries_ticked_and_adds_the_rest(
+        self, client, preview_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        preview = preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        preview_id = client.session["literature_import_preview"]
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": preview_id, "skip": ["0"]},
+        )
+        assert set(Item.objects.values_list("citation_key", flat=True)) >= {
+            "two",
+            "three",
+        }
+        assert not Item.objects.filter(citation_key="one").exists()
+        assert preview.context["report"].created == 3
+
+    def test_an_entry_unticked_is_added_as_a_new_reference_and_nothing_is_merged(
+        self, client, preview_import, db
+    ):
+        held = self.hold(doi="10.1000/one")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": client.session["literature_import_preview"]},
+        )
+        added = Item.objects.get(citation_key="one")
+        assert added.pk != held.pk
+        held.refresh_from_db()
+        assert held.item_identifiers.count() == 1
+
+    def test_the_message_says_how_many_were_left_out(self, client, preview_import, db):
+        self.hold(doi="10.1000/one")
+        self.hold(doi="10.1000/two")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        response = client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["0", "1"],
+            },
+            follow=True,
+        )
+        (message,) = get_messages(response.wsgi_request)
+        assert message.level == messages.SUCCESS
+        assert "1" in str(message)
+        assert "2" in str(message)
+
+    def test_a_position_the_file_does_not_hold_leaves_nothing_out(
+        self, client, preview_import, db
+    ):
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["99", "not-a-position"],
+            },
+        )
+        assert Item.objects.count() == 3
+
+    def test_an_import_without_a_preview_flags_nothing_and_links_what_it_made(
+        self, stage_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        response = stage_import(
+            "held.bib", "bibtex", content=SAMPLE_BIB, skip_preview="on"
+        )
+        report = response.context["report"]
+        assert report.flagged == 0
+        assert all(row.item_url for row in report.rows)
+        assert report.rows[0].summary.title == "A First Held Reference"
+
+    def test_the_start_page_offers_the_format_each_file_name_suggests(self, client, db):
+        response = client.get(reverse("literature:item-import"))
+        suggestions = json.loads(response.context["format_extensions"])
+        assert suggestions[".bib"] == "bibtex"
+        assert suggestions[".ris"] == "ris"
 
 
 class TestItemImportSkipPreview:

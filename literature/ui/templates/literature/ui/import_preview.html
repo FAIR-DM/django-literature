@@ -1,49 +1,64 @@
 {% extends "page_view.html" %}
 {% load i18n %}
-{% comment %}
-  The preview's own page (FS-011): no import form here, since the title and subtitle above
-  already carry what a reader needs. The counts stay bound to the whole file while the table
-  narrows to one outcome — both read the same Alpine ``outcome`` scope the filter writes.
-{% endcomment %}
-{% block page.content %}
-  {% if nothing_staged %}
-    <c-alert variant="warning">
-      {% blocktranslate %}
-        There is nothing staged to preview. Start a new import to see one.
-      {% endblocktranslate %}
-    </c-alert>
-  {% else %}
-    {% if report.skipped or report.failed %}
-      <c-alert variant="warning" class="mb-4">
-        {% blocktranslate %}
-          Some entries were skipped or could not be imported. Read the
-          table below before confirming.
-        {% endblocktranslate %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all', skips: {{ flagged_positions|safe }}, base: {{ report.created }} }" data-import-preview-page>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Review import" %}</h1>
+      <p class="text-base-content/70 text-lg">{% translate "This is what the file holds. Nothing has been saved yet." %}</p>
+    </header>
+    {% if nothing_staged %}
+      <c-alert variant="warning" soft icon="warning">
+        <span>{% translate "There's no file waiting to be imported." %} <c-link href="{% url 'literature:item-import' %}">{% translate "Choose a file" %}</c-link></span>
       </c-alert>
-    {% endif %}
-    <c-mvp.text class="mb-4">
-      {% blocktranslate with created=report.created skipped=report.skipped failed=report.failed %}
-        {{ created }} created, {{ skipped }} skipped, {{ failed }} failed.
-      {% endblocktranslate %}
-    </c-mvp.text>
-    <div x-data="{ outcome: 'all' }">
-      <c-filter :outcomes="outcome_choices" class="mb-4" />
-      <c-mvp-tables.django-table :table="table" />
-    </div>
-    <c-mvp.group collapse wrap class="mt-4">
-      <c-button href="{% url 'literature:item-list' %}" text="{% trans 'Back to the catalogue' %}" icon="arrow-left" />
-      <form method="post" action="{% url 'literature:item-import-restart' %}">
-        {% csrf_token %}
-        <c-button text="{% trans 'Restart import' %}" type="submit" />
-      </form>
-      {% if report.created %}
-        {# Nothing would be created by confirming, so the control is not offered. #}
-        <form method="post" action="{% url 'literature:item-import-confirm' %}">
-          {% csrf_token %}
-          {{ confirm_form.preview }}
-          <c-button text="{% trans 'Confirm import' %}" type="submit" icon="check" variant="primary" />
-        </form>
+    {% else %}
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3" data-import-counts>
+        <button type="button" class="cursor-pointer rounded-box border bg-base-100 px-3 py-2.5 text-start transition-colors flex items-baseline gap-2" :class="show === 'created' ? 'border-success ring-1 ring-success' : 'border-base-300 hover:border-success/60'" x-on:click="show = show === 'created' ? 'all' : 'created'" :aria-pressed="show === 'created' ? 'true' : 'false'" data-count="created">
+          <span class="text-2xl font-semibold tabular-nums text-success" x-text='base - skips.length'>{{ report.new }}</span><span class="text-sm text-base-content/80">{% translate "new" %}</span>
+        </button>
+        <button type="button" class="cursor-pointer rounded-box border bg-base-100 px-3 py-2.5 text-start transition-colors flex items-baseline gap-2" :class="show === 'flagged' ? 'border-warning ring-1 ring-warning' : 'border-base-300 hover:border-warning/60'" x-on:click="show = show === 'flagged' ? 'all' : 'flagged'" :aria-pressed="show === 'flagged' ? 'true' : 'false'" data-count="flagged">
+          <span class="text-2xl font-semibold tabular-nums text-warning">{{ report.flagged }}</span><span class="text-sm text-base-content/80">{% translate "flagged" %}</span>
+        </button>
+        <button type="button" class="cursor-pointer rounded-box border bg-base-100 px-3 py-2.5 text-start transition-colors flex items-baseline gap-2" :class="show === 'skipped' ? 'border-base-content/50 ring-1 ring-base-content/30' : 'border-base-300 hover:border-base-content/30'" x-on:click="show = show === 'skipped' ? 'all' : 'skipped'" :aria-pressed="show === 'skipped' ? 'true' : 'false'" data-count="skipped">
+          <span class="text-2xl font-semibold tabular-nums" x-text='{{ report.skipped }} + skips.length'>{{ report.skipped }}</span><span class="text-sm text-base-content/80">{% translate "skipped" %}</span>
+        </button>
+        <button type="button" class="cursor-pointer rounded-box border bg-base-100 px-3 py-2.5 text-start transition-colors flex items-baseline gap-2" :class="show === 'failed' ? 'border-error ring-1 ring-error' : 'border-base-300 hover:border-error/60'" x-on:click="show = show === 'failed' ? 'all' : 'failed'" :aria-pressed="show === 'failed' ? 'true' : 'false'" data-count="failed">
+          <span class="text-2xl font-semibold tabular-nums text-error">{{ report.failed }}</span><span class="text-sm text-base-content/80">{% blocktranslate count n=report.failed %}error{% plural %}errors{% endblocktranslate %}</span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-sm">
+        <span class="text-base-content/70">{% blocktranslate count n=report.total %}{{ n }} entry{% plural %}{{ n }} entries{% endblocktranslate %}</span>
+        <c-button type="button" link variant="primary" size="sm" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'" text="{% translate 'Show all' %}" />
+      </div>
+      {% if report.flagged %}
+        {% blocktranslate with n=report.flagged asvar duplicates_title %}{{ n }} of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
+        {% blocktranslate with n=report.flagged asvar duplicates_live %}__SKIPPED__ of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
+        <c-alert variant="warning" soft icon="warning" role="status" title="{{ duplicates_title }}" x-effect='$el.querySelector(".font-semibold").textContent = $el.dataset.live.replace("__SKIPPED__", skips.length)' data-live="{{ duplicates_live }}" data-import-duplicates>
+          <p>{% translate "Each is ticked to be skipped. Untick any that aren't the same reference, and it will be added." %}</p>
+          <div class="flex flex-wrap gap-2 -ms-2 mt-2">
+            <c-button size="xs" ghost type="button" x-on:click="show = 'flagged'" x-show="show !== 'flagged'" text="{% translate 'Review them' %}" data-review-duplicates />
+            <c-button size="xs" ghost type="button" x-on:click="skips = {{ flagged_positions|safe }}" text="{% translate 'Skip them all' %}" data-skip-all />
+            <c-button size="xs" ghost type="button" x-on:click="skips = []" text="{% translate 'Add them all' %}" data-keep-all />
+          </div>
+        </c-alert>
       {% endif %}
-    </c-mvp.group>
-  {% endif %}
-{% endblock page.content %}
+      <c-literature.import-rows :rows="report.rows" preview />
+      <div class="sticky bottom-0 z-30 -mx-4 md:mx-0" data-import-actions>
+        <div class="border-t md:border md:rounded-t-box border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 flex flex-wrap items-center gap-2">
+          <form method="post" action="{% url 'literature:item-import-restart' %}">{% csrf_token %}
+            <c-button type="submit" size="sm" ghost icon="arrow-left" text="{% translate 'Choose another file' %}" data-import-restart />
+          </form>
+          {% if report.created %}
+            <form id="confirm-form" method="post" action="{% url 'literature:item-import-confirm' %}" class="ms-auto">{% csrf_token %}
+              {{ confirm_form.preview }}
+              <c-button type="submit" size="sm" variant="primary" icon="check" x-bind:disabled="base - skips.length < 1" data-import-confirm>
+                <span x-text='"{% translate "Add" %} " + (base - skips.length) + " " + (base - skips.length === 1 ? "{% translate "reference" %}" : "{% translate "references" %}")'>{% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</span>
+              </c-button>
+            </form>
+          {% else %}
+            <span class="ms-auto text-sm text-base-content/60">{% translate "Nothing in this file can be added." %}</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock page.content-wrapper %}

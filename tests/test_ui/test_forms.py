@@ -177,8 +177,8 @@ class TestConfirmImportForm:
         forbidden = {"file", "token", "name", "filename", "path", "format", "resource"}
         assert forbidden.isdisjoint(ConfirmImportForm().fields)
 
-    def test_carries_only_which_preview_was_shown(self):
-        assert set(ConfirmImportForm().fields) == {"preview"}
+    def test_carries_which_preview_was_shown_and_which_entries_to_leave_out(self):
+        assert set(ConfirmImportForm().fields) == {"preview", "skip"}
 
     def test_the_preview_field_is_hidden_and_not_required(self):
         # Not required: a confirmation arriving without it is refused by the
@@ -407,3 +407,20 @@ class TestItemIdentifierFormNormalization:
         instance.refresh_from_db()
         assert instance.type == "arxiv"
         assert instance.value == "anything at all, unchecked"
+
+
+class TestConfirmImportFormSkip:
+    def test_reads_the_ticked_positions_as_whole_numbers(self):
+        form = ConfirmImportForm({"skip": ["2", "0"]})
+        assert form.is_valid()
+        assert form.cleaned_data["skip"] == {0, 2}
+
+    def test_nothing_ticked_leaves_nothing_out(self):
+        form = ConfirmImportForm({})
+        assert form.is_valid()
+        assert form.cleaned_data["skip"] == set()
+
+    def test_a_value_that_is_not_a_position_is_dropped_and_the_rest_kept(self):
+        form = ConfirmImportForm({"skip": ["1", "x", "-3", ""]})
+        assert form.is_valid()
+        assert form.cleaned_data["skip"] == {1}

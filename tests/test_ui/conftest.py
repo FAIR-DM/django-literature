@@ -20,6 +20,12 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
 @pytest.fixture
+def tests_data():
+    """Return the directory of the sample files the tests read."""
+    return DATA_DIR
+
+
+@pytest.fixture
 def stage_import(client):
     """Return a function that submits a file to the import form and returns the response.
 

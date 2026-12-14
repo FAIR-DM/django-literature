@@ -12,7 +12,6 @@ from partial_dates import PartialDate
 
 from literature.choices import DateType, IdentifierType, NameRole
 from literature.models import Item
-from literature.ui.tables import OutcomeColumn
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -311,6 +310,27 @@ APPROVED_LOOK_ALLOWED = {
     "tracking-wider",
     "transition-colors",
     "w-14",
+    "-ms-2",
+    "-mx-4",
+    "align-[-2px]",
+    "backdrop-blur",
+    "bg-base-100/95",
+    "break-all",
+    "btn",
+    "btn-sm",
+    "checkbox",
+    "checkbox-sm",
+    "checkbox-warning",
+    "md:border",
+    "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
+    "md:rounded-t-box",
+    "py-2.5",
+    "shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)]",
+    "sr-only",
+    "text-end",
+    "text-start",
+    "transition-opacity",
+    "w-8",
 }
 
 RESPONSIVE_PREFIXES = ("md:", "lg:", "xl:")
@@ -616,20 +636,6 @@ class TestImportFormPage:
         assert 'type="file"' in content
 
 
-def rendered_counts(content):
-    """The (created, skipped, failed) numbers the page prints, or ``None`` without them.
-
-    Read from the three numbers in the paragraph that carries them, not from its wording.
-    """
-    match = re.search(r"<p\b[^>]*>\s*(\d+)\D+(\d+)\D+(\d+)\D*</p>", content)
-    return tuple(int(number) for number in match.groups()) if match else None
-
-
-def outcome_controls(content):
-    """Each radio of the outcome filter, as its own tag."""
-    return re.findall(r'<input\b[^>]*name="import-outcome-filter"[^>]*>', content)
-
-
 class TestImportReportPage:
     def _report(self, stage_import):
         return stage_import(
@@ -639,11 +645,12 @@ class TestImportReportPage:
     def test_carries_the_counts(self, stage_import, db):
         response = self._report(stage_import)
         report = response.context["report"]
-        assert rendered_counts(response.content.decode()) == (
-            report.created,
-            report.skipped,
-            report.failed,
-        )
+        summary = re.search(
+            r"<p\b[^>]*data-import-summary[^>]*>(.*?)</p>",
+            response.content.decode(),
+            re.DOTALL,
+        ).group(1)
+        assert str(report.created) in summary
 
     def test_carries_a_link_back_to_the_catalogue(self, stage_import, db):
         content = self._report(stage_import).content.decode()
@@ -661,52 +668,35 @@ class TestImportReportPage:
         assert f'href="{reverse("literature:item-import")}"' in content
 
 
-class TestOutcomeFilter:
-    def _preview_content(self, preview_import):
-        response = preview_import("import.ris", "ris", content=IMPORT_RIS_FIXTURE)
-        return response.content.decode()
+class TestImportCounts:
+    def _preview(self, preview_import):
+        return preview_import("import.ris", "ris", content=IMPORT_RIS_FIXTURE)
 
-    def test_one_control_per_outcome_plus_a_way_back_to_all(self, preview_import, db):
-        controls = outcome_controls(self._preview_content(preview_import))
-        assert len(controls) == len(OutcomeColumn.VARIANTS) + 1
-
-    def test_each_control_is_labelled_with_its_outcomes_own_label(
-        self, preview_import, db
+    @pytest.mark.parametrize("outcome", ["created", "flagged", "skipped", "failed"])
+    def test_each_count_is_a_button_that_narrows_the_list(
+        self, preview_import, db, outcome
     ):
-        controls = outcome_controls(self._preview_content(preview_import))
-        for outcome in OutcomeColumn.VARIANTS:
-            control = next(c for c in controls if f'value="{outcome.value}"' in c)
-            assert f'aria-label="{outcome.label}"' in control
-        reset = next(c for c in controls if 'value="all"' in c)
-        assert re.search(r'aria-label="[^"]+"', reset)
+        content = self._preview(preview_import).content.decode()
+        assert re.search(rf'<button[^>]+data-count="{outcome}"', content)
 
-    def test_it_carries_no_form_action_and_no_link(self, preview_import, db):
-        content = self._preview_content(preview_import)
-        controls = outcome_controls(content)
-        markup = content[
-            content.index(controls[0]) : content.index(controls[-1]) + len(controls[-1])
-        ]
-        assert "<form" not in markup
-        assert "<a " not in markup
-
-    def test_the_counts_above_the_table_describe_the_whole_file_not_the_filter(
-        self, preview_import, db
-    ):
-        # The counts are rendered from ``report`` directly and sit
-        # outside the filter's own x-data scope, so they read the same
-        # whatever the table is narrowed to (proved here by their absence of
-        # any Alpine binding at all, since the Django test client renders
-        # markup rather than running Alpine).
-        response = preview_import("import.ris", "ris", content=IMPORT_RIS_FIXTURE)
-        content = response.content.decode()
+    def test_the_counts_describe_the_whole_file(self, preview_import, db):
+        response = self._preview(preview_import)
         report = response.context["report"]
-        assert rendered_counts(content) == (
-            report.created,
-            report.skipped,
-            report.failed,
-        )
-        counts = re.search(r"(<p\b[^>]*>)\s*\d+\D+\d+\D+\d+\D*</p>", content).group(1)
-        assert "x-" not in counts
+        content = response.content.decode()
+        for outcome, expected in (
+            ("flagged", report.flagged),
+            ("failed", report.failed),
+        ):
+            match = re.search(
+                rf'data-count="{outcome}"[^>]*>\s*<span[^>]*>\s*(\d+)', content
+            )
+            assert int(match.group(1)) == expected
+
+    def test_an_entry_row_carries_its_outcome_for_the_list_to_filter_on(
+        self, preview_import, db
+    ):
+        content = self._preview(preview_import).content.decode()
+        assert re.search(r'data-import-row data-outcome="created"', content)
 
 
 class TestImportPreviewTemplate:
@@ -719,26 +709,39 @@ class TestImportPreviewTemplate:
         content = self._preview(preview_import).content.decode()
         assert 'type="file"' not in content
 
-    def test_a_warning_appears_when_an_entry_was_skipped_or_failed(
+    def test_no_duplicates_alert_when_the_catalogue_holds_none_of_the_entries(
         self, preview_import, db
     ):
-        response = self._preview(
-            preview_import, content="AU  - Roe, Jan\nT1  - No Reference Type\nER  -\n"
-        )
-        report = response.context["report"]
-        assert report.skipped or report.failed
-        assert 'role="alert"' in response.content.decode()
-
-    def test_no_warning_when_every_entry_was_created(self, preview_import, db):
-        response = self._preview(preview_import)
-        report = response.context["report"]
-        assert not (report.skipped or report.failed)
-        assert 'role="alert"' not in response.content.decode()
-
-    def test_the_foot_offers_the_way_back_restart_and_confirm(self, preview_import, db):
         content = self._preview(preview_import).content.decode()
-        footer = content[content.rindex("</table>") :]
-        assert f'href="{reverse("literature:item-list")}"' in footer
+        assert "data-import-duplicates" not in content
+
+    def test_a_duplicates_alert_offers_to_skip_or_add_every_flagged_entry(
+        self, preview_import, db
+    ):
+        ItemFactory(title="A Working RIS Reference")
+        response = self._preview(preview_import)
+        content = response.content.decode()
+        assert response.context["report"].flagged == 1
+        for hook in ("data-import-duplicates", "data-skip-all", "data-keep-all"):
+            assert hook in content
+
+    def test_a_flagged_entry_carries_a_tick_that_leaves_it_out(
+        self, preview_import, db
+    ):
+        ItemFactory(title="A Working RIS Reference")
+        content = self._preview(preview_import).content.decode()
+        assert re.search(r'<input[^>]+name="skip"[^>]+value="0"', content)
+
+    def test_a_flagged_entry_links_to_the_reference_the_catalogue_holds(
+        self, preview_import, db
+    ):
+        held = ItemFactory(title="A Working RIS Reference")
+        content = self._preview(preview_import).content.decode()
+        assert f'href="{held.get_absolute_url()}"' in content
+
+    def test_the_foot_offers_restart_and_confirm(self, preview_import, db):
+        content = self._preview(preview_import).content.decode()
+        footer = content[content.index("data-import-actions") :]
         assert f'action="{reverse("literature:item-import-restart")}"' in footer
         assert f'action="{reverse("literature:item-import-confirm")}"' in footer
 

@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils.crypto import get_random_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from django.views import View
 from django_tomselect.autocompletes import AutocompleteModelView
 from mvp.views import (
@@ -29,7 +30,6 @@ from mvp_tables.views import MVPTableView
 
 from literature.choices import ItemType, NameRole
 from literature.importers import get_format
-from literature.importers.results import Outcome
 from literature.models import Item, ItemName, Name
 from literature.ui.contributors import (
     contributor_groups,
@@ -47,7 +47,12 @@ from literature.ui.forms import (
     ImportForm,
     ItemForm,
 )
-from literature.ui.importing import ImportReport
+from literature.ui.importing import (
+    FORMAT_EXTENSIONS,
+    ImportReport,
+    leaving_out,
+    read_entries,
+)
 from literature.ui.inlines import CONTRIBUTOR_INLINES, IdentifierInline
 from literature.ui.links import web_url
 from literature.ui.picker import item_label
@@ -62,7 +67,7 @@ from literature.ui.scopes import (
     venues_in,
 )
 from literature.ui.staging import StagedUpload
-from literature.ui.tables import ImportReportTable, ItemTable, OutcomeColumn
+from literature.ui.tables import ItemTable
 from literature.utils import doi_url
 
 #: The most references one search answers with.
@@ -428,6 +433,17 @@ IMPORT_FORMAT_SESSION_KEY = "literature_import_format"
 #: the token this is safe to render, as alone it authorises nothing.
 IMPORT_PREVIEW_SESSION_KEY = "literature_import_preview"
 
+#: Where each reference manager keeps its export, so the start page can say how to get a file.
+EXPORT_HELP = [
+    (_("Zotero"), _("File → Export Library…, then BibTeX or RIS")),
+    (_("Mendeley"), _("Select references → File → Export…, then BibTeX")),
+    (_("EndNote"), _("File → Export…, Output style: RefMan (RIS)")),
+    (
+        _("Google Scholar"),
+        _("Settings → Bibliography manager → Show links to import into BibTeX"),
+    ),
+]
+
 
 class ItemImportView(PermissionRequiredMixin, MVPFormView):
     """Choose a format and a file (FS-011, #103).
@@ -439,12 +455,28 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
 
     model = Item
     form_class = ImportForm
-    template_name = "literature/ui/import_form.html"
+    template_name = "literature/ui/import_start.html"
     permission_required = ADD_PERMISSION
     list_view_title = CATALOGUE_TITLE
     show_list_action = True
     crud_views = CRUD_VIEWS
     page_title = _("Import references")
+
+    def get_context_data(self, **kwargs):
+        """Add the formats, how to get a file out of each reference manager, and what a file name suggests."""
+        context = super().get_context_data(**kwargs)
+        formats = list(context["form"].fields["format"].choices)
+        context["formats"] = formats
+        context["export_help"] = EXPORT_HELP
+        available = {value for value, _label in formats}
+        context["format_extensions"] = json.dumps(
+            {
+                extension: name
+                for extension, name in FORMAT_EXTENSIONS.items()
+                if name in available
+            }
+        )
+        return context
 
     def dispatch(self, request, *args, **kwargs):
         """Sweep abandoned stagings before every entry to this view."""
@@ -480,11 +512,11 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
         if form.cleaned_data["skip_preview"]:
             # Otherwise an earlier preview would stay confirmable.
             self.discard_staging()
-            result = format_class().import_file(form.cleaned_data["file"])
+            upload = form.cleaned_data["file"]
+            result = format_class().import_file(upload)
+            upload.seek(0)
             context = self.get_context_data(form=form)
-            report = ImportReport(result)
-            context["report"] = report
-            context["table"] = ImportReportTable(report.rows)
+            context["report"] = ImportReport(result, read_entries(format_class, upload))
             # Rendered directly, not redirected to, so the reader sees the report.
             return render(self.request, "literature/ui/import_report.html", context)
 
@@ -499,11 +531,13 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
 
 
 class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
-    """Rebuild the preview from the staged file on every GET (FS-011, #103).
+    """Rebuild the preview from the staged file on every GET (FS-011, #103, #221).
 
     A dry run, not a stored result: reloading re-reads the staged file and
-    changes nothing. ``form_class`` is set only because ``MVPFormView`` wants
-    one; the confirm control's hidden field is built from the session.
+    changes nothing. Each entry is shown as the reference it describes, and one the
+    catalogue already holds is flagged. ``form_class`` is set only because
+    ``MVPFormView`` wants one; the confirm control's hidden field is built from the
+    session.
     """
 
     model = Item
@@ -513,10 +547,8 @@ class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
     list_view_title = CATALOGUE_TITLE
     show_list_action = True
     crud_views = CRUD_VIEWS
-    page_title = _("Preview import")
-    page_subtitle = _(
-        "What importing this file would do. Nothing has been imported yet."
-    )
+    page_title = _("Review import")
+    page_subtitle = ""
     # Read-only: a POST would otherwise fail on the missing success address with a server error.
     http_method_names = ["get", "head", "options"]
 
@@ -533,25 +565,15 @@ class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
             context["nothing_staged"] = True
             return self.render_to_response(context)
 
+        format_class = get_format(format_name)
         with handle:
-            result = get_format(format_name)().import_file(handle, dry_run=True)
+            result = format_class().import_file(handle, dry_run=True)
+            handle.seek(0)
+            entries = read_entries(format_class, handle)
 
-        report = ImportReport(result)
+        report = ImportReport(result, entries, flag_duplicates=True)
         context["report"] = report
-        # The outcome filter narrows rows client-side, so each carries its outcome as an Alpine expression.
-        context["table"] = ImportReportTable(
-            report.rows,
-            row_attrs={
-                "x-show": lambda record: (
-                    f"outcome === 'all' || outcome === '{record.outcome.value}'"
-                )
-            },
-        )
-        # The tone is the outcome badge's own, so the control and the badge match.
-        context["outcome_choices"] = [
-            (outcome.value, outcome.label, OutcomeColumn.VARIANTS[outcome])
-            for outcome in Outcome
-        ]
+        context["flagged_positions"] = [str(at) for at in report.flagged_positions]
         preview_id = request.session.get(IMPORT_PREVIEW_SESSION_KEY)
         context["confirm_form"] = ConfirmImportForm(initial={"preview": preview_id})
         return self.render_to_response(context)
@@ -620,20 +642,35 @@ class ItemImportConfirmView(PermissionRequiredMixin, View):
             )
             return redirect("literature:item-list")
 
+        # What the preview flagged and the person left ticked: not imported.
+        left_out = form.cleaned_data.get("skip", set())
+        format_class = leaving_out(
+            get_format(format_name),
+            left_out,
+            _("Skipped: already in the catalogue."),
+        )
         with handle:
-            result = get_format(format_name)().import_file(handle)
+            result = format_class().import_file(handle)
         staging.discard(token)
 
         report = ImportReport(result)
-        messages.success(
-            request,
-            _("%(created)d created, %(skipped)d skipped, %(failed)d failed.")
-            % {
-                "created": report.created,
-                "skipped": report.skipped,
-                "failed": report.failed,
-            },
-        )
+        skipped_as_held = len([e for e in result if e.index in left_out])
+        parts = [
+            ngettext(
+                "%(count)d reference added",
+                "%(count)d references added",
+                report.created,
+            )
+            % {"count": report.created}
+        ]
+        if skipped_as_held:
+            parts.append(
+                _("%(count)d left out as already in the catalogue")
+                % {"count": skipped_as_held}
+            )
+        if report.failed:
+            parts.append(_("%(count)d couldn't be read") % {"count": report.failed})
+        messages.success(request, ", ".join(parts) + ".")
         return redirect("literature:item-list")
 
 
