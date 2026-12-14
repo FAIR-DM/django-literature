@@ -264,6 +264,14 @@ def validate_pmcid(value: str) -> None:
         )
 
 
+#: The patterns a DOI, PMID and PMCID must match, for a page that checks them as they
+#: are typed: no stricter than the validators above.
+IDENTIFIER_PATTERNS: dict[str, str] = {
+    IdentifierType.DOI: _DOI_RE.pattern,
+    IdentifierType.PMID: _NUMERIC_RE.pattern,
+    IdentifierType.PMCID: _PMCID_RE.pattern,
+}
+
 _IDENTIFIER_VALIDATORS: dict[str, Callable[[str], None]] = {
     IdentifierType.DOI: validate_doi,
     IdentifierType.ISBN: validate_isbn,

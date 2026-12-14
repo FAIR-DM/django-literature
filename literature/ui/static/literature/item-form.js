@@ -231,10 +231,13 @@
     }
 
     // The key of the sentence that says what is wrong with a value, or "" when it is fine.
-    static problem(type, value) {
+    // Never stricter than the server: the patterns are the server's own, and the address
+    // check lets through what only the server can judge.
+    static problem(type, value, patterns) {
       const v = (value || "").trim();
       if (!v) return "";
-      if (type === "DOI") return /^10\.\d{4,9}\/\S+$/.test(IdentifierChecker.trimDoi(v)) ? "" : "identifier.doi";
+      const matches = (kind, text) => !(patterns || {})[kind] || new RegExp(patterns[kind]).test(text);
+      if (type === "DOI") return matches("DOI", IdentifierChecker.trimDoi(v)) ? "" : "identifier.doi";
       if (type === "ISBN") {
         const ok = IdentifierChecker.isbn(v);
         if (ok === null) return "identifier.isbn.shape";
@@ -245,9 +248,9 @@
         if (ok === null) return "identifier.issn.shape";
         return ok ? "" : "identifier.check";
       }
-      if (type === "URL") return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v) ? "" : "identifier.url";
-      if (type === "PMID") return /^\d{1,9}$/.test(v) ? "" : "identifier.pmid";
-      if (type === "PMCID") return /^PMC\d+$/i.test(v) ? "" : "identifier.pmcid";
+      if (type === "URL") return /^(https?|ftp):\/\/\S+$/i.test(v) ? "" : "identifier.url";
+      if (type === "PMID") return matches("PMID", v) ? "" : "identifier.pmid";
+      if (type === "PMCID") return matches("PMCID", v) ? "" : "identifier.pmcid";
       return "";
     }
   }
@@ -782,7 +785,7 @@
           this.state.identifiers.splice(i, 1);
         },
         identifierProblem(row) {
-          const key = IdentifierChecker.problem(row.type, row.value);
+          const key = IdentifierChecker.problem(row.type, row.value, this.config.identifierPatterns);
           return key ? this.t(key) : "";
         },
         identifierState(row, i) {

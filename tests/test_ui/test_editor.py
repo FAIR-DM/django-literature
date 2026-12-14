@@ -892,10 +892,19 @@ class TestBrowserReading:
             ["ISSN", "0028-0837", "identifier.check"],
             ["URL", "example.org", "identifier.url"],
             ["PMCID", "PMC1234567", ""],
+            ["PMCID", "1234567", ""],
+            ["PMID", "1234567890", ""],
+            ["URL", "ftp://files.example.org/a", ""],
+            ["URL", "http://localhost:8000/a", ""],
+            ["DOI", "10.123456789012/x", ""],
         ]
         found = editor_page.evaluate(
-            """cases => cases.map(([kind, value]) =>
-                LiteratureEditor.IdentifierChecker.problem(kind, value))""",
+            """cases => {
+                const root = document.querySelector("[data-literature-editor]");
+                const patterns = Alpine.$data(root).config.identifierPatterns;
+                return cases.map(([kind, value]) =>
+                    LiteratureEditor.IdentifierChecker.problem(kind, value, patterns));
+            }""",
             cases,
         )
         assert found == [case[2] for case in cases]
@@ -1015,6 +1024,23 @@ class TestBrowserIdentifiers:
             browser_state(editor_page)["identifiers"][0]["value"]
             == "10.1038/nature14539"
         )
+
+    def test_a_stored_identifier_the_server_accepts_never_blocks_a_save(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(title="Stored")
+        for kind, value in [
+            ("DOI", "10.123456789012/x"),
+            ("PMCID", "1234567"),
+            ("URL", "ftp://files.example.org/a"),
+        ]:
+            ItemIdentifierFactory(item=item, type=kind, value=value)
+        signed_in.goto(
+            f"{live_server.url}{reverse('literature:item-update', args=[item.pk])}"
+        )
+        signed_in.wait_for_selector("[data-editor-form]", state="visible")
+        signed_in.click("[data-editor-save]")
+        signed_in.wait_for_url(f"**{item.get_absolute_url()}", wait_until="commit")
 
     def test_a_kind_already_present_is_no_longer_offered(self, editor_page):
         editor_page.click('[data-editor-add-identifier="DOI"]')

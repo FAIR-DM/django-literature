@@ -50,7 +50,11 @@ from literature.ui.fieldgroups import (
     TYPE_GROUPS,
     FieldLabels,
 )
-from literature.validators import normalize_doi, validate_identifier
+from literature.validators import (
+    IDENTIFIER_PATTERNS,
+    normalize_doi,
+    validate_identifier,
+)
 
 State = dict[str, Any]
 
@@ -797,6 +801,7 @@ class EditorConfig:
                 for value, label in DateType.choices
             ],
             "identifierTypes": list(IdentifierType.values),
+            "identifierPatterns": dict(IDENTIFIER_PATTERNS),
             "cslKeys": {
                 name: django_field_to_csl_key(name)
                 for name in EditorState.SCALAR_FIELDS
