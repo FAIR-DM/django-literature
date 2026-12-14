@@ -54,4 +54,4 @@ class PlainDate:
             return self.span()
         if self.begin:
             return self.single(self.begin)
-        return self.fallback
+        return str(self.fallback)
