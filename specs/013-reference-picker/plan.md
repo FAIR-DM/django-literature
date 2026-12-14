@@ -6,9 +6,8 @@
 
 Two form fields, `ItemChoiceField` and `ItemMultipleChoiceField`, subclass Django's
 `ModelChoiceField` and `ModelMultipleChoiceField` and draw their select with django-mvp-forms'
-Tom Select widgets. The select holds only the chosen references. A small script, in the pattern of
-`creatable.js`, gives each control a `load` function that fetches matches from a new JSON route,
-`literature:item-search`. Validation on submit is Django's own, against the field's queryset. A
+Tom Select widgets. The select holds only the chosen references. A small script gives each control a `load`
+function that fetches matches from a new JSON route, `literature:item-search`. Validation on submit is Django's own, against the field's queryset. A
 restricted picker carries a signed key to its queryset, stored in Django's cache, so the shared
 search route searches only that queryset.
 
