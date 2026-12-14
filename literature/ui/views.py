@@ -468,7 +468,7 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
         formats = list(context["form"].fields["format"].choices)
         context["formats"] = formats
         context["export_help"] = EXPORT_HELP
-        available = {value for value, _label in formats}
+        available = {choice[0] for choice in formats}
         context["format_extensions"] = json.dumps(
             {
                 extension: name

@@ -64,8 +64,7 @@ class TestItemFilterSetType:
         assert list(filterset.qs) == [item]
 
     def test_choices_are_the_types_the_scope_holds_with_how_many_each(self):
-        for _unused in range(2):
-            ItemFactory(type=ItemType.BOOK)
+        ItemFactory.create_batch(2, type=ItemType.BOOK)
         ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
         choices = dict(filterset.filters["type"].extra["choices"])
@@ -175,7 +174,9 @@ class TestItemFilterSetLanguage:
         ItemFactory(language="")
         ItemFactory(language="en")
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
-        values = [v for v, _label in filterset.filters["language"].extra["choices"]]
+        values = [
+            choice[0] for choice in filterset.filters["language"].extra["choices"]
+        ]
         assert values == ["en"]
 
     def test_a_language_without_a_known_name_is_offered_as_stored(self):
@@ -203,34 +204,34 @@ class TestItemFilterSetLanguage:
 @pytest.mark.django_db
 class TestItemFilterSetYearRange:
     @staticmethod
-    def _issued(year, **kwargs):
+    def issued(year, **kwargs):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin=year, **kwargs)
         return item
 
     def test_from_keeps_that_year_and_later(self):
-        self._issued("2019")
-        keep = [self._issued("2020"), self._issued("2021")]
+        self.issued("2019")
+        keep = [self.issued("2020"), self.issued("2021")]
         filterset = ItemFilterSet(data={"year_from": 2020}, queryset=Item.objects.all())
         assert set(filterset.qs) == set(keep)
 
     def test_to_keeps_that_year_and_earlier(self):
-        keep = [self._issued("2019"), self._issued("2020")]
-        self._issued("2021")
+        keep = [self.issued("2019"), self.issued("2020")]
+        self.issued("2021")
         filterset = ItemFilterSet(data={"year_to": 2020}, queryset=Item.objects.all())
         assert set(filterset.qs) == set(keep)
 
     def test_both_bound_the_years_held(self):
-        self._issued("2018")
-        inside = self._issued("2020")
-        self._issued("2022")
+        self.issued("2018")
+        inside = self.issued("2020")
+        self.issued("2022")
         filterset = ItemFilterSet(
             data={"year_from": 2019, "year_to": 2021}, queryset=Item.objects.all()
         )
         assert list(filterset.qs) == [inside]
 
     def test_a_range_counts_in_the_year_it_begins(self):
-        item = self._issued("2019", end="2021")
+        item = self.issued("2019", end="2021")
         filterset = ItemFilterSet(data={"year_from": 2021}, queryset=Item.objects.all())
         assert item not in filterset.qs
 
@@ -251,7 +252,7 @@ class TestItemFilterSetYearRange:
     def test_unfiltered_the_annotation_is_still_present_for_ordering(self):
         # filter_queryset() annotates unconditionally, so ItemTable.order_issued can
         # sort whether or not a year was asked for.
-        item = self._issued("2020")
+        item = self.issued("2020")
         undated = ItemFactory()
         filterset = ItemFilterSet(data={}, queryset=Item.objects.all())
         annotated = {row.pk: row.issued for row in filterset.qs}

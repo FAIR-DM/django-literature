@@ -74,8 +74,7 @@ class TestScopeSummary:
         assert (summary["first_year"], summary["last_year"]) == (None, None)
 
     def test_lists_each_type_held_most_first_with_its_share(self):
-        for _unused in range(3):
-            ItemFactory(type=ItemType.BOOK)
+        ItemFactory.create_batch(3, type=ItemType.BOOK)
         ItemFactory(type=ItemType.THESIS)
         types = scope_summary(Item.objects.all())["types"]
         assert [(t["count"], t["percent"]) for t in types] == [(3, 75), (1, 25)]
@@ -94,8 +93,8 @@ class TestScopeSummary:
 class TestPeopleIn:
     def test_counts_the_references_each_name_is_credited_on(self):
         busy, quiet = NameFactory(family="Busy"), NameFactory(family="Quiet")
-        for _unused in range(2):
-            ItemNameFactory(item=ItemFactory(), name=busy)
+        for item in ItemFactory.create_batch(2):
+            ItemNameFactory(item=item, name=busy)
         ItemNameFactory(item=ItemFactory(), name=quiet)
         found = people_in(Item.objects.all())
         assert [(name.pk, count) for name, count in found] == [
@@ -108,13 +107,11 @@ class TestPeopleIn:
         name = NameFactory()
         ItemNameFactory(item=item, name=name, role=NameRole.AUTHOR)
         ItemNameFactory(item=item, name=name, role=NameRole.EDITOR)
-        assert [count for _name, count in people_in(Item.objects.all())] == [1]
+        assert [row[1] for row in people_in(Item.objects.all())] == [1]
 
     def test_names_spelled_alike_stay_separate_entries(self):
-        for _unused in range(2):
-            ItemNameFactory(
-                item=ItemFactory(), name=NameFactory(family="Smith", given="J")
-            )
+        for item in ItemFactory.create_batch(2):
+            ItemNameFactory(item=item, name=NameFactory(family="Smith", given="J"))
         assert len(people_in(Item.objects.all())) == 2
 
     def test_leaves_out_the_names_it_is_told_to(self):
@@ -122,14 +119,15 @@ class TestPeopleIn:
         other = ItemNameFactory(item=ItemFactory(), name=NameFactory()).name
         ItemNameFactory(item=ItemFactory(), name=mine)
         found = people_in(Item.objects.all(), exclude=[mine.pk])
-        assert [name.pk for name, _count in found] == [other.pk]
+        assert [row[0].pk for row in found] == [other.pk]
 
 
 @pytest.mark.django_db
 class TestVenuesIn:
     def test_counts_the_references_in_each_venue_most_first(self):
-        for _unused in range(2):
-            ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
+        ItemFactory.create_batch(
+            2, type=ItemType.ARTICLE_JOURNAL, container_title="Nature"
+        )
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Science")
         assert JOURNAL.venues_in(Item.objects.all()) == [("Nature", 2), ("Science", 1)]
 
@@ -137,7 +135,7 @@ class TestVenuesIn:
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
         ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="nature")
         found = JOURNAL.venues_in(Item.objects.all())
-        assert [count for _name, count in found] == [2]
+        assert [row[1] for row in found] == [2]
 
     def test_a_scope_reached_through_a_name_counts_each_reference_once(self):
         item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")

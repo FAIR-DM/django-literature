@@ -873,7 +873,7 @@ class TestCatalogueFilters:
         ItemFactory(language="en")
         response = client.get(reverse("literature:item-list"))
         choices = response.context["filter"].filters["language"].extra["choices"]
-        assert [value for value, _label in choices] == ["en"]
+        assert [choice[0] for choice in choices] == ["en"]
 
     def test_language_is_left_out_of_the_toolbar_when_no_reference_records_one(
         self, client, db
@@ -3031,7 +3031,7 @@ class TestContributorDetailView:
             reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
         )
         choices = response.context["filter"].filters["type"].extra["choices"]
-        assert [value for value, _label in choices] == [ItemType.BOOK]
+        assert [choice[0] for choice in choices] == [ItemType.BOOK]
 
     def test_the_sidebar_counts_the_references_by_role_and_by_type(self, client, db):
         contributor = NameFactory()

@@ -23,8 +23,7 @@ def journal_page(client, name, **params):
 @pytest.mark.django_db
 class TestVenueIndexView:
     def test_lists_each_journal_with_how_many_references_it_holds(self, client):
-        for _unused in range(2):
-            ItemFactory(type=JOURNAL, container_title="Nature")
+        ItemFactory.create_batch(2, type=JOURNAL, container_title="Nature")
         ItemFactory(type=JOURNAL, container_title="Science")
         response = client.get(reverse("literature:journal-index"))
         assert response.status_code == 200
@@ -113,7 +112,7 @@ class TestVenueDetailView:
         ItemFactory(type=ItemType.REVIEW, container_title="Science")
         response = journal_page(client, "Nature")
         choices = response.context["filter"].filters["type"].extra["choices"]
-        assert [value for value, _label in choices] == [JOURNAL]
+        assert [choice[0] for choice in choices] == [JOURNAL]
 
     def test_submitting_the_toolbar_keeps_the_venue(self, client):
         ItemFactory(type=JOURNAL, container_title="Nature")
@@ -170,10 +169,8 @@ class TestFacetsView:
 
     def test_lists_the_people_credited_within_a_journal_most_first(self, client):
         busy, quiet = NameFactory(family="Busy"), NameFactory(family="Quiet")
-        for _unused in range(2):
-            ItemNameFactory(
-                item=ItemFactory(type=JOURNAL, container_title="Nature"), name=busy
-            )
+        for item in ItemFactory.create_batch(2, type=JOURNAL, container_title="Nature"):
+            ItemNameFactory(item=item, name=busy)
         ItemNameFactory(
             item=ItemFactory(type=JOURNAL, container_title="Nature"), name=quiet
         )
