@@ -12,26 +12,24 @@ table and the card presentation narrow to the same set of references.
   name, and every identifier's value. `ItemFilterSet.q` searches them with
   `CatalogueSearchFilter`, django-mvp's `SearchFilter` reading each word as a DOI would be
   stored. The catalogue and the reference picker's autocomplete view share it.
-- `ItemFilterSet` — the search and the three filters: item type, issued year and
-  language. It lists every filter explicitly and pins `Meta.fields` to an empty list,
-  so nothing is generated over fields the catalogue does not filter on. A contributor
-  is found through the search, which matches every credited name.
+- `ItemFilterSet` — the search and the filters above every list of references: item type and
+  language as tick lists of the values the page holds, each with how many, and the issued year as
+  one From and To range (`year_from`, `year_to`). It lists every filter explicitly and pins
+  `Meta.fields` to an empty list, so nothing is generated over fields the catalogue does not filter
+  on. The filter form carries the layout that draws the toolbar: a joined search box and button,
+  then a dropdown for each filter. A contributor is found through the search, which matches every
+  credited name. The choices are counted over the queryset the filter set is given, so a
+  contributor's page offers only the types that contributor is credited on.
 - `ItemTableFilterSet` — `ItemFilterSet` plus a hidden `sort` field that carries the
   table's column order through the filter form, so applying a filter keeps the sort.
-- `LanguageFilter` — offers the language values the catalogue actually holds, read
-  from stored data on each request rather than from a fixed list a project has to keep
-  in step.
-- `YearFilter` — offers the years the catalogue's issued dates fall in, newest first,
-  read from stored data on each request. Its field, `YearChoiceField`, still accepts a
-  year that is not on offer, so an old address carrying one narrows to nothing rather
-  than being ignored.
+- `TickListFilter` — one or several stored values, any of which may match. Its field,
+  `TickListField`, accepts any value, so an old address carrying a value the page holds none of
+  narrows to nothing rather than being ignored. Its widget, `TickListWidget`, accepts either one
+  stored value or several.
+- `YearFilter` — one end of the year range. Its field is an integer from 1 to 9999, so a value that
+  is not a year is ignored.
 - `annotate_issued` — annotates a queryset with `issued`, taken from the issued date
   slot. The year filter narrows on it and the table sorts on it.
-- `TypeFilter` — the item-type filter, any of several types. Its field,
-  `TypeChoiceField`, declares `ScalarOrListSelectMultiple` as its own default widget,
-  which is what lets django-mvp's toolbar draw it as a checkbox dropdown.
-- `ScalarOrListSelectMultiple` — the item-type widget. It accepts either one stored
-  value or several, so choosing two types widens the result to either of them.
 
 To change what a project's catalogue filters on, subclass `ItemFilterSet` and
 `ItemTableFilterSet` (or only the one whose view the project uses) and set the
@@ -46,6 +44,28 @@ and why the search and filter definition lives in exactly one place
 .. automodule:: literature.ui.filters
    :members:
    :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.scopes` and `literature.ui.venues`
+
+What a page about one contributor, journal or publisher says about its references, and the journal
+and publisher pages themselves. Journals and publishers have no model: a journal is the "published
+in" text of an article type, a publisher is the publisher text, both matched as stored ignoring case.
+
+- `JOURNAL` and `PUBLISHER` — the two `VenueKind`s, each naming the stored text, its pages and its
+  URL names (`literature:journal-index`, `literature:journal-detail`, `literature:publisher-index`,
+  `literature:publisher-detail`).
+- `venue_q`, `venue_url` — the filter for the references a venue holds, and the address of its page
+  (`/journals/view/?name=...`).
+- `scope_summary`, `people_in`, `venues_in`, `facet_url` — the counts a heading and a sidebar show,
+  and the address of the JSON a sidebar picker searches (`literature:facets`).
+- `VenueIndexView`, `VenueDetailView`, `FacetsView` — the index page, the page of one venue, and
+  the picker's JSON.
+
+```{eval-rst}
+.. automodule:: literature.ui.scopes
+   :members:
    :show-inheritance:
 ```
 

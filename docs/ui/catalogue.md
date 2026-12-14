@@ -22,14 +22,16 @@ LITERATURE = {
 
 The value is a dotted path, so a subclass of either view, with a column added, a different page
 size or a narrower queryset, can be named here instead. The route keeps the name
-`literature:item-list` either way. A contributor's page always lists their works as cards. The
+`literature:item-list` either way. A contributor's page, a journal's and a publisher's always list references as cards. The
 setting is described in [Settings](../reference/settings.md).
 
 ## Search and filter
 
 Both presentations carry a search box and three filters, from one shared definition, so a narrowed
-catalogue returns the same references whichever view serves it. On the table they sit together in
-the toolbar. On the cards the filters open in a drawer from a **Filters** button.
+catalogue returns the same references whichever view serves it. The contributor, journal and
+publisher pages carry the same toolbar over the references they list. It is a joined search box and
+button, then a dropdown for each filter, then how many references match and a link to clear the
+filters.
 
 The search box matches part of a word, in any case, against a reference's citation key, its title,
 short title and original title, the journal or book it appeared in, and every contributor's name.
@@ -37,14 +39,15 @@ It does not search abstracts or keywords.
 
 The filters narrow on:
 
-- **Type**: the kind of reference, such as an article, a book or a dataset. Several can be ticked.
-- **Year**: the year the issued date falls in, newest first. A reference with no issued date never
-  matches.
-- **Language**: the languages the catalogue holds.
+- **Type**: the kind of reference, such as an article, a book or a dataset, as a tick list of the
+  types the page holds, each with how many. Several can be ticked.
+- **Year**: one From and To row. A reference with no issued date never matches.
+- **Language**: the languages the page holds, ticked in the same way.
 
-Several values in one filter widen it: an article or a book. A search and a filter, or two filters,
-narrow it: an article, published in 2019. There is no contributor filter. To find everything a
-person is credited on, search their name.
+A filter with nothing to offer is left out: a catalogue that records no language has no Language
+dropdown. Several values in one filter widen it: an article or a book. A search and a filter, or two
+filters, narrow it: an article, published from 2019. There is no contributor filter. To find
+everything a person is credited on, search their name or follow their name to their page.
 
 The search, the filters, the sort and the page are all held in the address, so a bookmarked
 catalogue reopens exactly as it was.
@@ -84,3 +87,17 @@ permissions to a group for the people who maintain the catalogue.
 
 The catalogue list, reference pages and contributor pages are open to everyone. To apply another
 rule, subclass the view and set `permission_required` or override `has_permission()`.
+
+## Contributors, journals and publishers
+
+A contributor's name on a reference opens their page: a heading with their initials, name and the
+years of their references, the list of references with the filter toolbar, and a sidebar with the roles
+they are credited as, their reference types as bars, their co-contributors and the journals they
+appeared in. Names are never merged, so when other name records are spelled exactly the same the
+sidebar says so, and **Include their references** widens the list to them.
+
+The journal and the publisher on a reference open their own pages. **Journals** and **Publishers** in
+the catalogue's menu list every one with how many references it holds, searchable by name. A journal
+is the "published in" text of an article type and a publisher is the publisher text, matched as
+stored, ignoring case, so the same journal written two ways is two pages. Neither has a record of its
+own.

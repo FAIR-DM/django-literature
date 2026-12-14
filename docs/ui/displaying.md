@@ -71,9 +71,26 @@ Anything you put between the opening and closing tags is shown under the referen
 </c-literature.item>
 ```
 
+## Show a reference as a card
+
+`<c-literature.item-card>` is the card every list of references in the catalogue draws: the year and
+a type badge at the side, the citation key, the title in a reading face, the names, where it appeared,
+the first two lines of the abstract and a link to the DOI. The whole card opens the reference.
+
+```html
+<c-literature.item-card :item="reference" />
+```
+
+| Prop | Default | What it does |
+|---|---|---|
+| `item` | | The `Item` to show. Prefetch `item_names__name`, `item_dates` and `item_identifiers` on a list. |
+| `highlight` | none | Primary keys of the names to set in bold, as a contributor's page sets that contributor, even when the name is past the sixth. |
+| `roles` | none | Labels of the roles the highlighted contributor held, shown as badges. |
+| `abstract` | `True` | Show the first two lines of the abstract. |
+
 ## Change the catalogue's own card
 
-The catalogue's card list wraps the component in a card, with the abstract and the citation key.
-That card is `literature/ui/item_list_item.html`. To change it, for example to list every
-contributor role on the card, put a template with the same path in your project's template
-directory. Django finds yours first.
+The catalogue's card list draws each reference with `<c-literature.item-card>`, through the template
+`literature/ui/item_list_item.html`. To change it, for example to list every contributor role on the
+card, put a template with the same path in your project's template directory. Django finds yours
+first.
