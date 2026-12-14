@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from literature.choices import ItemType
-from literature.models import Item, ItemName, Name
+from literature.models import Item, Name
 from literature.ui import kinds
 from literature.ui.contributors import name_text
 from literature.ui.filters import annotate_issued
@@ -76,13 +76,14 @@ class VenueKind:
         """Return the address of one venue's page."""
         return reverse(self.detail_name) + "?" + urlencode({"name": name})
 
-    def venues_in(self, items):
+    def venues_in(self, items, search=""):
         """Count the venues of this kind that ``items`` appeared in, most held first.
 
         Venues spelled alike but for case are one, shown as the spelling that sorts last.
 
         Args:
             items: The ``Item`` queryset to look within.
+            search: Keep only the venues whose text holds this, ignoring case.
 
         Returns:
             ``(name, count)`` pairs; ties are in alphabetical order.
@@ -90,6 +91,7 @@ class VenueKind:
         rows = (
             Item.objects.filter(pk__in=items.order_by().values("pk"))
             .filter(self.q())
+            .filter(**{f"{self.field}__icontains": search})
             .annotate(venue_key=Lower(self.field))
             .values("venue_key")
             .annotate(held=Count("pk"), spelled=Max(self.field))
@@ -187,12 +189,10 @@ def people_in(items, exclude=()):
     Returns:
         ``(name, count)`` pairs, ``count`` being the references the name is credited on.
     """
-    credited = (
-        ItemName.objects.filter(item__in=items.order_by().values("pk"))
-        .exclude(name__in=exclude)
-        .values("name")
-        .annotate(held=Count("item", distinct=True))
+    names = (
+        Name.objects.filter(item_names__item__in=items.order_by().values("pk"))
+        .exclude(pk__in=exclude)
+        .annotate(held=Count("item_names__item", distinct=True))
     )
-    held = {row["name"]: row["held"] for row in credited}
-    names = [(name, held[name.pk]) for name in Name.objects.filter(pk__in=held)]
+    names = [(name, name.held) for name in names]
     return sorted(names, key=lambda pair: (-pair[1], name_text(pair[0])))

@@ -44,9 +44,7 @@ class VenueIndexView(MVPTemplateView):
         """Add one page of venues, narrowed by the search."""
         context = super().get_context_data(**kwargs)
         search = self.request.GET.get("q", "").strip()
-        venues = self.kind.venues_in(Item.objects.all())
-        if search:
-            venues = [row for row in venues if search.lower() in row[0].lower()]
+        venues = self.kind.venues_in(Item.objects.all(), search)
         page = Paginator(venues, INDEX_PAGE_SIZE).get_page(self.request.GET.get("page"))
         context.update(
             {
