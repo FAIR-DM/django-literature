@@ -853,6 +853,9 @@ class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
     #: The most spellings one answer holds.
     LIMIT = 10
 
+    #: The fewest characters worth a lookup.
+    MIN_CHARACTERS = 2
+
     def get(self, request):
         """Return up to ten spellings for the text in ``?q=``.
 
@@ -870,8 +873,16 @@ class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
         return JsonResponse({"names": self.spellings(text)})
 
     def spellings(self, text):
-        """Return the distinct spellings of names starting with *text*."""
-        if not text:
+        """Return the distinct spellings of names starting with *text*.
+
+        Args:
+            text: What has been typed, stripped.
+
+        Returns:
+            The spellings in order, at most :attr:`LIMIT`; none until *text* holds
+            :attr:`MIN_CHARACTERS` characters, so one letter never sorts the table.
+        """
+        if len(text) < self.MIN_CHARACTERS:
             return []
         rows = (
             Name.objects.filter(
@@ -879,17 +890,15 @@ class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
             )
             .order_by("family", "given", "literal")
             .values_list("family", "given", "literal")
-            .distinct()
+            .distinct()[: self.LIMIT]
         )
         found = []
-        for family, given, literal in rows.iterator():
+        for family, given, literal in rows:
             spelling = (
                 (f"{family}, {given}" if given else family) if family else literal
             )
             if spelling not in found:
                 found.append(spelling)
-            if len(found) == self.LIMIT:
-                break
         return found
 
 

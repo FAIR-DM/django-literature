@@ -3710,7 +3710,19 @@ class TestItemNameSuggestionsView:
 
     def test_reads_a_wildcard_as_text(self, client):
         NameFactory(family="Doe")
-        assert self.suggest(client, "%") == []
+        assert self.suggest(client, "D%") == []
+
+    def test_answers_nothing_until_two_characters_are_typed(self, client):
+        NameFactory(family="Doe", given="")
+        assert self.suggest(client, "D") == []
+        assert self.suggest(client, " D ") == []
+        assert self.suggest(client, "Do") == ["Doe"]
+
+    def test_asks_the_database_for_no_more_than_the_answer_holds(self, client):
+        NameFactory.create_batch(12, family="Smith")
+        with CaptureQueriesContext(connection) as queries:
+            self.suggest(client, "smi")
+        assert "LIMIT 10" in queries[-1]["sql"]
 
     def test_answers_spelling_only_and_never_a_record_id(self, client):
         NameFactory(family="Doe", given="Jane")
