@@ -25,7 +25,8 @@ from literature.utils import doi_url
 #: How many authors the title block names before it counts the rest.
 BYLINE_NAMES = 8
 
-#: How many characters an abstract runs to before the page folds it, about fifteen lines.
+#: How many characters an abstract runs to before the page folds it, about fifteen
+#: lines.
 ABSTRACT_FOLD = 900
 
 #: How many references each related list holds.
@@ -358,7 +359,7 @@ class ReferencePage:
         }
 
     def holds(self, key):
-        """Return whether the reference holds *key*, a role, date, identifier or field."""
+        """Return whether the reference holds *key* (a role, date, id or field)."""
         if key in NameRole.values:
             return key in self.held["roles"]
         if key in DateType.values:

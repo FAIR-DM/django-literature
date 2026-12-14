@@ -334,7 +334,7 @@ class EditorState:
 
     @classmethod
     def identifier_kind(cls, kind: str) -> str:
-        """Return *kind* spelled as the known identifier type it matches, else as typed."""
+        """Return *kind* as the known identifier type it matches, else as typed."""
         kind = (kind or "").strip()
         return next(
             (known for known in IdentifierType.values if known.lower() == kind.lower()),
@@ -373,6 +373,12 @@ class EditorState:
     def parse_date(cls, text: str | None) -> PartialDate | None:
         """Read a year, a year and month, or a full date; ``None`` for an empty text.
 
+        Args:
+            text: What was typed.
+
+        Returns:
+            The date, or ``None`` when nothing was typed.
+
         Raises:
             ValueError: The text is not a date.
         """
@@ -381,7 +387,7 @@ class EditorState:
 
     @classmethod
     def date_errors(cls, state: State) -> dict[str, str]:
-        """Return the dates that cannot be read, run backwards or end without a start."""
+        """Return the dates that cannot be read, run backwards or lack a start."""
         unreadable = str(
             _("Write the date as a year, a year and month, or a full date.")
         )
@@ -440,7 +446,7 @@ class EditorState:
 
     @classmethod
     def name_parts(cls, row: dict[str, Any]) -> dict[str, str]:
-        """Return the text a row stores: an organisation by its name alone, a person without one."""
+        """Return the text a row stores: an organisation keeps its name alone."""
         parts = {part: (row.get(part) or "").strip() for part in cls.NAME_TEXT}
         if row.get("org"):
             return {
@@ -489,7 +495,7 @@ class EditorState:
 
     @classmethod
     def save_identifiers(cls, state: State, item: Item) -> None:
-        """Replace the reference's identifiers with the state's rows that hold a value."""
+        """Replace the identifiers with the state's rows that hold a value."""
         item.item_identifiers.all().delete()
         for row in state.get("identifiers") or []:
             value = (row.get("value") or "").strip()
@@ -525,7 +531,7 @@ class EditorState:
 
 
 class EditorConfig:
-    """What the editor's script needs to lay any reference type out, as JSON-ready data."""
+    """What the editor's script needs to lay out any type, as JSON-ready data."""
 
     @classmethod
     def build(cls) -> dict[str, Any]:

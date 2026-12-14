@@ -278,15 +278,16 @@ class EditorMixin:
     show_list_action = True
     crud_views = CRUD_VIEWS
 
-    #: Show the line of help under each field. Off for a team that knows the fields well.
+    #: Show the line of help under each field. Off for a team that knows the fields
+    #: well.
     show_help_text = True
 
     #: Where the live citation sits: ``"footer"`` (a bar along the foot of the page) or
     #: ``"rail"`` (a column beside the form).
     preview_position = "footer"
 
-    #: django-mvp leaves a margin under the page, which would hold the footer bar off the
-    #: bottom of the window once the page is scrolled to its end.
+    #: django-mvp leaves a margin under the page, which would hold the footer bar off
+    #: the bottom of the window once the page is scrolled to its end.
     page_class = "!mb-0"
 
     #: What a problem-laden post sent back, set only while that page is drawn.
@@ -735,7 +736,7 @@ class ItemDetailView(MVPDetailView):
         return self.object.title or self.object.citation_key
 
     def get_context_data(self, **kwargs):
-        """Add the worked-out parts of the page and the citation the bar arrives with."""
+        """Add the page's worked-out parts and the citation the bar opens with."""
         context = super().get_context_data(**kwargs)
         item = self.object
         user = self.request.user
@@ -863,7 +864,7 @@ class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
         return JsonResponse({"names": self.spellings(text)})
 
     def spellings(self, text):
-        """Return the distinct spellings of names whose family name or name starts with *text*."""
+        """Return the distinct spellings of names starting with *text*."""
         if not text:
             return []
         rows = (

@@ -198,13 +198,14 @@ def form_fields(body: str) -> dict[str, str]:
 
 
 EDITOR_STATE_RE = re.compile(
-    r'<script id="literature-editor-state" type="application/json">(?P<state>.*?)</script>',
+    r'<script id="literature-editor-state" type="application/json">'
+    r"(?P<state>.*?)</script>",
     re.DOTALL,
 )
 
 
 def editor_state(body: str) -> dict:
-    """Return the reference the editor page opens with, as the page hands it to its script.
+    """Return the reference the editor page opens with, as its script gets it.
 
     Args:
         body: The add or edit page's HTML.
@@ -222,7 +223,7 @@ def editor_state(body: str) -> dict:
 
 
 def editor_post(body: str, state: dict) -> dict[str, str]:
-    """Return the fields the editor page posts without its script: the token and the state.
+    """Return the fields the editor page posts without its script.
 
     Args:
         body: The add or edit page's HTML, for its form's CSRF token.
@@ -483,10 +484,11 @@ class DemoWalk:
     def walk_write_pass(self, list_url, list_body):
         """Create, correct and remove a reference over HTTP (FS-008).
 
-        Every POST carries the whole reference the page opened with back, with only the part
-        the step changes: a bare state would blank the rest, which is the defect this pass
-        exists to catch. Each step asserts the catalogue changed as claimed, never just
-        a 200 (docs/adr/0018-a-guard-asserts-on-content-not-on-a-status-code.md).
+        Every POST carries the whole reference the page opened with back, with only the
+        part the step changes: a bare state would blank the rest, which is the defect
+        this pass exists to catch. Each step asserts the catalogue changed as claimed,
+        never just a 200
+        (docs/adr/0018-a-guard-asserts-on-content-not-on-a-status-code.md).
 
         Args:
             list_url: The catalogue list's address.

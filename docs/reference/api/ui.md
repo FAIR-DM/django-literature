@@ -334,26 +334,51 @@ class StaffOnlyDeleteView(ItemDeleteView):
 ```
 
 
-## `literature.ui.fields` and `literature.ui.links`
+## `literature.ui.reference_page`, `literature.ui.dates` and `literature.ui.links`
 
-The reference page, `ItemDetailView`, reads its content from two small modules, and from
-`Item.year` and `Item.doi_url` on the model.
+The reference page, `ItemDetailView`, puts one `ReferencePage` in its context as `reference`.
+It works out what the page draws from the stored reference, reading what the view already
+prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
 
-`field_sections` returns the fields a reference carries, grouped under the same headings
-the edit form uses (see [Add and edit form](../../ui/add-and-edit-form.md#why-the-page-shows-different-fields-for-each-type)), in the same order. Each
-section is a dict of `label` and `rows`, a row being a label and value pair. A field
-holding nothing is left out, and so is a group left with no rows. The four fields the
-page shows in its header, the type, citation key, title and abstract, are never repeated
-in a section.
+- `credits` is a `Credits`: `shown` the first eight authors, `hidden_count` how many more there
+  are, `authors` all of them, and `others` one group per other role, editors first.
+- `venue` says where it appeared as segments in the order a citation reads, each with a `kind`,
+  its `text` and the `url` of the journal or publisher page where there is one.
+- `identifiers` lists the identifiers DOI first, each with the `href` it leads to or `None`.
+  `open_link` is the one "Read online" opens: the DOI, else a web address, else the first that
+  links. A value is linked only when it is an `http` or `https` address, or a DOI, PubMed id,
+  PubMed Central id or ISBN, which are linked through their resolvers; a value such as
+  `javascript:` is shown as text and never followed.
+- `timeline` lists the dates in the order a work happens, each said by `PlainDate`;
+  `shows_timeline` is false when the only entry is a year of issue the title block already
+  shows.
+- `detail_sections` is the rest of the record grouped as the editor groups its fields
+  (see [Add and edit form](../../ui/add-and-edit-form.md)), leaving out every field the page
+  draws elsewhere and every group with nothing in it.
+- `completion` lists what a reference of its type usually holds and this one lacks, each with the
+  `anchor` of the editor control that adds it, and `by_same_authors` and `in_same_journal` list
+  related references.
 
-`web_url` returns a stored identifier as a link target only when it is an `http` or
-`https` address, so a value such as `javascript:` is shown as text and never followed. A
-DOI stored without its resolver is linked through `literature.utils.doi_url` instead.
+`PlainDate(item_date).text()` says one stored date the way a reader does: `4–9 Dec 2017`,
+`Dec 2017`, `2017`, or the text a date was imported as. The `plain_date` template filter of
+`literature_ui` calls it, and the catalogue table's issued column uses it.
+
+`FieldLabels` in `literature.ui.fieldgroups` gives the label a field carries on a reference of a
+type (a journal article's container is its "Journal", a chapter's its "Book title"), its line of
+help, its placeholder, and the roles the type usually credits, the first being the one a new
+contributor row starts with. A subclass changes the tables it reads.
 
 ```{eval-rst}
-.. automodule:: literature.ui.fields
+.. automodule:: literature.ui.reference_page
    :members:
    :undoc-members: False
+
+.. automodule:: literature.ui.dates
+   :members:
+   :undoc-members: False
+
+.. autoclass:: literature.ui.fieldgroups.FieldLabels
+   :members:
 
 .. automodule:: literature.ui.links
    :members:
@@ -361,6 +386,8 @@ DOI stored without its resolver is linked through `literature.utils.doi_url` ins
 ```
 
 ## `literature.ui.editor`
+
+A reference as the editor holds it is a `State`, a plain dict.
 
 `EditorState` reads, checks and writes the reference the editor holds, as the plain dict
 [Add and edit form](../../ui/add-and-edit-form.md#how-the-page-saves) describes. `EditorState.empty()`

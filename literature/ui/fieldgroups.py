@@ -233,10 +233,11 @@ class FieldGroups:
         return cls.GROUPS[group]
 
 
-#: The roles each type usually credits, the first being the role a new row starts with. CSL
-#: publishes no such table; this one follows the role definitions in the CSL 1.0.2 specification
-#: (Appendix IV, name variables) and how citation styles print each type. A thesis credits its
-#: author alone: CSL has no supervisor or examiner role. Any role stays available under "Other".
+#: The roles each type usually credits, the first being the role a new row starts with.
+#: CSL publishes no such table; this one follows the role definitions in the CSL 1.0.2
+#: specification (Appendix IV, name variables) and how citation styles print each type.
+#: A thesis credits its author alone: CSL has no supervisor or examiner role. Any role
+#: stays available under "Other".
 TYPE_ROLES: dict[str, tuple[str, ...]] = {
     "article": ("author",),
     "article-journal": ("author",),
@@ -403,7 +404,8 @@ TYPE_PLACEHOLDERS = {
     "report": {"genre": _("Technical report")},
 }
 
-#: The fields a common type shows straight away, in reading order. Rows of widths in twelfths.
+#: The fields a common type shows straight away, in reading order. Rows of widths in
+#: twelfths.
 PRIMARY = {
     "article-journal": [
         [("container_title", 12)],
@@ -478,10 +480,12 @@ PRIMARY = {
     ],
 }
 
-#: Fields that never go in "Where and when" because they have their own place on the page.
+#: Fields that never go in "Where and when" because they have their own place on the
+#: page.
 OWN_PLACE = {"title", "abstract", "keyword", "annote"}
 
-#: The details a record of each type is expected to hold, for the "complete this record" prompt.
+#: The details a record of each type is expected to hold, for the "complete this record"
+#: prompt.
 EXPECTED = {
     "article-journal": ["author", "issued", "container_title", "volume", "page", "DOI"],
     "article-magazine": ["author", "issued", "container_title", "page"],

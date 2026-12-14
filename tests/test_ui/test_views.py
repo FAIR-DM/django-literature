@@ -1625,8 +1625,9 @@ class TestCSLRoundTrip:
         original_csl = to_csl_json(original)
         round_tripped_csl = to_csl_json(from_csl_json(original_csl))
 
-        # Every CSL key round-trips unchanged, "id" (citation_key) included: the original is
-        # still in the store and its key is stored again as given, not rewritten (ADR 0023).
+        # Every CSL key round-trips unchanged, "id" (citation_key) included: the
+        # original is still in the store and its key is stored again as given, not
+        # rewritten (ADR 0023).
         assert round_tripped_csl == original_csl
 
 
@@ -3730,3 +3731,170 @@ class TestItemCitationDraftView:
 
     def test_refuses_a_user_who_may_neither_add_nor_change(self, reader_client):
         assert self.ask(reader_client, style="apa", csl={}).status_code == 403
+
+
+EDITOR_SCRIPT = Path(literature.__file__).parent / "ui/static/literature/item-form.js"
+EDITOR_TEMPLATES = Path(literature.__file__).parent / "ui/templates"
+
+DOCUMENT_RE = r'<script id="{id}" type="application/json">(.*?)</script>'
+
+
+def embedded_document(response, document):
+    """Return the JSON document the page embeds under *document*."""
+    found = re.search(
+        DOCUMENT_RE.format(id=document), response.content.decode(), re.DOTALL
+    )
+    assert found, f"the page embeds no {document}"
+    return json.loads(found.group(1))
+
+
+def page_attribute(response, name):
+    """Return the value of the first ``name="..."`` attribute on the page."""
+    found = re.search(rf'\b{name}="([^"]*)"', response.content.decode())
+    return found.group(1) if found else None
+
+
+@pytest.fixture
+def editor_add_page(client):
+    return client.get(reverse("literature:item-create"))
+
+
+@pytest.fixture
+def editor_edit_page(client):
+    item = ItemFactory(title="A reference", citation_key="Doe2020")
+    return client.get(reverse("literature:item-update", args=[item.pk]))
+
+
+class TestEditorPageStartScreen:
+    def test_adding_opens_on_the_start_screen_with_a_tile_per_common_type(
+        self, editor_add_page
+    ):
+        html = editor_add_page.content.decode()
+        assert page_attribute(editor_add_page, "data-mode") == "start"
+        for value in COMMON_TYPES:
+            assert f'data-editor-type="{value}"' in html
+
+    def test_a_type_in_the_address_opens_the_form(self, client):
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert page_attribute(response, "data-mode") == "edit"
+
+    def test_the_seam_for_finding_a_reference_is_there_and_empty(self, editor_add_page):
+        assert '<div data-editor-seam="find"></div>' in editor_add_page.content.decode()
+
+    def test_editing_has_no_start_screen(self, editor_edit_page):
+        assert "data-editor-start" not in editor_edit_page.content.decode()
+
+
+class TestEditorPageEditPage:
+    def test_the_seam_for_checking_a_reference_is_there_and_empty(
+        self, editor_edit_page
+    ):
+        assert (
+            '<div data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
+        )
+
+    def test_the_page_opens_on_the_form(self, editor_edit_page):
+        assert page_attribute(editor_edit_page, "data-mode") == "edit"
+
+    def test_the_stored_reference_is_embedded_as_state(self, editor_edit_page):
+        assert embedded_document(editor_edit_page, "literature-editor-state")["fields"][
+            "title"
+        ] == ("A reference")
+
+    def test_the_layout_tables_and_the_problems_are_embedded(self, editor_edit_page):
+        assert "typeGroupsForSelect" in embedded_document(
+            editor_edit_page, "literature-editor-config"
+        )
+        assert embedded_document(editor_edit_page, "literature-editor-errors") == {}
+
+    def test_a_title_cannot_close_the_embedding_script(self, client):
+        title = "</script><script>alert(1)</script>"
+        item = ItemFactory(title=title)
+        response = client.get(reverse("literature:item-update", args=[item.pk]))
+        assert "</script><script>alert" not in response.content.decode()
+        assert (
+            embedded_document(response, "literature-editor-state")["fields"]["title"]
+            == title
+        )
+
+    def test_the_script_is_told_where_to_ask_for_names_and_for_the_draft(
+        self, editor_edit_page
+    ):
+        assert page_attribute(editor_edit_page, "data-name-suggestions-url") == reverse(
+            "literature:item-name-suggestions"
+        )
+        assert page_attribute(editor_edit_page, "data-draft-url") == reverse(
+            "literature:item-citation-draft"
+        )
+
+
+class TestEditorPageSwitches:
+    @pytest.mark.parametrize("shown", [True, False])
+    def test_the_help_line_follows_show_help_text(self, client, monkeypatch, shown):
+        monkeypatch.setattr(ItemCreateView, "show_help_text", shown)
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert ("data-editor-help" in response.content.decode()) is shown
+        assert page_attribute(response, "data-show-help") == (
+            "true" if shown else "false"
+        )
+
+    def test_the_footer_carries_the_preview_by_default(self, editor_edit_page):
+        html = editor_edit_page.content.decode()
+        assert "data-editor-preview-rail" not in html
+        assert "data-editor-savebar" in html
+
+    def test_the_rail_carries_the_preview_when_the_view_says_so(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr(ItemCreateView, "preview_position", "rail")
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert "data-editor-preview-rail" in response.content.decode()
+
+
+class TestEditorPageDelete:
+    def test_the_rail_offers_delete_to_someone_who_may_delete(self, editor_edit_page):
+        assert "data-editor-delete" in editor_edit_page.content.decode()
+
+    def test_the_rail_offers_no_delete_to_someone_who_may_not(self, db):
+        user = UserFactory(username="changer")
+        user.user_permissions.set(
+            Permission.objects.filter(
+                content_type__app_label="literature", codename="change_item"
+            )
+        )
+        changer = Client()
+        changer.force_login(user)
+        item = ItemFactory()
+        response = changer.get(reverse("literature:item-update", args=[item.pk]))
+        assert "data-editor-delete" not in response.content.decode()
+
+
+class TestEditorPageTranslatedSentences:
+    """The script holds no wording: it asks the page for each sentence by its key."""
+
+    KEY = re.compile(r"^[a-z]+(\.[a-z]+)+$")
+
+    def asked_for(self):
+        """Return every sentence key the script and the templates ask for."""
+        script = re.sub(r"^\s*//.*$", "", EDITOR_SCRIPT.read_text(), flags=re.MULTILINE)
+        templates = [
+            path.read_text()
+            for path in [
+                *EDITOR_TEMPLATES.rglob("editor_*.html"),
+                *EDITOR_TEMPLATES.rglob("item_form.html"),
+            ]
+        ]
+        stems = set(re.findall(r"plural\(['\"]([a-z.]+)['\"]", script))
+        keys = {f"{stem}.{form}" for stem in stems for form in ("one", "other")}
+        keys.update(text for text in script.split('"') if self.KEY.match(text))
+        for source in templates:
+            keys.update(re.findall(r"\bt\('([a-z.]+)'", source))
+            for stem in re.findall(r"plural\('([a-z.]+)'", source):
+                keys.update({f"{stem}.one", f"{stem}.other"})
+        return keys - stems
+
+    def test_every_sentence_asked_for_is_on_the_page(self, editor_edit_page):
+        on_page = set(
+            re.findall(r'data-string="([^"]+)"', editor_edit_page.content.decode())
+        )
+        assert not self.asked_for() - on_page

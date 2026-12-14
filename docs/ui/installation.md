@@ -123,6 +123,10 @@ Django keeps the core and cannot install the extra.
    `{% url 'literature:item-list' %}`. The shell links to a view named `home` on every page, so a
    project without one gets a warning on each render.
 
+   The add and edit pages need JavaScript, and post with Django's CSRF protection, so
+   `django.middleware.csrf.CsrfViewMiddleware` stays in `MIDDLEWARE`. Everything else, the
+   reference page included, reads without it.
+
    To give the catalogue its own sidebar menu (Publications, Add a reference, Import references),
    mount it as a django-mvp app instead of including its URLs:
 
