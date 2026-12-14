@@ -260,6 +260,11 @@ citeproc-py or to the CSL JSON the converter gives.
 - a range whose shown parts do not differ (2 to 5 January 2020 in a style that shows only the year)
   is drawn as its begin date, where citeproc-py drew nothing. Any error the processor raises on a
   reference gives "could not be drawn" (FR-006) rather than a server error.
+- title case follows the CSL specification's rules for English items. citeproc-py lowercases a fixed
+  list of 26 words, matches one word at a time and capitalises only the first part of a hyphenated
+  word, so Chicago and MLA wrote "Rocks Under In-situ Conditions" and "Notte D'inverno". The formatter's
+  own `cs:text` applies the specification's stop words (`stop-words.json`, shipped beside the styles, with
+  entries of several words and the elided `d'`) and capitalises each part of a hyphenated word.
 
 The elements are the formatter's own subclasses of the processor's, installed in the class lookup of
 the parse the formatter makes for itself. The installed package and the shipped `.csl` files are
@@ -300,14 +305,9 @@ reader's own unit test already makes. Both were written in this pull request; ne
 ## D26. What still differs from the approved prototype
 
 A side-by-side measurement of the bar, the Export list, the preferences group and every style's citation
-for the five reference screens, at 390 and 1400 px, signed in and out, leaves three differences:
+for the five reference screens, at 390 and 1400 px, signed in and out, leaves one difference:
 - The Export card is 16 px narrower at 1400 px because the page's sidebar column is 320 px here and 336 px
   in the prototype. The sidebar's width belongs to the reference page redesign, which draws it.
-- Chicago and MLA write "Rocks Under In-situ Conditions" where the prototype writes "Rocks under
-  In-Situ Conditions": citeproc-py's headline-case rule capitalises a preposition of any length and
-  lowercases the second part of a hyphenated word.
-- Chicago and MLA write "Notte D'inverno" where the prototype writes "Notte d'inverno": citeproc-py's
-  headline-case rule does not keep an elided article lowercase.
 The downloaded files differ in layout from the prototype's because this package writes them itself and
 reads them back with its own imports.
 **ADR:** none — a record of measured differences, nothing downstream inherits it.

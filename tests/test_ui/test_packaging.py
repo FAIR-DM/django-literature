@@ -71,10 +71,13 @@ STYLE_FILES = [
     "nature.csl",
     "vancouver.csl",
 ]
+STOP_WORD_FILES = ["stop-words.json", "stop-words-LICENSE.txt"]
 
 
 class TestCitationStylesArePackaged:
-    def test_the_wheel_holds_the_seven_style_files_and_their_readme(self, tmp_path):
+    def test_the_wheel_holds_the_style_files_the_stop_words_and_their_readme(
+        self, tmp_path
+    ):
         subprocess.run(  # noqa: S603
             [shutil.which("uv"), "build", "--wheel", "--out-dir", str(tmp_path)],
             cwd=PYPROJECT_PATH.parent,
@@ -84,7 +87,10 @@ class TestCitationStylesArePackaged:
         (wheel,) = tmp_path.glob("*.whl")
         with zipfile.ZipFile(wheel) as archive:
             names = set(archive.namelist())
-        expected = {STYLES_DIRECTORY + name for name in [*STYLE_FILES, "README.md"]}
+        expected = {
+            STYLES_DIRECTORY + name
+            for name in [*STYLE_FILES, *STOP_WORD_FILES, "README.md"]
+        }
         assert expected <= names
 
     def test_deptry_maps_the_two_packages_to_their_module_names(self):

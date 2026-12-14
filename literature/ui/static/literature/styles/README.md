@@ -16,9 +16,18 @@ project's style repository (<https://github.com/citation-style-language/styles>)
 
 Each file's `<updated>` element records the version it was taken at.
 
+## Stop words
+
+`stop-words.json` is the list of words that title case leaves lowercase inside
+a title ("under", "according to", the elided "d'"). It is the CSL schema's own
+`stop-words.json`, copied unchanged from
+<https://resource.citationstyles.org/schema/latest/styles/stop-words.json>.
+The formatter reads it when a style asks for `text-case="title"` on an English
+item. Its MIT licence is in `stop-words-LICENSE.txt`.
+
 ## Licence
 
-Every file is licensed under Creative Commons Attribution-ShareAlike 3.0
+Every style file is licensed under Creative Commons Attribution-ShareAlike 3.0
 (<https://creativecommons.org/licenses/by-sa/3.0/>). The authors of each style
-are listed in the file's `<info>` element. The licence covers these files only;
+are listed in the file's `<info>` element. The licence covers the style files only;
 the rest of the package is MIT licensed.

@@ -7,7 +7,12 @@ from unittest import mock
 
 import pytest
 
-from literature.ui.citations import NUMBERED, STYLES, CitationFormatter
+from literature.ui.citations import (
+    NUMBERED,
+    STOP_WORDS_PATH,
+    STYLES,
+    CitationFormatter,
+)
 
 SEED = Path(__file__).resolve().parents[2] / "demo" / "seed" / "catalogue.json"
 STYLE_IDS = [identifier for identifier, label in STYLES]
@@ -390,3 +395,100 @@ class TestProcessorGaps:
         self, formatter, style
     ):
         formatter.format({"id": "bare", "type": "interview"}, style)
+
+
+STOP_WORDS = json.loads(STOP_WORDS_PATH.read_text())["stop-words"]
+SINGLE_STOP_WORDS = [word for word in STOP_WORDS if " " not in word and "'" not in word]
+
+
+class TestTitleCase:
+    """Title case follows the Title Case Conversion rules of CSL 1.0.2."""
+
+    @staticmethod
+    def title_in(formatter, title, style="chicago-author-date", **overrides):
+        """Return the text of a Chicago citation of an article called *title*."""
+        return formatter.format(article(title=title, **overrides), style).text
+
+    def test_chicago_keeps_a_preposition_lowercase_and_capitalises_each_hyphen_part(
+        self, formatter
+    ):
+        citation = formatter.format(seed_reference("Okafor"), "chicago-author-date")
+        assert "Rocks under In-Situ Conditions" in citation.text
+
+    @pytest.mark.parametrize(
+        "style", ["chicago-author-date", "modern-language-association"]
+    )
+    def test_an_elided_article_stays_lowercase_in_a_title(self, formatter, style):
+        citation = formatter.format(seed_reference("Calvino1981"), style)
+        assert "Notte d\u2019inverno" in citation.text
+
+    @pytest.mark.parametrize(
+        "word",
+        sorted(
+            {
+                *SINGLE_STOP_WORDS[::9],
+                "under",
+                "through",
+                "since",
+                "between",
+                "during",
+                "until",
+                "upon",
+            }
+        ),
+    )
+    def test_a_stop_word_is_lowercase_inside_a_title_and_capital_at_the_ends(
+        self, formatter, word
+    ):
+        capital = word.capitalize()
+        assert f"Alpha {word} Beta" in self.title_in(formatter, f"alpha {word} beta")
+        assert f"{capital} Alpha Beta" in self.title_in(formatter, f"{word} alpha beta")
+        assert f"Alpha Beta {capital}" in self.title_in(formatter, f"alpha beta {word}")
+        assert f"Alpha: {capital} Beta" in self.title_in(
+            formatter, f"alpha: {word} beta"
+        )
+
+    def test_a_stop_word_of_several_words_is_lowercase_inside_a_title(self, formatter):
+        title = self.title_in(formatter, "alpha according to beta")
+        assert "Alpha according to Beta" in title
+        assert "ahead of" in STOP_WORDS
+        assert "Alpha ahead of Beta" in self.title_in(formatter, "alpha ahead of beta")
+
+    def test_an_upper_case_stop_word_is_lowercased_inside_a_title(self, formatter):
+        assert "Alpha under Beta" in self.title_in(formatter, "Alpha UNDER Beta")
+
+    def test_every_part_of_a_hyphenated_word_is_capitalised(self, formatter):
+        assert "Two-Thirds Majority" in self.title_in(formatter, "two-thirds majority")
+
+    def test_a_stop_word_inside_a_hyphenated_word_stays_lowercase(self, formatter):
+        title = self.title_in(formatter, "state-of-the-art methods")
+        assert "State-of-the-Art Methods" in title
+
+    def test_a_word_that_is_not_lowercase_keeps_its_case(self, formatter):
+        title = self.title_in(formatter, "the NASA and McDonald archive")
+        assert "The NASA and McDonald Archive" in title
+
+    def test_a_word_after_a_dash_standing_alone_is_capitalised(self, formatter):
+        title = self.title_in(formatter, "PEP 20 \u2013 the Zen of Python")
+        assert "PEP 20 \u2013 The Zen of Python" in title
+
+    def test_a_string_in_capitals_is_not_turned_into_words(self, formatter):
+        assert "PLOS ONE" in self.title_in(formatter, "PLOS ONE")
+
+    def test_a_word_beginning_with_the_elided_article_keeps_the_rest_of_its_case(
+        self, formatter
+    ):
+        title = self.title_in(formatter, "alpha D'Inverno beta")
+        assert "Alpha d\u2019Inverno Beta" in title
+
+    @pytest.mark.parametrize("language", ["de", "fr-FR"])
+    def test_an_item_that_is_not_english_is_left_as_written(self, formatter, language):
+        title = self.title_in(formatter, "the road under the sea", language=language)
+        assert "the road under the sea" in title
+
+    @pytest.mark.parametrize("language", ["en", "en-GB", "EN-us"])
+    def test_an_item_whose_language_begins_with_en_is_english(
+        self, formatter, language
+    ):
+        title = self.title_in(formatter, "the road under the sea", language=language)
+        assert "The Road under the Sea" in title

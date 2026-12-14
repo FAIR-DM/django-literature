@@ -6,6 +6,7 @@ package already stores. The processor does not escape a reference's text, so
 any output that holds markup a style could not have written.
 """
 
+import functools
 import html
 import json
 import logging
@@ -29,6 +30,9 @@ from citeproc.source.json import CiteProcJSON
 from django.utils.translation import gettext_lazy
 
 STYLES_PATH = Path(__file__).resolve().parent / "static" / "literature" / "styles"
+
+#: The CSL schema's stop words, which title case leaves lowercase.
+STOP_WORDS_PATH = STYLES_PATH / "stop-words.json"
 
 #: The seven styles, as ``(identifier, label)``. An identifier is the style
 #: file's name without ``.csl``; labels that are words are translated and
@@ -75,6 +79,12 @@ ANY_TAG = re.compile(r"<[^>]*>")
 
 DEFAULT_LOCALE = "en-US"
 
+#: Words made of a dash alone, after which a subtitle begins.
+DASHES = frozenset({"-", "\u2013", "\u2014"})
+
+#: Punctuation that may stand round a word without being part of it.
+EDGE_MARKS = "\"'\u201c\u201d\u2018\u2019()[]{}.,;:!?"
+
 #: Written before each closing quote a style draws, so a comma or full stop that
 #: follows can be moved inside it while a quote in a reference's own text stays put.
 CLOSING_MARK = "\ue003"
@@ -116,12 +126,140 @@ class StyleName(Name):
         return " ".join(words)
 
 
+@functools.cache
+def stop_words():
+    """Return the CSL stop words as ``(single words, runs of words, elided)``.
+
+    Returns:
+        The one-word entries as a set, the entries of several words as tuples of
+        words (longest first), and the elided prefixes such as ``d'``.
+    """
+    entries = json.loads(STOP_WORDS_PATH.read_text())["stop-words"]
+    elided = tuple(entry for entry in entries if entry.endswith("'"))
+    singles = {entry for entry in entries if " " not in entry and entry not in elided}
+    runs = sorted(
+        (tuple(entry.split()) for entry in entries if " " in entry),
+        key=len,
+        reverse=True,
+    )
+    return singles, runs, elided
+
+
+def bare(word):
+    """Return *word* lowercased, without the punctuation around it."""
+    return str(word).strip(EDGE_MARKS).lower().replace("\u2019", "'")
+
+
+def elision(word):
+    """Return how many characters of *word* an elided prefix takes, or 0.
+
+    Args:
+        word: A word of the title, such as ``d'inverno``.
+
+    Returns:
+        The length of the leading punctuation plus the prefix, so that the rest of
+        the word starts there, or 0 when the word has no elided prefix.
+    """
+    text = bare(word)
+    for prefix in stop_words()[2]:
+        if text.startswith(prefix) and len(text) > len(prefix):
+            return len(str(word)) - len(str(word).lstrip(EDGE_MARKS)) + len(prefix)
+    return 0
+
+
+def stopped(parts):
+    """Return which of *parts*, the words of a title, are stop words.
+
+    Args:
+        parts: The words of the title, hyphenated words already split.
+
+    Returns:
+        A list of booleans, one for each part.
+    """
+    singles, runs, _ = stop_words()
+    lowered = [bare(part) for part in parts]
+    flags = [
+        word in singles or elision(part) > 0
+        for word, part in zip(lowered, parts, strict=True)
+    ]
+    for index in range(len(parts)):
+        for run in runs:
+            if tuple(lowered[index : index + len(run)]) == run:
+                flags[index : index + len(run)] = [True] * len(run)
+    return flags
+
+
+def title_case(text):
+    """Return *text* in title case as CSL 1.0.2 defines it for English.
+
+    The first letter of each lowercase word is capitalised, and a word in mixed or
+    upper case is left as written (the specification also lowercases the rest of
+    a string in capitals, which would turn a journal's acronym into a word, so a
+    string in capitals is left as the processor leaves it). Stop words are lowercased unless they are the
+    first or last word or follow a colon or a dash standing alone. The parts of a hyphenated word count as
+    words of their own, but a hyphenated word always begins with a capital, as in
+    "In-Situ".
+
+    Args:
+        text: The processor's string for the field, which may hold marked-up pieces.
+
+    Returns:
+        The string in title case.
+    """
+    words = [
+        [word.__class__(part) for part in str(word).split("-")] for word in text.words()
+    ]
+    parts = [part for word in words for part in word]
+    flags = stopped(parts)
+    output = []
+    index = 0
+    for word in words:
+        pieces = []
+        for position, part in enumerate(word):
+            capital = (
+                (position == 0 and len(word) > 1)
+                or index in (0, len(parts) - 1)
+                or str(parts[index - 1]).endswith(":")
+                or str(parts[index - 1]) in DASHES
+            )
+            cut = elision(part)
+            if flags[index] and not capital:
+                part = part.__class__(str(part)[:cut].lower() + str(part)[cut:])
+                part = part if cut else part.soft_lower()
+            else:
+                if part.islower():
+                    part = part.capitalize_first()
+            pieces.append(str(part))
+            index += 1
+        output.append(word[0].__class__("-".join(pieces)))
+    return " ".join(output)
+
+
 class StyleText(Text):
     """A ``cs:text`` that tells a substitute which variables it drew."""
+
+    def case(self, text, language=None):
+        """Return *text* with the element's text case applied.
+
+        Title case follows the CSL specification, which citeproc-py's does not:
+        its stop words are a fixed list of 26 and it capitalises only the first
+        part of a hyphenated word. Every other case is the processor's own.
+
+        Args:
+            text: The text the element drew.
+            language: The primary language tag of the item.
+
+        Returns:
+            The text in the case the element asks for.
+        """
+        if self.get("text-case") == "title" and language == "en":
+            return title_case(text)
+        return super().case(text, language)
 
     def process(self, item, context=None, **kwargs):
         """Return the text and language, noting a variable when it is drawn."""
         text, language = super().process(item, context=context, **kwargs)
+        language = language.lower()
         if text and self.get("variable") and context is not None:
             drawn = getattr(context.get_layout(), "drawn_variables", None)
             if drawn is not None:
