@@ -266,11 +266,15 @@ COLOUR_ALLOWED = {
 }
 STATE_ALLOWED = COLOUR_ALLOWED | {"opacity-75", "opacity-100", "underline"}
 
-#: Classes, by template, the reference pages write beyond ``utility-classes.md``: the approved look of the
-#: reference card, the contributor, journal and publisher pages and the import pages, which
+#: Classes, by template, the reference pages write beyond ``utility-classes.md``: the
+#: approved look of the
+#: reference card, the contributor, journal and publisher pages and the import pages,
+#: which
 #: django-mvp's documented set cannot draw (opacity tints, a card's rounded corners, a
-#: progress bar's height). Each is compiled into a host's stylesheet through the package's
-#: own ``tailwind/index.css``, which scans these templates. Add a token here only for a look
+#: progress bar's height). Each is compiled into a host's stylesheet through the
+#: package's
+#: own ``tailwind/index.css``, which scans these templates. Add a token here only for
+#: a look
 #: Sam has approved; ``is_allowed_utility_class`` itself stays strict.
 APPROVED_LOOK_ALLOWED = {
     "contributor_page.html": {
@@ -1020,7 +1024,7 @@ class TestReferenceComponent:
 
 
 def render_card(item, **attrs):
-    """Render ``<c-literature.item-card>`` for ``item`` with ``attrs``, as a list does."""
+    """Render ``<c-literature.item-card>`` for ``item`` with ``attrs``."""
     return render_component(
         RequestFactory().get("/"), "literature.item-card", item=item, **attrs
     )

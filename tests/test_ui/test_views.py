@@ -2385,7 +2385,8 @@ class TestItemImportConfirm:
 SAMPLE_BIB = (
     "@article{one, title={A First Held Reference}, doi={10.1000/one}, year={2020}}\n"
     "@article{two, title={A Second Held Reference}, doi={10.1000/two}, year={2021}}\n"
-    "@article{three, title={A Third Fresh Reference}, doi={10.1000/three}, year={2022}}\n"
+    "@article{three, title={A Third Fresh Reference}, "
+    "doi={10.1000/three}, year={2022}}\n"
 )
 
 

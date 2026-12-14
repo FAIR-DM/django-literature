@@ -13,7 +13,8 @@ from literature.models import Item
 #: The most names an entry's byline spells out before it says "et al.".
 BYLINE_NAMES = 3
 
-#: Which format a file is suggested to be read as, by the end of its name. Only formats the
+#: Which format a file is suggested to be read as, by the end of its name. Only
+#: formats the
 #: installation has configured are offered (``suggest_format``).
 FORMAT_EXTENSIONS = {
     ".bib": "bibtex",
@@ -34,7 +35,8 @@ def suggest_format(filename, available):
         available: The names of the formats the installation has configured.
 
     Returns:
-        The format's name, or ``None`` when the name says nothing or the suggested format
+        The format's name, or ``None`` when the name says nothing or the suggested
+        format
         is not configured.
     """
     suffix = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
@@ -127,7 +129,7 @@ def read_entries(format_class: type[BibFormat], handle) -> list[dict[str, Any] |
 def leaving_out(
     format_class: type[BibFormat], positions: Sequence[int], reason: str
 ) -> type[BibFormat]:
-    """Return ``format_class`` set to skip the entries at ``positions`` and import the rest.
+    """Return a format that skips the entries at ``positions``.
 
     Args:
         format_class: The format to import with.
@@ -271,7 +273,7 @@ class ImportReport:
 
     @property
     def flagged(self) -> int:
-        """How many entries the catalogue already holds, which the page offers to skip."""
+        """How many entries the catalogue already holds."""
         return len(self.duplicates)
 
     @property
@@ -281,5 +283,5 @@ class ImportReport:
 
     @property
     def new(self) -> int:
-        """How many entries a preview would add that the catalogue does not already hold."""
+        """How many entries a preview would add that the catalogue lacks."""
         return len(self.result.created) - self.flagged

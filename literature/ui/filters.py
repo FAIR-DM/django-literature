@@ -64,6 +64,13 @@ def annotate_issued(queryset):
     return queryset.annotate(issued=Subquery(issued_begin))
 
 
+#: The search box's wrapper: full width on a phone, growing beside the dropdowns.
+TOOLBAR_SEARCH_CLASSES = (
+    "w-full md:w-auto md:flex-1 md:min-w-72 "
+    "[&_.join]:w-full [&_.join>*:first-child]:grow"
+)
+
+
 class TickListWidget(forms.CheckboxSelectMultiple):
     """Tick boxes that accept a bare stored value as well as a list of them.
 
@@ -111,7 +118,14 @@ class YearFilter(django_filters.Filter):
 
 
 def language_name(code):
-    """Name a language by its code, or give the code back when Django has no name for it."""
+    """Name a language by its code.
+
+    Args:
+        code: The stored language code, such as ``en`` or ``pt-BR``.
+
+    Returns:
+        The language's name, or the code itself when Django has no name for it.
+    """
     try:
         return str(get_language_info(code.split("-")[0].lower())["name_translated"])
     except KeyError:
@@ -119,7 +133,7 @@ def language_name(code):
 
 
 def counted(scope, field, label):
-    """Count the values of ``field`` held by ``scope``, most held first, each with how many.
+    """Count the values of ``field`` a scope holds, each with how many.
 
     Counts distinct references: a scope reached through a contributor joins one row
     per credit.
@@ -181,7 +195,7 @@ class ItemFilterSet(django_filters.FilterSet):
         self.form.helper = self.toolbar()
 
     def toolbar(self):
-        """Return the helper that draws the form: a joined search, then a dropdown per filter."""
+        """Return the helper that draws the form."""
         form = self.form
         form.fields["q"].widget.attrs.update(
             {"placeholder": _("Search titles, names, DOIs"), "type": "search"}
@@ -220,7 +234,7 @@ class ItemFilterSet(django_filters.FilterSet):
                     StrictButton(_("Search"), type="submit", css_class="btn-primary"),
                     css_class="w-full",
                 ),
-                css_class="w-full md:w-auto md:flex-1 md:min-w-72 [&_.join]:w-full [&_.join>*:first-child]:grow",
+                css_class=TOOLBAR_SEARCH_CLASSES,
             ),
             *dropdowns,
         )

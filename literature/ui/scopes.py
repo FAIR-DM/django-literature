@@ -45,7 +45,8 @@ class VenueKind:
         icon: The icon beside the venue's heading.
         index_name: The URL name of the index page.
         detail_name: The URL name of one venue's page.
-        types: The item types whose text names a venue of this kind, or ``None`` for any.
+        types: The item types whose text names a venue of this kind, or ``None`` for
+        any.
     """
 
     slug: str
@@ -80,7 +81,8 @@ class VenueKind:
     def venues_in(self, items, search=""):
         """Count the venues of this kind that ``items`` appeared in, most held first.
 
-        Venues spelled alike but for case are one, shown as the spelling that sorts last.
+        Venues spelled alike but for case are one, shown as the spelling that sorts
+        last.
 
         Args:
             items: The ``Item`` queryset to look within.

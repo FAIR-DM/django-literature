@@ -176,7 +176,8 @@ def spelling_q(name):
     """Return the filter that finds every name record spelled exactly as ``name``.
 
     Names are never merged (ADR 0017), so two records spelled alike stay two. This
-    finds them to say so, never to join them. A blank part matches only a blank part, and
+    finds them to say so, never to join them. A blank part matches only a blank part,
+    and
     a record with no part at all is spelled like nothing.
 
     Args:

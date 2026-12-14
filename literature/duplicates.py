@@ -2,7 +2,8 @@
 
 An entry is held already when a stored reference has the same DOI, or the same title
 written the same way. Nothing is merged: a caller shows the stored reference beside the
-entry and lets a person decide. Looser matching (a title with a typo, an authors-and-year
+entry and lets a person decide. Looser matching (a title with a typo, an
+authors-and-year
 guess) is not attempted (#214).
 
 The import contract itself compares nothing (ADR 0038): the import pages and the add
@@ -24,13 +25,27 @@ from literature.models import Item, ItemIdentifier
 MIN_TITLE_LENGTH = 9
 
 
-def _doi_key(entry: Mapping[str, Any]) -> str:
-    """Return the entry's DOI as the catalogue stores one, lower-cased, or ``""``."""
+def doi_key(entry: Mapping[str, Any]) -> str:
+    """Return the entry's DOI as the catalogue stores one, lower-cased.
+
+    Args:
+        entry: The entry as CSL JSON.
+
+    Returns:
+        The DOI, or an empty string when the entry has none.
+    """
     return IdentifierNormalizer.normalize_doi(str(entry.get("DOI") or "")).lower()
 
 
-def _title_key(entry: Mapping[str, Any]) -> str:
-    """Return the entry's title trimmed and lower-cased, or ``""`` when too short to match."""
+def title_key(entry: Mapping[str, Any]) -> str:
+    """Return the entry's title trimmed and lower-cased.
+
+    Args:
+        entry: The entry as CSL JSON.
+
+    Returns:
+        The title, or an empty string when it is too short to match on.
+    """
     title = str(entry.get("title") or "").strip().lower()
     return title if len(title) >= MIN_TITLE_LENGTH else ""
 
@@ -55,12 +70,10 @@ def find_duplicates(
         ``entries``. An entry with no match has no key.
     """
     dois = {
-        i: key for i, entry in enumerate(entries) if entry and (key := _doi_key(entry))
+        i: key for i, entry in enumerate(entries) if entry and (key := doi_key(entry))
     }
     titles = {
-        i: key
-        for i, entry in enumerate(entries)
-        if entry and (key := _title_key(entry))
+        i: key for i, entry in enumerate(entries) if entry and (key := title_key(entry))
     }
 
     by_doi: dict[str, Item] = {}

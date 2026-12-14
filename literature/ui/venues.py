@@ -1,4 +1,4 @@
-"""The journal and publisher pages, and the JSON their sidebar pickers search (FS-006, #220).
+"""The journal and publisher pages and their sidebar pickers' JSON (FS-006, #220).
 
 Neither has a model: see ``literature.ui.scopes``.
 """
@@ -62,7 +62,7 @@ class VenueIndexView(MVPTemplateView):
 
 
 class VenueDetailView(CatalogueListMixin, MVPListView):
-    """One journal or publisher: its references, with the toolbar, and a sidebar about it."""
+    """One journal or publisher."""
 
     template_name = "literature/ui/venue_page.html"
     filterset_class = ItemFilterSet
@@ -135,7 +135,7 @@ class VenueDetailView(CatalogueListMixin, MVPListView):
 
 
 class FacetsView(View):
-    """The JSON a sidebar picker searches: the names, journals or publishers within a scope.
+    """The JSON a sidebar picker searches, within a scope.
 
     Query parameters: ``of`` is ``people``, ``journal`` or ``publisher``; ``scope`` is
     ``contributor``, ``journal`` or ``publisher``; ``value`` is the scope's key (a
@@ -164,7 +164,7 @@ class FacetsView(View):
         raise Http404
 
     def rows(self, items, exclude):
-        """Return every ``(label, url, count)`` the picker could list, most frequent first."""
+        """Return every ``(label."""
         of = self.request.GET.get("of")
         if of == "people":
             return [

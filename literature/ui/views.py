@@ -432,7 +432,8 @@ IMPORT_FORMAT_SESSION_KEY = "literature_import_format"
 #: the token this is safe to render, as alone it authorises nothing.
 IMPORT_PREVIEW_SESSION_KEY = "literature_import_preview"
 
-#: Where each reference manager keeps its export, so the start page can say how to get a file.
+#: Where each reference manager keeps its export, so the start page can say how to get
+#: a file.
 EXPORT_HELP = [
     (_("Zotero"), _("File → Export Library…, then BibTeX or RIS")),
     (_("Mendeley"), _("Select references → File → Export…, then BibTeX")),
@@ -462,7 +463,7 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
     page_title = _("Import references")
 
     def get_context_data(self, **kwargs):
-        """Add the formats, how to get a file out of each reference manager, and what a file name suggests."""
+        """Add the formats."""
         context = super().get_context_data(**kwargs)
         formats = list(context["form"].fields["format"].choices)
         context["formats"] = formats
@@ -892,7 +893,8 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
             .order_by("-held", "role")
         )
 
-        # What the card needs travels on each item, as a list draws it from the item alone.
+        # What the card needs travels on each item, as a list draws it from the item
+        # alone.
         page = context["object_list"]
         role_labels = {}
         other_roles = ItemName.objects.filter(name__in=pks, item__in=page).exclude(

@@ -18,6 +18,9 @@ DOI wins, and among several references that match, the earliest stored is named.
 any number of entries. Nothing is merged: the answer is the stored reference, to show beside the
 entry. The decision is recorded in [ADR 0038](../../adr/0038-an-import-flags-entries-the-catalogue-already-holds.md).
 
+`doi_key` and `title_key` are the two keys it compares: the DOI as stored and the trimmed lower-cased title,
+each an empty string when an entry has nothing to compare.
+
 ```{eval-rst}
 .. automodule:: literature.duplicates
    :members:

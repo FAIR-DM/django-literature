@@ -534,7 +534,8 @@ class ConfirmImportForm(forms.Form):
     preview the page showed; the view imports only where it matches the session's
     value, which stops a stale page from carrying out a later preview.
 
-    ``skip`` holds the positions of the entries the person ticked to leave out, which the
+    ``skip`` holds the positions of the entries the person ticked to leave out, which
+    the
     preview flagged as already in the catalogue.
     """
 

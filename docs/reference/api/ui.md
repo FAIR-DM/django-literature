@@ -28,6 +28,8 @@ table and the card presentation narrow to the same set of references.
   stored value or several.
 - `YearFilter` — one end of the year range. Its field is an integer from 1 to 9999, so a value that
   is not a year is ignored.
+- `counted` and `language_name` — the tick lists' choices: the values a page holds with how many
+  of each, and a language's name from its code.
 - `annotate_issued` — annotates a queryset with `issued`, taken from the issued date
   slot. The year filter narrows on it and the table sorts on it.
 
@@ -58,6 +60,8 @@ in" text of an article type, a publisher is the publisher text, both matched as 
   `literature:publisher-detail`).
 - `VenueKind.q`, `VenueKind.url`, `VenueKind.venues_in` — the filter for the references a venue holds, the address of its page, and the venues a scope appeared in
   (`/journals/view/?name=...`).
+- `name_text` and `spelling_q` (in `literature.ui.contributors`) write a name in reading order and
+  find the records spelled exactly like it.
 - `scope_summary`, `people_in`, `facet_url` — the counts a heading and a sidebar show,
   and the address of the JSON a sidebar picker searches (`literature:facets`).
 - `VenueIndexView`, `VenueDetailView`, `FacetsView` — the index page, the page of one venue, and
@@ -298,7 +302,9 @@ where it has one — a failure's, or a skip's own reason for what it recognised 
 and the URL of the reference it created where it created one. Given the entries as CSL JSON
 (`read_entries`), a row also carries an `EntrySummary` (title, byline, year and where it appeared),
 and, for a preview built with `flag_duplicates`, the stored reference the entry already holds in
-`duplicate_of`. `ImportReport.flagged`, `flagged_positions` and `new` count and place those entries.
+`duplicate_of`. `summarise` reads an entry's title, byline, year and venue for it, `suggest_format`
+suggests a format from a file's name, and `leaving_out` returns a format that skips the entries at
+given positions. `PositionsField` reads the positions the confirmation form carries. `ImportReport.flagged`, `flagged_positions` and `new` count and place those entries.
 
 ```{eval-rst}
 .. automodule:: literature.ui.importing

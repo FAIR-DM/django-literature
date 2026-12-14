@@ -1,4 +1,4 @@
-"""Tests for ``literature/ui/venues.py``: the journal and publisher pages, and their pickers."""
+"""Tests for ``literature/ui/venues.py``."""
 
 import pytest
 from django.urls import reverse
