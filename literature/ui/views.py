@@ -269,8 +269,9 @@ class EditorMixin:
     """The page where a reference is entered or corrected, whole, on one page.
 
     The page keeps the reference in one value and posts it back as one value: as JSON
-    with ``{"state": {...}}`` when its script runs, as the form field ``state`` when it
-    does not. Nothing is written unless every part is valid.
+    with ``{"state": {...}}``. The form field ``state`` is read too, for a script or a
+    test that posts a form; the page's own form has no such field. Nothing is written
+    unless every part is valid.
     """
 
     template_name = "literature/ui/item_form.html"

@@ -20,11 +20,15 @@ The editor page holds the reference in one value and posts it back as one value.
 plain JSON: the type, the citation key, every column of the reference, the contributors, the
 identifiers and the dates. With its script the page posts `{"state": {...}}` as JSON and is
 answered with the saved reference's address, or with every problem keyed by the part it belongs to
-(`fields.title`, `contributors.2.family`, `dates.issued.end`). Without its script the same value is
-posted in the form field `state`, and the page is drawn again with the problems and everything typed.
+(`fields.title`, `contributors.2.family`, `dates.issued.end`). The page does not work without its
+script. For a script or a test that posts a form, the same value in the form field `state` is read
+too, and the page is drawn again with the problems and everything typed.
 
 `literature.ui.editor.EditorState` reads the value, checks all of it and writes all of it in one
-transaction. Nothing is written when any part is wrong.
+transaction. Nothing is written when any part is wrong. A save replaces the reference's contributor
+and identifier rows with the value's rows, so those rows have new keys after every save, even when
+nothing changed, and the reference's modified time moves. A date slot is updated in place, so its
+row keeps its key.
 
 The guarantees ADR 0032 and ADR 0034 gave, and how they hold now:
 

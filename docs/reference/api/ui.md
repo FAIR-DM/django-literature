@@ -218,8 +218,8 @@ correcting one, as described in [Add and edit form](../../ui/add-and-edit-form.m
 `EditorMixin`, which holds the two settings a project changes, `show_help_text` and
 `preview_position`, the context the page reads, and `submit()`, which reads the posted value,
 checks it with `EditorState` and saves it. A post of `application/json` is answered with JSON; a
-post of the form field `state` redirects to the saved reference, or draws the page again with the
-problems. `ItemCreateView` starts from the type tiles, or from the type in `?type=`. Both need
+post of the form field `state`, which is for scripts and tests since the page's own form has no
+such field, redirects to the saved reference, or draws the page again with the problems. `ItemCreateView` starts from the type tiles, or from the type in `?type=`. Both need
 the permission [below](#permissions).
 
 `ItemCitationDraftView` answers `POST citation/`, route name `literature:item-citation-draft`,
@@ -233,7 +233,7 @@ a `csl` that is not an object answers 400. `ItemCitationView` and `ItemCitationD
 spellings, "Family, Given" or an organisation's name, of the stored names whose family name or name
 starts with the text, ignoring case, each spelling once and in order. An answer is spelling only and
 never carries a record's identifier ([ADR 0031](../../adr/0031-completion-suggests-a-spelling-never-a-record.md)).
-No text answers an empty list.
+Fewer than `ItemNameSuggestionsView.MIN_CHARACTERS` characters answer an empty list.
 
 `ItemCitationDraftView` and `ItemNameSuggestionsView` use `AddOrChangePermissionMixin`, which admits
 anyone holding the add or the change permission.

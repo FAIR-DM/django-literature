@@ -135,13 +135,21 @@ The page posts the reference as one JSON value, the state:
 with `org` true is an organisation and is stored by `literal` alone. `dates` is keyed by CSL JSON
 slot, and a slot the value does not name keeps whatever it holds.
 
+`citation_key_auto` says whether the key is made from the first author and the year. When it is
+`true`, or when a post leaves it out, the key the post carries is replaced by the made one, so a
+post that means to keep its own key sends `"citation_key_auto": false` with it. The page needs the
+flag to keep a key someone typed and still follow the author and year while the key is automatic.
+
 With its script the page posts `{"state": {...}}` as `application/json` to its own address. The
 answer is `200` with `{"ok": true, "pk": ..., "url": ..., "title": ...}` and the reference is
 saved, or `400` with `{"ok": false, "errors": {...}}`, each error keyed by the part it belongs to
 (`type`, `citation_key`, `fields.title`, `contributors.2.family`, `identifiers.0.value`,
-`dates.issued.end`) and nothing saved. Without its script the same value is posted in the form
-field `state`: a problem draws the page again with the errors and everything typed, and a save
-redirects to the reference with a message.
+`dates.issued.end`) and nothing saved. A value of the wrong shape, a name part or identifier longer
+than its column, and a post with more than 500 contributors or 100 identifiers are refused the same
+way. The page's own form has no `state` field and does not work without its script. For a script
+or a test that posts a form, the same value in the form field `state` is read too: a problem
+draws the page again with the errors and everything typed, and a save redirects to the reference
+with a message.
 
 The reference, its contributors, its identifiers and its dates are written in one transaction, so
 anything refused stores nothing. Adding needs the `literature.add_item` permission and editing
@@ -217,7 +225,7 @@ CSL JSON key each field is sent under.
 Two routes serve the page, both asking for the add or the change permission:
 
 - `literature:item-name-suggestions`, `GET names/?q=<text>`, answers `{"names": [...]}` as
-  described above. Text that matches nothing, or no text, answers an empty list.
+  described above. Text that matches nothing, or fewer than two characters, answers an empty list.
 - `literature:item-citation-draft`, `POST citation/`, takes `{"style": "<one of the seven>",
   "csl": {...CSL JSON...}}` and answers what `GET <pk>/citation/` answers for a stored reference,
   formatted in the active language. It saves nothing. A style outside the seven, or a `csl` that is

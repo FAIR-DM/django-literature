@@ -128,7 +128,7 @@ Someone adding or correcting a reference sees all of it at once: what it is, who
 5. **Given** the editor, **When** the person presses Ctrl+S, **Then** the reference is saved as if Save had been pressed.
 6. **Given** a reference being typed, **When** the person pauses, **Then** a live citation of it as typed, in their citation style, appears in the preview bar along the foot of the window, or in the rail where the view is set to put it there.
 7. **Given** a view set not to show help text, **When** the page is shown, **Then** the line of help under each field is left out.
-8. **Given** the page, **When** it posts, **Then** the whole reference goes as one value, either as JSON or as the single form field `state`, and a refused post answers with each problem keyed by the part of the reference it belongs to.
+8. **Given** the page, **When** it posts, **Then** the whole reference goes as one value as JSON, and a refused post answers with each problem keyed by the part of the reference it belongs to.
 9. **Given** several parts changed at once, **When** one is refused, **Then** none of the parts is written, and **When** none is refused, **Then** the reference, its contributors, its identifiers and its dates are written together.
 
 ---
@@ -200,7 +200,7 @@ Someone adding or correcting a reference sees all of it at once: what it is, who
 **One page**
 
 - **FR-034**: Adding and correcting a reference MUST be one page of six sections, with no tabs, in this order: what it is, who made it, where and when it appeared, links and identifiers, abstract and keywords, and more details. More details is folded and shows a count of the fields filled in.
-- **FR-035**: The page MUST post the whole reference as one value, as JSON when its script runs and as the single form field `state` otherwise, and the view MUST check and write all of it or none of it, in one transaction. A refusal MUST answer with each problem keyed by the part of the reference it belongs to.
+- **FR-035**: The page MUST post the whole reference as one value, as JSON, and the view MUST also read the same value from the single form field `state` for a script or a test that posts a form, and MUST check and write all of it or none of it, in one transaction. A refusal MUST answer with each problem keyed by the part of the reference it belongs to.
 - **FR-036**: Problems MUST be listed above the form, each linking to its field, and everything typed MUST stay on the page.
 - **FR-037**: Leaving the page with unsaved changes MUST ask first, and Ctrl+S MUST save.
 - **FR-038**: On a wide screen a rail beside the form MUST list the sections with a tick on each one that has something in it, and hold Save with a marker for unsaved changes, Cancel, and Delete where the person may delete.
