@@ -36,9 +36,20 @@ from django.forms import modelform_factory
 from django.utils.translation import gettext_lazy as _
 from partial_dates import PartialDate
 
-from literature.choices import DateType, IdentifierType, NameRole
-from literature.converters import from_csl_json
+from literature.choices import DateType, IdentifierType, ItemType, NameRole
+from literature.converters import django_field_to_csl_key, from_csl_json
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
+from literature.ui import kinds
+from literature.ui.fieldgroups import (
+    COMMON_TYPES,
+    DATE_LABELS,
+    GROUPS,
+    OWN_PLACE,
+    PRIMARY,
+    TYPE_DATE_SLOTS,
+    TYPE_GROUPS,
+    FieldLabels,
+)
 from literature.validators import normalize_doi, validate_identifier
 
 State = dict[str, Any]
@@ -271,7 +282,7 @@ class EditorState:
         errors = {}
         for name, messages in form.errors.items():
             own = name in ("type", "citation_key")
-            errors[name if own else f"fields.{name}"] = " ".join(messages)
+            errors[name if own else f"fields.{name}"] = " ".join(map(str, messages))
         return errors
 
     @classmethod
@@ -482,6 +493,97 @@ class EditorState:
             row = row or ItemDate(item=item, date_type=slot)
             row.begin, row.end = begin, end
             row.save()
+
+
+class EditorConfig:
+    """What the editor's script needs to lay any reference type out, as JSON-ready data."""
+
+    @classmethod
+    def build(cls) -> dict[str, Any]:
+        """Return the editor's configuration.
+
+        Every label here is translated for the active language. The wording the script
+        adds around them comes from the page's template, never from here.
+
+        Returns:
+            A dict of plain strings, lists and dicts that ``json_script`` can draw.
+        """
+        return {
+            "typeGroupsForSelect": cls.select_groups(),
+            "fields": {
+                name: {
+                    "label": FieldLabels.label("", name),
+                    "help": FieldLabels.help_text(name),
+                }
+                for name in EditorState.SCALAR_FIELDS
+            },
+            "typeLabels": {
+                item_type: {
+                    name: str(label)
+                    for name, label in FieldLabels.TYPE_LABELS[item_type].items()
+                }
+                for item_type in FieldLabels.TYPE_LABELS
+            },
+            "typePlaceholders": {
+                item_type: {name: str(text) for name, text in texts.items()}
+                for item_type, texts in FieldLabels.TYPE_PLACEHOLDERS.items()
+            },
+            "primary": {
+                item_type: [[list(cell) for cell in row] for row in rows]
+                for item_type, rows in PRIMARY.items()
+            },
+            "typeGroups": {
+                item_type: sorted(TYPE_GROUPS[item_type]) for item_type in TYPE_GROUPS
+            },
+            "groups": {group: list(names) for group, names in GROUPS.items()},
+            "typeDates": {
+                item_type: sorted(str(slot) for slot in slots)
+                for item_type, slots in TYPE_DATE_SLOTS.items()
+            },
+            "typeRoles": {
+                item_type: list(roles)
+                for item_type, roles in FieldLabels.TYPE_ROLES.items()
+            },
+            "types": [
+                {
+                    "value": value,
+                    "label": str(label),
+                    "icon": kinds.icon(value),
+                    "variant": kinds.variant(value),
+                }
+                for value, label in ItemType.choices
+            ],
+            "commonTypes": list(COMMON_TYPES),
+            "roles": [
+                {"value": value, "label": str(label)}
+                for value, label in NameRole.choices
+            ],
+            "dates": [
+                {"value": value, "label": str(DATE_LABELS.get(value, label))}
+                for value, label in DateType.choices
+            ],
+            "identifierTypes": list(IdentifierType.values),
+            "cslKeys": {
+                name: django_field_to_csl_key(name)
+                for name in EditorState.SCALAR_FIELDS
+            },
+            "ownPlace": sorted(OWN_PLACE),
+        }
+
+    @classmethod
+    def select_groups(cls) -> list[dict[str, Any]]:
+        """Return the types for the type select, a group for each kind of work."""
+        groups = []
+        for family, details in kinds.FAMILIES.items():
+            members = [
+                {"value": value, "label": str(type_label)}
+                for value, type_label in sorted(
+                    ItemType.choices, key=lambda choice: str(choice[1])
+                )
+                if kinds.family(value) == family
+            ]
+            groups.append({"label": str(details[0]), "types": members})
+        return groups
 
 
 def csl_state(csl: dict[str, Any]) -> State:

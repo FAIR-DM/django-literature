@@ -5,9 +5,11 @@ import json
 import pytest
 from django.core.exceptions import ValidationError
 
-from literature.choices import DateType, ItemType, NameRole
+from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.models import Item, ItemName, Name
-from literature.ui.editor import EditorState, csl_state
+from literature.ui import kinds
+from literature.ui.editor import EditorConfig, EditorState, csl_state
+from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -516,3 +518,69 @@ class TestEditorStateFromCsl:
     def test_a_record_the_converter_refuses_raises(self):
         with pytest.raises(ValidationError):
             EditorState.from_csl({"id": "x", "type": "spaceship"})
+
+
+class TestEditorConfig:
+    @pytest.fixture(scope="class")
+    def config(self):
+        return EditorConfig.build()
+
+    def test_is_plain_data_a_page_can_hand_to_its_script(self, config):
+        assert json.loads(json.dumps(config)) == config
+
+    def test_offers_every_type_once_in_the_select(self, config):
+        offered = [
+            entry["value"]
+            for group in config["typeGroupsForSelect"]
+            for entry in group["types"]
+        ]
+        assert sorted(offered) == sorted(ItemType.values)
+
+    def test_describes_every_column_the_editor_sets(self, config):
+        assert set(config["fields"]) == set(EditorState.SCALAR_FIELDS)
+        assert set(config["cslKeys"]) == set(EditorState.SCALAR_FIELDS)
+
+    def test_names_the_csl_key_each_column_is_sent_under(self, config):
+        assert config["cslKeys"]["container_title"] == "container-title"
+
+    def test_gives_a_column_the_label_its_type_reads_it_by(self, config):
+        journal = config["typeLabels"][ItemType.ARTICLE_JOURNAL]
+        assert journal["container_title"] == FieldLabels.label(
+            ItemType.ARTICLE_JOURNAL, "container_title"
+        )
+
+    def test_lists_the_roles_of_every_type_with_the_default_first(self, config):
+        assert set(config["typeRoles"]) <= set(ItemType.values)
+        for item_type, roles in config["typeRoles"].items():
+            assert list(roles) == list(FieldLabels.roles_for(item_type))
+
+    def test_describes_each_type_by_an_icon_and_a_variant(self, config):
+        entry = next(
+            entry for entry in config["types"] if entry["value"] == ItemType.BOOK
+        )
+        assert (entry["icon"], entry["variant"]) == (
+            kinds.icon(ItemType.BOOK),
+            kinds.variant(ItemType.BOOK),
+        )
+
+    def test_the_common_types_are_types_the_package_knows(self, config):
+        assert config["commonTypes"] == list(COMMON_TYPES)
+        assert set(COMMON_TYPES) <= set(ItemType.values)
+
+    def test_offers_every_role_date_slot_and_identifier_type(self, config):
+        assert [role["value"] for role in config["roles"]] == list(NameRole.values)
+        assert [slot["value"] for slot in config["dates"]] == list(DateType.values)
+        assert config["identifierTypes"] == list(IdentifierType.values)
+
+    def test_every_field_a_type_shows_up_front_is_a_column(self, config):
+        names = {
+            cell[0]
+            for rows in config["primary"].values()
+            for row in rows
+            for cell in row
+        }
+        assert names <= set(EditorState.SCALAR_FIELDS)
+
+    def test_every_group_holds_columns_the_editor_sets(self, config):
+        grouped = {name for names in config["groups"].values() for name in names}
+        assert grouped - {"type", "citation_key"} <= set(EditorState.SCALAR_FIELDS)
