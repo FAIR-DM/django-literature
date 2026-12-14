@@ -51,7 +51,7 @@ class ReferenceFilterSet(django_filters.FilterSet):
         form = self.form
         form.fields["q"].widget.attrs.update({"placeholder": "Search titles, names, DOIs", "type": "search"})
         for name, holder in (("year_from", "From"), ("year_to", "To")):
-            form.fields[name].widget = forms.NumberInput({"placeholder": holder, "min": 1000, "max": 2100, "class": "w-24"})
+            form.fields[name].widget = forms.NumberInput({"placeholder": holder, "min": 1000, "max": 2100, "class": "flex-1 min-w-0"})
         helper = FormHelper(form)
         helper.form_method = "get"
         # django-mvp's list view points every filter widget at form="filterForm".

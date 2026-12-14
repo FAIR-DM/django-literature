@@ -235,7 +235,7 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   `ReferenceFilterSet`), full-size buttons in line with the search: the search and its button
   joined (`Join` with a `StrictButton`); Type and Language as ticks listing only the values the
   references on the page hold, each with its count; Year as From – To in one joined row (`Join`
-  with `HTML("–")`), placeholders and no labels. Each opens a panel with Apply and Clear. The
+  with `HTML("–")`) stretched to the panel's full width, placeholders and no labels. Each opens a panel with Apply and Clear. The
   journal and publisher pages use the same toolbar, and so do the publications table
   (`table_page.html`, which keeps the chosen column order through a hidden `sort` field,
   `ReferenceTableFilterSet`) and the catalogue's card list (`card_list_page.html`). Both catalogue
@@ -367,6 +367,7 @@ The maintainer's decisions and rejections, dated, as recorded on [issue 213](htt
 - 2026-12-12: The preview bar remembers whether it is open.
 - 2026-12-12: Reference page: no actions menu; Read online, Edit, Copy link and Delete as buttons, a row on a phone. On a wide screen the stack at the top of the sidebar was replaced: Read online heads Find it, Export follows, and Edit, Copy link and Delete sit in a small row at the end.
 - 2026-12-12: Filters: full-size buttons, a joined search, Year as one joined From – To row; Type and Language without Tom Select.
+- 2026-12-14: The Year filter's From – To row fills the full width of its panel.
 - 2026-12-12: The card shows the citation key. "Co-contributors", not "Frequent co-contributors".
 - 2026-12-12: No link across between the journals and publishers indexes.
 - 2026-12-12: Import: "Review import"; counts "new", "flagged", "skipped", "errors", in line and clickable-looking; "N entries" alone; badges New / Skipped beside the tick, the duplicate note hidden once unticked; the alert's buttons at its start.
