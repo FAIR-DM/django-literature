@@ -2,10 +2,13 @@ stop-words.json
 
 Source: https://resource.citationstyles.org/schema/latest/styles/stop-words.json
 Project: https://github.com/citation-style-language/schema
-Licence: MIT, citation-style-language/schema
 
 The file is the list of stop words that the Citation Style Language
 specification names for title case conversion. It is copied unchanged.
+
+MIT License
+
+Copyright (c) 2007-2018 Citation Style Language and contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
