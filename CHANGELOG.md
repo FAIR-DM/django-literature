@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file. The format foll
 - `ItemCreateView` and `ItemUpdateView` take `show_help_text` and `preview_position` (`"footer"` or `"rail"`), as class attributes or `as_view()` arguments.
 - A contributor's name completes from the server as the person types: `literature:item-name-suggestions`, `GET names/?q=`, answers up to ten spellings and never a record's identifier. It needs the add or the change permission.
 - `literature:item-citation-draft`, `POST citation/`, formats a reference that is not saved yet, in the shape `literature:item-citation` answers, for the editor's live citation. It saves nothing and needs the add or the change permission.
+- The editor is built from `c-literature` components, each usable on its own page inside the editor's Alpine component: `editor-section`, `editor-field`, `editor-date`, `editor-contributor-row`, `editor-identifier-row`, `editor-keywords`, `editor-more`, `editor-rail`, `editor-savebar`, `editor-type-tile`, `editor-problems`, `editor-dialogs` and `editor-text`, which holds every sentence the script shows, translated. `literature/item-form.js` registers the Alpine component `literatureEditor`; its `load(state, source)` replaces the whole reference with one produced elsewhere and marks it unsaved.
+- `c-literature.preview-bar` takes four more optional attributes, `draft`, `draft_url`, `cancel_url` and `save_label`, to draw the editor's citation of what is typed so far, with Cancel and Save under it on a phone. Its card is now the component `c-literature.preview-card`, which also draws in the editor's rail.
 
 ### Changed
 
