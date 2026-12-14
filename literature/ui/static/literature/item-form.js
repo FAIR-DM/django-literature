@@ -1039,10 +1039,16 @@
         },
         // A link from the reference page: "#field-page", "#identifier-DOI", "#date-accessed", "#contributors-editor".
         followHash() {
-          const hash = decodeURIComponent(window.location.hash.slice(1));
+          let hash;
+          try {
+            hash = decodeURIComponent(window.location.hash.slice(1));
+          } catch {
+            return;
+          }
           if (!hash || this.mode !== "edit") return;
           if (hash.startsWith("identifier-")) {
             const type = hash.slice(11);
+            if (!this.config.identifierTypes.includes(type)) return;
             let row = this.state.identifiers.find((i) => i.type === type);
             if (!row) {
               this.addIdentifier(type);
@@ -1051,6 +1057,7 @@
             this.$nextTick(() => this.reveal("identifier-" + row.key));
           } else if (hash.startsWith("contributors")) {
             const role = hash.split("-").slice(1).join("-") || "author";
+            if (!this.config.roles.some((known) => known.value === role)) return;
             const row = this.addContributor(role, false);
             this.$nextTick(() => this.reveal("contributor-" + row.key + "-family"));
           } else if (hash.startsWith("date-") || hash.startsWith("field-")) {

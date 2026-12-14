@@ -1265,6 +1265,34 @@ class TestBrowserWhatTheEditPageShows:
 
 
 @in_browser
+class TestBrowserLinkedAnchors:
+    @pytest.mark.parametrize(
+        "fragment", ["contributors-notarole", "identifier-notakind", "%E0%A4%A"]
+    )
+    def test_a_fragment_that_names_nothing_the_page_holds_adds_nothing(
+        self, signed_in, live_server, fragment
+    ):
+        item = ItemFactory(type=ItemType.BOOK)
+        errors = []
+        signed_in.on("pageerror", lambda error: errors.append(str(error)))
+        base = reverse("literature:item-update", args=[item.pk])
+        signed_in.goto(f"{live_server.url}{base}#{fragment}")
+        signed_in.wait_for_selector("[data-editor-form]", state="visible")
+        state = browser_state(signed_in)
+        assert (state["contributors"], state["identifiers"], errors) == ([], [], [])
+
+    def test_a_fragment_that_names_a_role_adds_a_row_for_it(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.BOOK)
+        base = reverse("literature:item-update", args=[item.pk])
+        signed_in.goto(f"{live_server.url}{base}#contributors-editor")
+        signed_in.wait_for_selector("[data-editor-form]", state="visible")
+        roles = [row["role"] for row in browser_state(signed_in)["contributors"]]
+        assert roles == ["editor"]
+
+
+@in_browser
 class TestBrowserLoad:
     def test_load_replaces_the_whole_state_and_marks_it_unsaved(self, editor_page):
         editor_page.fill("#field-title", "Typed by hand")
