@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-14
+
 ### Added
 
 - `literature.ui.mounted.LiteratureApp` declares the catalogue as a django-mvp mounted app, with its own sidebar menu: Publications, Add a reference and Import references. Mount it with `mount("literature/", LiteratureApp())` from `mvp.mounted`, and add its entry to your own menu with `AppMenu.append(literature.menu_item())`. Including `literature.ui.urls` directly still works.
