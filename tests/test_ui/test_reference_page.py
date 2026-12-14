@@ -222,6 +222,10 @@ class TestDetails:
     def test_a_group_with_nothing_in_it_is_left_out(self):
         assert page_for(ItemFactory()).detail_sections == []
 
+    def test_a_long_abstract_starts_folded_and_a_short_one_does_not(self):
+        assert page_for(ItemFactory(abstract="x" * 2000)).abstract_is_long
+        assert not page_for(ItemFactory(abstract="short")).abstract_is_long
+
     def test_keywords_are_split_into_tags(self):
         item = ItemFactory(keyword="heat flow; geothermal, crust")
         assert page_for(item).keywords == ["heat flow", "geothermal", "crust"]

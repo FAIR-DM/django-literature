@@ -25,6 +25,9 @@ from literature.utils import doi_url
 #: How many authors the title block names before it counts the rest.
 BYLINE_NAMES = 8
 
+#: How many characters an abstract runs to before the page folds it, about fifteen lines.
+ABSTRACT_FOLD = 900
+
 #: How many references each related list holds.
 RELATED_LIMIT = 6
 
@@ -301,6 +304,11 @@ class ReferencePage:
             if rows:
                 sections.append({"label": GROUP_LABELS[group], "rows": rows})
         return sections
+
+    @property
+    def abstract_is_long(self):
+        """Return whether the abstract is long enough to start folded."""
+        return len(self.item.abstract) > ABSTRACT_FOLD
 
     @cached_property
     def keywords(self):

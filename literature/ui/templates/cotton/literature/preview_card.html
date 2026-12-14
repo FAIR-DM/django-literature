@@ -22,7 +22,7 @@
      data-in-text="{{ citation.in_text|default_if_none:'' }}"
      data-citation-url="{{ citation_url }}"
      data-style-url="{{ style_url }}"
-     {% if draft %}data-draft-url="{{ draft_url }}"{% endif %}
+     data-draft-url="{% if draft %}{{ draft_url }}{% endif %}"
      data-csrf-token="{{ csrf_token }}"
      data-copied="{% translate '{style} citation copied' %}"
      data-in-text-copied="{% translate 'In-text citation copied' %}">

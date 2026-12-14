@@ -1,4 +1,4 @@
-{% extends "page_view.html" %}
+{% extends "detail_view.html" %}
 {% load i18n static literature_ui %}
 {% block page.title %}{% endblock page.title %}
 {% block page.content %}
@@ -8,8 +8,8 @@
     {# The side column comes first in the markup, so on a phone the cards sit straight under the title. #}
     <aside class="contents lg:flex lg:flex-col lg:gap-5 lg:order-2 lg:sticky lg:top-20" aria-label="{% translate 'Cite and find' %}">
       {% if reference.identifiers or object.citation_key %}
-        <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="find-heading" data-literature-find>
-          <h2 id="find-heading" class="text-base font-semibold leading-tight mb-2">{% translate "Find it" %}</h2>
+        <section class="order-5 rounded-box border border-base-300 bg-base-100 p-4" aria-label="{% translate 'Find it' %}" data-literature-find>
+          <h2 class="text-base font-semibold leading-tight mb-2">{% translate "Find it" %}</h2>
           {% if reference.open_link %}<c-button href="{{ reference.open_link.href }}" target="_blank" rel="noopener" variant="primary" class="hidden lg:flex w-full mb-2" data-literature-read-online><c-icon name="external-link" aria-hidden="true" /> {% translate "Read online" %}</c-button>{% endif %}
           <ul class="flex flex-col divide-y divide-base-300">
             {% for identifier in reference.identifiers %}
@@ -89,7 +89,7 @@
       {% endif %}
 
       {% if object.abstract %}
-        <c-literature.abstract-fold class="order-2" :text="object.abstract" />
+        <c-literature.abstract-fold class="order-2" :body="object.abstract" :long="reference.abstract_is_long" />
       {% elif can_edit %}
         <section class="order-2 rounded-box border border-dashed border-base-300 p-4 text-sm text-base-content/70 flex flex-wrap items-center gap-2 justify-between" data-literature-no-abstract>
           <span>{% translate "No abstract yet." %}</span>
@@ -104,8 +104,8 @@
       {% endif %}
 
       {% if reference.shows_timeline %}
-        <section class="order-6" aria-labelledby="timeline-heading" data-literature-timeline>
-          <h2 id="timeline-heading" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% translate "Timeline" %}</h2>
+        <section class="order-6" aria-label="{% translate 'Timeline' %}" data-literature-timeline>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% translate "Timeline" %}</h2>
           <ol class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
             {% for entry in reference.timeline %}
               <li class="flex sm:flex-col gap-x-3 items-baseline sm:items-start rounded-box bg-base-100 border border-base-300 px-3 py-2 min-w-36">
@@ -118,8 +118,8 @@
       {% endif %}
 
       {% if reference.detail_sections or object.note or object.annote %}
-        <section class="order-7" aria-labelledby="details-heading" data-literature-details>
-          <h2 id="details-heading" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% translate "Details" %}</h2>
+        <section class="order-7" aria-label="{% translate 'Details' %}" data-literature-details>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% translate "Details" %}</h2>
           <div class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300">
             {% for section in reference.detail_sections %}
               <div class="p-4 grid gap-y-2 sm:grid-cols-[12rem_minmax(0,1fr)] gap-x-6">
@@ -141,16 +141,16 @@
       {% endif %}
 
       {% if reference.by_same_authors %}
-        <section class="order-8" aria-labelledby="authors-heading" data-literature-related="authors">
-          <h2 id="authors-heading" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% blocktranslate count count=reference.credits.authors|length %}More by this author{% plural %}More by these authors{% endblocktranslate %}</h2>
+        <section class="order-8" aria-label="{% translate 'Related references by the same authors' %}" data-literature-related="authors">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% blocktranslate count count=reference.credits.authors|length %}More by this author{% plural %}More by these authors{% endblocktranslate %}</h2>
           <div class="flex flex-col gap-3">
             {% for related in reference.by_same_authors %}<c-literature.item-card :item="related" :highlight="reference.credits.author_pks" />{% endfor %}
           </div>
         </section>
       {% endif %}
       {% if reference.in_same_journal %}
-        <section class="order-8" aria-labelledby="journal-heading" data-literature-related="journal">
-          <h2 id="journal-heading" class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% blocktranslate with title=object.container_title %}Also in {{ title }}{% endblocktranslate %}</h2>
+        <section class="order-8" aria-label="{% translate 'Related references from the same journal' %}" data-literature-related="journal">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">{% blocktranslate with title=object.container_title %}Also in {{ title }}{% endblocktranslate %}</h2>
           <div class="flex flex-col gap-3">
             {% for related in reference.in_same_journal %}<c-literature.item-card :item="related" />{% endfor %}
           </div>
