@@ -17,6 +17,11 @@ All notable changes to this project are documented in this file. The format foll
 - The `ui` extra installs citeproc-py and django-object-preferences.
 - The seven citation style files ship under `literature/ui/static/literature/styles/`, unchanged from the Citation Style Language project, under the Creative Commons Attribution-ShareAlike 3.0 licence. The rest of the package stays MIT licensed.
 - The demo's catalogue holds five more references, among them a conference paper with a DOI, a 41-name compilation with an organisation author, a reference with no names, a paper in press and a translated novel, to try the bar against.
+- Adding and editing a reference is one page of six sections, read top to bottom with no tabs: what it is, who made it, where and when it appeared, links and identifiers, abstract and keywords, and more details. Problems are listed above the form, each linking to its field, and everything typed stays. Leaving with unsaved changes asks first, and Ctrl+S saves. Adding starts from tiles for the common types, or from `?type=<value>` in the address. The page needs JavaScript.
+- The editor posts the whole reference as one value, as JSON or as the form field `state`, and `literature.ui.editor.EditorState` reads, checks and saves it in one transaction: `empty()`, `from_item()`, `from_csl()`, `from_post()`, `validate()` and `save()`. `EditorConfig.build()` returns what the page lays any type out by, and `csl_state()` reads a CSL JSON record into the editor without storing anything. [ADR 0041](docs/adr/0041-the-editor-posts-the-whole-reference-as-one-value.md) records the design.
+- `ItemCreateView` and `ItemUpdateView` take `show_help_text` and `preview_position` (`"footer"` or `"rail"`), as class attributes or `as_view()` arguments.
+- A contributor's name completes from the server as the person types: `literature:item-name-suggestions`, `GET names/?q=`, answers up to ten spellings and never a record's identifier. It needs the add or the change permission.
+- `literature:item-citation-draft`, `POST citation/`, formats a reference that is not saved yet, in the shape `literature:item-citation` answers, for the editor's live citation. It saves nothing and needs the add or the change permission.
 
 ### Changed
 
@@ -25,6 +30,10 @@ All notable changes to this project are documented in this file. The format foll
 - Journal and publisher pages. `Journals` and `Publishers` in the catalogue's menu list every journal (the "published in" text of an article type) and publisher with how many references each holds, searchable. `journals/view/?name=...` and `publishers/view/?name=...` show one, matched on its stored text ignoring case: its references as cards with the filter toolbar, and a sidebar with abbreviations and ISSN, reference types, frequent contributors and the publishers or journals it appears with. The journal and the publisher on a reference's page link to them. No model is added.
 - The import pages flag an entry whose DOI or exact title the catalogue already holds. A flagged entry is ticked to be left out, reads Skipped and links to the stored reference; unticking it adds it as a new reference. Confirming says how many were left out. Nothing is merged. `literature.duplicates.find_duplicates` makes the comparison and is public, for a project's own pages. [ADR 0038](docs/adr/0038-an-import-flags-entries-the-catalogue-already-holds.md) replaces ADR 0009.
 - The import start page suggests the format from the file's name (`.bib`, `.bibtex`, `.ris`, `.enw`), always shows it, and lets the reader change it before anything is read. [ADR 0039](docs/adr/0039-the-import-page-suggests-the-format-from-the-files-name.md) replaces ADR 0029.
+- Saving a reference from the editor writes its contributors, identifiers and dates with it in one transaction, and a save that changes nothing leaves every stored value as it was. A date slot the page did not draw keeps its date. The citation key is made from the first author and the year until someone types one.
+- Name completion no longer carries the first 2000 stored names in every page. [ADR 0041](docs/adr/0041-the-editor-posts-the-whole-reference-as-one-value.md) replaces ADR 0032 and ADR 0034, and the mechanism of ADR 0031; its rule that a suggestion is a spelling and never a record stands.
+- `literature.converters.django_field_to_csl_key` is public.
+- The demo's walk creates, corrects and removes a reference, and credits a contributor, dates a reference and identifies one, through the editor's posted value.
 
 ### Changed
 
@@ -36,6 +45,10 @@ All notable changes to this project are documented in this file. The format foll
 ### Removed
 
 - `literature.ui.tables.OutcomeColumn` and `ImportReportTable`, and the `<c-filter>` component: the import report is a list of references, not a table.
+- **Breaking:** `literature.ui.forms.ItemForm` and everything only it used: `NameForm`, `ItemIdentifierForm`, `KeywordsField`, `OpenChoiceField`, `StoredPartialDateField`, `SetPolicedConstraintMixin`, `CreatableSelect`, `CreatableSelectMultiple`, `keyword_choices`, `FORM_FIELDS` and `CONTRIBUTOR_NAMES_DATALIST_ID`. A project that imported `ItemForm` posts the editor's state to `EditorState` instead.
+- **Breaking:** `literature.ui.inlines` (`ContributorFormSet`, `ContributorInline`, `CONTRIBUTOR_INLINES`, `ItemIdentifierFormSet` and `IdentifierInline`) and `literature.ui.formlayout` (`ItemFormLayout`, `DATE_SLOTS`, `date_field_name`, `FIELD_LABELS`, `FIELD_HELP`, `SECTION_ORDER`, `TYPE_CHOICE_GROUPS` and the helpers beside them).
+- **Breaking:** `ItemCreateView` and `ItemUpdateView` are no longer django-mvp create and update views over a `form_class` and `inlines`, and their context no longer holds `form`, `inlines`, `problems` or the `type_groups_json` family. The pages read `editor_state`, `editor_errors`, `editor_config` and the keys [Add and edit form](docs/ui/add-and-edit-form.md) lists. A project that subclassed them to change the form changes the editor's components or `EditorState` instead.
+- `field_group_context`, `form_problems`, `contributor_datalist_context`, `TYPE_GROUPS_JSON`, `TYPE_DATES_JSON`, `TYPE_ROLES_JSON` and `ITEM_INLINES` in `literature.ui.views`, `literature.ui.contributors.stored_contributor_names`, `FieldGroups.groups_holding_values` and `literature.ui.fieldgroups.ROLE_ORDER`, and the tabbed form's templates and scripts, including the contributor-name datalist.
 
 ## [v0.5.0] - 2026-12-14
 
