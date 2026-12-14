@@ -55,18 +55,20 @@ catalogue reopens exactly as it was.
 ## Add, edit and delete references
 
 The catalogue carries an **Add** action, and a reference's page carries **Edit** and **Delete**.
-The form is laid out in four tabs:
+Adding and editing are one page with six sections, top to bottom:
 
-- **Reference**: the type, citation key and title, the sections the chosen type uses, the dates,
-  and the abstract and keywords.
-- **Contributors**: one list per role.
-- **Identifiers**: a DOI, an ISBN, a URL and any other identifier.
-- **More**: notes, an annotation, alternate titles and where the reference was catalogued.
+- **What it is**: the type, the title and the citation key.
+- **Who made it**: the contributors, grouped by role, in credited order.
+- **Where and when it appeared**: the fields the type reads first, and the dates.
+- **Links and identifiers**: a DOI, an ISBN, a URL and any other identifier.
+- **Abstract and keywords**.
+- **More details**: every other field, folded.
 
-Choosing a type shows only the sections, dates and roles that kind of reference usually carries,
-with toggles to show the rest. Nothing is dropped by choosing a narrower type. Why the form works
-this way is explained in [Add and edit form](add-and-edit-form.md#why-the-form-shows-different-fields-for-each-type), and every field is listed in
-[Add and edit form](add-and-edit-form.md).
+Adding starts from tiles for the common types. Choosing a type shows the fields, dates and roles
+that kind of reference usually carries, with a control to show the rest. Nothing is dropped by
+choosing a narrower type. Why the page works this way is explained in
+[Add and edit form](add-and-edit-form.md#why-the-page-shows-different-fields-for-each-type), and
+every part of it is described in [Add and edit form](add-and-edit-form.md).
 
 To import references from a file instead, see
 [Importing a file](import-pages.md).
