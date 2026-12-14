@@ -31,7 +31,8 @@ from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.core.validators import MaxLengthValidator
+from django.db import models, transaction
 from django.forms import modelform_factory
 from django.utils.translation import gettext_lazy as _
 from partial_dates import PartialDate
@@ -381,7 +382,8 @@ class EditorState:
         word = unicodedata.normalize("NFKD", word).encode("ascii", "ignore").decode()
         word = re.sub(r"[^A-Za-z0-9]", "", word.title() if word.isupper() else word)
         year = ((state.get("dates") or {}).get("issued") or {}).get("begin", "")[:4]
-        room = Item._meta.get_field("citation_key").max_length - len(year)
+        limit = cls.column_limit(Item, "citation_key")
+        room = limit - len(year) if limit else None
         return f"{(word or 'ref')[:room]}{year}"
 
     @classmethod
@@ -488,7 +490,20 @@ class EditorState:
         return errors
 
     @classmethod
-    def length_problem(cls, model: type, column: str, value: str) -> str:
+    def column_limit(cls, model: type[models.Model], column: str) -> int | None:
+        """Return how many characters a text column of *model* holds, if it is limited.
+
+        Args:
+            model: The model that stores the value.
+            column: The column's name.
+
+        Returns:
+            The column's ``max_length``, or ``None`` for a column with no limit.
+        """
+        return getattr(model._meta.get_field(column), "max_length", None)
+
+    @classmethod
+    def length_problem(cls, model: type[models.Model], column: str, value: str) -> str:
         """Return what the model says of a value too long for its column, else nothing.
 
         Args:
@@ -499,8 +514,11 @@ class EditorState:
         Returns:
             The message, or an empty string when the value fits.
         """
+        limit = cls.column_limit(model, column)
+        if not limit:
+            return ""
         try:
-            model._meta.get_field(column).run_validators(value)
+            MaxLengthValidator(limit)(value)
         except ValidationError as error:
             return " ".join(error.messages)
         return ""
@@ -818,22 +836,18 @@ class EditorConfig:
             The limits of the columns, of a name's parts, of an identifier and of the
             citation key. A column with no limit is left out.
         """
-        item = Item._meta
+        limit = EditorState.column_limit
         return {
             "fields": {
-                name: item.get_field(name).max_length
+                name: limit(Item, name)
                 for name in EditorState.SCALAR_FIELDS
-                if item.get_field(name).max_length
+                if limit(Item, name)
             },
-            "name": {
-                part: Name._meta.get_field(part).max_length
-                for part in EditorState.NAME_TEXT
-            },
+            "name": {part: limit(Name, part) for part in EditorState.NAME_TEXT},
             "identifier": {
-                column: ItemIdentifier._meta.get_field(column).max_length
-                for column in ("type", "value")
+                column: limit(ItemIdentifier, column) for column in ("type", "value")
             },
-            "citation_key": item.get_field("citation_key").max_length,
+            "citation_key": limit(Item, "citation_key"),
         }
 
     @classmethod
