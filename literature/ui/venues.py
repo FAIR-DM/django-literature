@@ -178,7 +178,8 @@ class FacetsView(View):
         if of in VENUE_KINDS:
             kind = VENUE_KINDS[of]
             return [
-                (name, kind.url(name), count) for name, count in kind.venues_in(items)
+                (name, kind.url(name), count)
+                for name, count in kind.venues_in(items, newest_first=True)
             ]
         raise Http404
 

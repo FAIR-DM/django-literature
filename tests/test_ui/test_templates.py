@@ -746,19 +746,19 @@ class TestImportReportPage:
 
 
 class TestImportCounts:
-    def _preview(self, preview_import):
+    def preview_of_sample(self, preview_import):
         return preview_import("import.ris", "ris", content=IMPORT_RIS_FIXTURE)
 
     @pytest.mark.parametrize("outcome", ["created", "flagged", "skipped", "failed"])
     def test_each_count_is_a_button_that_narrows_the_list(
         self, preview_import, db, outcome
     ):
-        content = self._preview(preview_import).content.decode()
+        content = self.preview_of_sample(preview_import).content.decode()
         assert re.search(rf'<button[^>]+data-count="{outcome}"', content)
 
     def test_the_counts_describe_the_whole_file(self, preview_import, db):
         ItemFactory(title="A Working RIS Reference")
-        response = self._preview(preview_import)
+        response = self.preview_of_sample(preview_import)
         report = response.context["report"]
         assert (report.flagged, report.failed) == (1, 0)
         assert 'data-count="flagged"' in response.content.decode()
@@ -766,7 +766,7 @@ class TestImportCounts:
     def test_an_entry_row_carries_its_outcome_for_the_list_to_filter_on(
         self, preview_import, db
     ):
-        content = self._preview(preview_import).content.decode()
+        content = self.preview_of_sample(preview_import).content.decode()
         assert re.search(r'data-import-row data-outcome="created"', content)
 
 

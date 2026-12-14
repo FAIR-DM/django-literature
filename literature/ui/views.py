@@ -665,7 +665,7 @@ class ItemImportConfirmView(PermissionRequiredMixin, View):
         ]
         if skipped_as_held:
             parts.append(
-                _("%(count)d left out as already in the catalogue")
+                _("%(count)d skipped as possible duplicates")
                 % {"count": skipped_as_held}
             )
         if report.failed:
