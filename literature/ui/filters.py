@@ -4,7 +4,7 @@ import django_filters
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout
 from django import forms
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, Max, OuterRef, Subquery
 from django.utils.translation import get_language_info
 from django.utils.translation import gettext_lazy as _
 from django_filters import fields as filter_fields
@@ -132,7 +132,7 @@ def language_name(code):
         return code
 
 
-def counted(scope, field, label):
+def counted(scope, field, label, *, newest_first=False):
     """Count the values of ``field`` a scope holds, each with how many.
 
     Counts distinct references: a scope reached through a contributor joins one row
@@ -142,22 +142,31 @@ def counted(scope, field, label):
         scope: The ``Item`` queryset the page lists.
         field: The ``Item`` field to count.
         label: Turns a stored value into the words that name it.
+        newest_first: Break ties by the newest reference holding the value, not by its
+            name.
 
     Returns:
-        ``(value, "Name (n)")`` pairs, most held first and alphabetical among ties.
+        ``(value, "Name (n)")`` pairs, most held first.
     """
     rows = (
         Item.objects.filter(pk__in=scope.order_by().values("pk"))
         .exclude(**{field: ""})
         .order_by()
         .values(field)
-        .annotate(held=Count("pk"))
+        .annotate(held=Count("pk"), newest=Max("created"))
     )
     ranked = sorted(
-        ((row[field], str(label(row[field])), row["held"]) for row in rows),
-        key=lambda entry: (-entry[2], entry[1]),
+        (
+            (row[field], str(label(row[field])), row["held"], row["newest"])
+            for row in rows
+        ),
+        key=lambda entry: (
+            -entry[2],
+            -entry[3].timestamp() if newest_first else 0,
+            entry[1],
+        ),
     )
-    return [(value, f"{name} ({held})") for value, name, held in ranked]
+    return [(value, f"{name} ({held})") for value, name, held, newest in ranked]
 
 
 class ItemFilterSet(django_filters.FilterSet):
@@ -190,7 +199,7 @@ class ItemFilterSet(django_filters.FilterSet):
             self.queryset, "type", lambda value: types.get(value, value)
         )
         self.filters["language"].extra["choices"] = counted(
-            self.queryset, "language", language_name
+            self.queryset, "language", language_name, newest_first=True
         )
         self.form.helper = self.toolbar()
 
