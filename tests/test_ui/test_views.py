@@ -5,22 +5,28 @@ import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urljoin
 
 import pytest
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.forms import MultiWidget
 from django.template.loader import get_template
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import literature
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.converters import from_csl_json, to_csl_json
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
+from literature.ui.citations import STYLES, CitationFormatter
+from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import FieldGroups
 from literature.ui.formlayout import SECTION_ORDER
 from literature.ui.staging import StagedUpload
@@ -67,19 +73,8 @@ ER  -
 #: What each list page costs in queries, whatever the number of rows it shows.
 CARD_LIST_QUERIES = 12
 TABLE_QUERIES = 10
-CONTRIBUTOR_PAGE_QUERIES = 11
+CONTRIBUTOR_PAGE_QUERIES = 20
 AUTOCOMPLETE_QUERIES = 6
-
-
-def toolbar_field(response, name):
-    """Return the toolbar's entry for the filter ``name``."""
-    (field,) = [f for f in response.context["toolbar_fields"] if f["name"] == name]
-    return field
-
-
-def toolbar_field_names(response):
-    """Return the names of the filters the toolbar draws."""
-    return [field["name"] for field in response.context["toolbar_fields"]]
 
 
 def rendered_page_link(content, page_number):
@@ -259,7 +254,7 @@ class TestItemListView:
         content = response.content.decode()
         assert "Everything2026" in content
         assert "2020" in content
-        assert str(item_name.name) in content
+        assert item_name.name.family in content
 
     def test_query_count_does_not_grow_with_row_count(
         self, client, add_items, django_assert_num_queries
@@ -413,7 +408,7 @@ class TestBothPresentationsReturnTheSameReferences:
             {"type": ItemType.BOOK},
             {"q": "darwin"},
             {"language": "en"},
-            {"issued_year": 2020},
+            {"year_from": 2020, "year_to": 2020},
             {"q": "whale", "type": ItemType.BOOK},
         ],
         ids=[
@@ -421,7 +416,7 @@ class TestBothPresentationsReturnTheSameReferences:
             "type",
             "search-by-contributor",
             "language",
-            "issued_year",
+            "year-range",
             "search-and-filter",
         ],
     )
@@ -511,20 +506,12 @@ class TestItemTableView:
         assert response.status_code == 200
 
     def test_carries_search_and_every_filter_in_its_toolbar(self, client, db):
-        # Asserted against the rendered page and closed in both directions, so
-        # an upstream default widening the action surface is still caught.
+        # Asserted against the rendered page, so a filter the layout forgot is caught.
         item = ItemFactory(language="en")
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
-        response = client.get(reverse("literature:item-list"))
-        content = response.content.decode()
-        assert [field["name"] for field in response.context["toolbar_fields"]] == [
-            "q",
-            "type",
-            "issued_year",
-            "language",
-        ]
-        assert response.context["panel_fields"] == []
-        assert 'name="q"' in content  # the search box's own input name
+        content = client.get(reverse("literature:item-list")).content.decode()
+        for name in ("q", "type", "year_from", "year_to", "language"):
+            assert f'name="{name}"' in content
         assert f'href="{reverse("literature:item-create")}"' in content
         assert f'href="{reverse("literature:item-import")}"' in content
         # No column-chooser ships in either django-tables2 or django-mvp
@@ -537,7 +524,7 @@ class TestItemTableView:
         content = client.get(
             reverse("literature:item-list"), {"sort": "-citation_key"}
         ).content.decode()
-        form_start = content.index('<form id="filterForm"')
+        form_start = content.rindex("<form", 0, content.index('id="filterForm"'))
         form_end = content.index("</form>", form_start)
         assert re.search(
             r'<input[^>]+name="sort"[^>]+value="-citation_key"',
@@ -565,7 +552,7 @@ class TestItemTableView:
         # search box with nothing to submit it.
         ItemFactory()
         content = client.get(reverse("literature:item-list")).content.decode()
-        form_start = content.index('<form id="filterForm"')
+        form_start = content.rindex("<form", 0, content.index('id="filterForm"'))
         form_end = content.index("</form>", form_start)
         assert 'name="q"' in content[form_start:form_end]
 
@@ -629,6 +616,7 @@ class TestCatalogueImportAction:
     def test_the_table_catalogue_still_renders_search_filter_and_create(
         self, client, db
     ):
+        ItemFactory()
         content = client.get(reverse("literature:item-list")).content.decode()
         assert 'name="q"' in content
         assert 'name="type"' in content
@@ -642,7 +630,7 @@ class TestCatalogueImportAction:
         ItemFactory()
         content = client.get(reverse("item-list-cards")).content.decode()
         assert 'name="q"' in content
-        assert 'id="filters"' in content
+        assert 'name="type"' in content
         assert f'href="{reverse("literature:item-create")}"' in content
 
 
@@ -822,13 +810,12 @@ class TestCatalogueFilters:
     ):
         # Read from the filter control, not a row's type cell, which would
         # pass even if the control's own choices broke.
+        ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         response = client.get(reverse("literature:item-list"))
-        type_field = toolbar_field(response, "type")
-        assert (
-            ItemType.ARTICLE_JOURNAL.value,
-            str(ItemType.ARTICLE_JOURNAL.label),
-            False,
-        ) in type_field["choices"]
+        choices = response.context["filter"].filters["type"].extra["choices"]
+        assert choices == [
+            (ItemType.ARTICLE_JOURNAL.value, f"{ItemType.ARTICLE_JOURNAL.label} (1)")
+        ]
 
     def test_a_reference_crediting_the_same_contributor_in_two_roles_is_returned_once(
         self, client, db
@@ -845,34 +832,36 @@ class TestCatalogueFilters:
         ]
         assert len(matches) == 1
 
-    def test_issued_year_narrows_on_a_year_only_stored_date(self, client, db):
+    def test_the_year_range_narrows_on_a_year_only_stored_date(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
         other = ItemFactory()
         ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2020}
+            reverse("literature:item-list"), {"year_from": 2020, "year_to": 2020}
         ).content.decode()
         assert item.citation_key in content
         assert other.citation_key not in content
 
-    def test_issued_year_narrows_on_a_range_beginning_that_year(self, client, db):
+    def test_the_year_range_narrows_on_a_range_beginning_that_year(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2019", end="2021")
         other = ItemFactory()
         ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2019}
+            reverse("literature:item-list"), {"year_from": 2019, "year_to": 2019}
         ).content.decode()
         assert item.citation_key in content
         assert other.citation_key not in content
 
-    def test_issued_year_excludes_a_reference_carrying_no_issued_date(self, client, db):
+    def test_the_year_range_excludes_a_reference_carrying_no_issued_date(
+        self, client, db
+    ):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
         undated = ItemFactory()
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2020}
+            reverse("literature:item-list"), {"year_from": 2020, "year_to": 2020}
         ).content.decode()
         assert item.citation_key in content
         assert undated.citation_key not in content
@@ -889,45 +878,26 @@ class TestCatalogueFilters:
     def test_language_choices_offer_only_values_the_catalogue_holds(self, client, db):
         ItemFactory(language="en")
         response = client.get(reverse("literature:item-list"))
-        assert toolbar_field(response, "language")["choices"] == [("en", "en", False)]
-
-    def test_year_choices_offer_the_issued_years_held_newest_first(self, client, db):
-        for begin in ("2019", "2021"):
-            ItemDateFactory(item=ItemFactory(), date_type=DateType.ISSUED, begin=begin)
-        response = client.get(reverse("literature:item-list"))
-        assert [
-            key
-            for key, _label, _chosen in toolbar_field(response, "issued_year")[
-                "choices"
-            ]
-        ] == [
-            "2021",
-            "2019",
-        ]
+        choices = response.context["filter"].filters["language"].extra["choices"]
+        assert [choice[0] for choice in choices] == ["en"]
 
     def test_language_is_left_out_of_the_toolbar_when_no_reference_records_one(
         self, client, db
     ):
         ItemFactory(language="")
-        response = client.get(reverse("literature:item-list"))
-        assert "language" not in toolbar_field_names(response)
+        content = client.get(reverse("literature:item-list")).content.decode()
+        assert 'name="language"' not in content
 
     def test_language_is_in_the_toolbar_once_a_reference_records_one(self, client, db):
         ItemFactory(language="de")
-        response = client.get(reverse("literature:item-list"))
-        assert "language" in toolbar_field_names(response)
+        content = client.get(reverse("literature:item-list")).content.decode()
+        assert 'name="language"' in content
 
-    def test_year_is_left_out_of_the_toolbar_when_no_reference_has_an_issued_date(
-        self, client, db
-    ):
-        ItemDateFactory(item=ItemFactory(), date_type=DateType.ACCESSED, begin="2020")
-        response = client.get(reverse("literature:item-list"))
-        assert "issued_year" not in toolbar_field_names(response)
-
-    def test_type_stays_in_the_toolbar_over_an_empty_catalogue(self, client, db):
-        # Its choices are the fixed item types, never what the catalogue holds.
-        response = client.get(reverse("literature:item-list"), {"q": "nothing"})
-        assert "type" in toolbar_field_names(response)
+    def test_type_is_left_out_of_the_toolbar_over_an_empty_catalogue(self, client, db):
+        content = client.get(
+            reverse("literature:item-list"), {"q": "nothing"}
+        ).content.decode()
+        assert 'name="type"' not in content
 
 
 class TestCatalogueFilterComposition:
@@ -985,7 +955,11 @@ class TestCatalogueFilterComposition:
         ItemDateFactory(item=article_2020, date_type=DateType.ISSUED, begin="2020")
         content = client.get(
             reverse("literature:item-list"),
-            {"type": [ItemType.ARTICLE_JOURNAL, ItemType.CHAPTER], "issued_year": 2019},
+            {
+                "type": [ItemType.ARTICLE_JOURNAL, ItemType.CHAPTER],
+                "year_from": 2019,
+                "year_to": 2019,
+            },
         ).content.decode()
         assert article_2019.citation_key in content
         assert chapter_2019.citation_key in content
@@ -1011,13 +985,6 @@ class TestCatalogueFilterVisibility:
             reverse("item-list-cards"), {"type": ItemType.BOOK, "language": "en"}
         )
         assert response.context["applied_filter_count"] == 2
-
-    def test_a_search_term_is_drawn_as_the_search_box_not_as_a_filter(self, client, db):
-        # django-mvp keeps the search box off the Filters button's count because
-        # the toolbar entry says it is a search.
-        ItemFactory(title="Whale Migration Patterns")
-        response = client.get(reverse("item-list-cards"), {"q": "whale"})
-        assert toolbar_field(response, "q")["kind"] == "search"
 
     def test_the_chosen_value_stays_selected_on_the_rendered_control(self, client, db):
         ItemFactory(type=ItemType.BOOK)
@@ -1067,7 +1034,7 @@ class TestCatalogueFilterVisibility:
 class TestCatalogueFilterValidation:
     def test_a_valid_value_no_reference_has_matches_nothing(self, client, db):
         ItemFactory(language="en")
-        response = client.get(reverse("literature:item-list"), {"issued_year": 1999})
+        response = client.get(reverse("literature:item-list"), {"year_from": 3000})
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 0
 
@@ -1076,7 +1043,7 @@ class TestCatalogueFilterValidation:
         # alone, so the list is never emptied by a stale bookmark.
         ItemFactory()
         response = client.get(
-            reverse("literature:item-list"), {"issued_year": "notanumber"}
+            reverse("literature:item-list"), {"year_from": "notanumber"}
         )
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 1
@@ -1086,7 +1053,7 @@ class TestCatalogueFilterValidation:
         self, client, db, year
     ):
         ItemFactory()
-        response = client.get(reverse("literature:item-list"), {"issued_year": year})
+        response = client.get(reverse("literature:item-list"), {"year_from": year})
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 1
 
@@ -1095,7 +1062,7 @@ class TestCatalogueFilterValidation:
         ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         response = client.get(
             reverse("literature:item-list"),
-            {"type": ItemType.BOOK, "issued_year": "notanumber"},
+            {"type": ItemType.BOOK, "year_from": "notanumber"},
         )
         assert [row.record for row in response.context["table"].page.object_list] == [
             kept
@@ -2029,8 +1996,7 @@ class TestItemImportView:
         response = client.get(reverse("literature:item-import"))
         assert response.status_code == 200
         content = response.content.decode()
-        assert "<select" in content
-        assert 'name="format"' in content
+        assert re.search(r'<input[^>]+name="format"[^>]+value="bibtex"', content)
         assert 'type="file"' in content
 
     def test_a_valid_bibtex_upload_creates_the_reference_and_responds_with_the_report(
@@ -2420,6 +2386,126 @@ class TestItemImportConfirm:
         assert Item.objects.count() == 1
         client.post(reverse("literature:item-import-confirm"), fields, follow=True)
         assert Item.objects.count() == 1
+
+
+SAMPLE_BIB = (
+    "@article{one, title={A First Held Reference}, doi={10.1000/one}, year={2020}}\n"
+    "@article{two, title={A Second Held Reference}, doi={10.1000/two}, year={2021}}\n"
+    "@article{three, title={A Third Fresh Reference}, "
+    "doi={10.1000/three}, year={2022}}\n"
+)
+
+
+class TestItemImportFlagsHeldEntries:
+    @staticmethod
+    def hold(doi=None, title=None):
+        """Store a reference the sample file's entry would duplicate."""
+        item = ItemFactory(**({"title": title} if title else {}))
+        if doi:
+            ItemIdentifierFactory(item=item, type=IdentifierType.DOI, value=doi)
+        return item
+
+    def test_the_preview_flags_the_entries_whose_doi_or_title_the_catalogue_holds(
+        self, preview_import, db
+    ):
+        by_doi = self.hold(doi="10.1000/one")
+        by_title = self.hold(title="A Second Held Reference")
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert [row.duplicate_of for row in report.rows] == [by_doi, by_title, None]
+
+    def test_every_flagged_entry_starts_ticked_to_be_left_out(self, preview_import, db):
+        self.hold(doi="10.1000/one")
+        context = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context
+        assert context["flagged_positions"] == ["0"]
+
+    def test_a_preview_of_a_file_the_catalogue_holds_none_of_flags_nothing(
+        self, preview_import, db
+    ):
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert report.flagged == 0
+
+    def test_confirming_leaves_out_the_entries_ticked_and_adds_the_rest(
+        self, client, preview_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        preview = preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        preview_id = client.session["literature_import_preview"]
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": preview_id, "skip": ["0"]},
+        )
+        assert set(Item.objects.values_list("citation_key", flat=True)) >= {
+            "two",
+            "three",
+        }
+        assert not Item.objects.filter(citation_key="one").exists()
+        assert preview.context["report"].created == 3
+
+    def test_an_entry_unticked_is_added_as_a_new_reference_and_nothing_is_merged(
+        self, client, preview_import, db
+    ):
+        held = self.hold(doi="10.1000/one")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": client.session["literature_import_preview"]},
+        )
+        added = Item.objects.get(citation_key="one")
+        assert added.pk != held.pk
+        held.refresh_from_db()
+        assert held.item_identifiers.count() == 1
+
+    def test_the_message_says_how_many_were_left_out(self, client, preview_import, db):
+        self.hold(doi="10.1000/one")
+        self.hold(doi="10.1000/two")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        response = client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["0", "1"],
+            },
+            follow=True,
+        )
+        (message,) = get_messages(response.wsgi_request)
+        assert message.level == messages.SUCCESS
+        assert "1" in str(message)
+        assert "2" in str(message)
+
+    def test_a_position_the_file_does_not_hold_leaves_nothing_out(
+        self, client, preview_import, db
+    ):
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["99", "not-a-position"],
+            },
+        )
+        assert Item.objects.count() == 3
+
+    def test_an_import_without_a_preview_flags_nothing_and_links_what_it_made(
+        self, stage_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        response = stage_import(
+            "held.bib", "bibtex", content=SAMPLE_BIB, skip_preview="on"
+        )
+        report = response.context["report"]
+        assert report.flagged == 0
+        assert all(row.item_url for row in report.rows)
+        assert report.rows[0].summary.title == "A First Held Reference"
+
+    def test_the_start_page_offers_the_format_each_file_name_suggests(self, client, db):
+        response = client.get(reverse("literature:item-import"))
+        suggestions = json.loads(response.context["format_extensions"])
+        assert suggestions[".bib"] == "bibtex"
+        assert suggestions[".ris"] == "ris"
 
 
 class TestItemImportSkipPreview:
@@ -2861,19 +2947,41 @@ class TestItemDeleteView:
         assert response.status_code == 404
 
 
+class TestReferencePageVenueLinks:
+    def test_the_journal_links_to_the_journal_page(self, client, db):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
+        response = client.get(item.get_absolute_url())
+        expected = reverse("literature:journal-detail") + "?name=Nature"
+        assert f'href="{expected}"' in response.content.decode()
+
+    def test_the_publisher_links_to_the_publisher_page(self, client, db):
+        item = ItemFactory(
+            type=ItemType.BOOK, publisher="Wiley", publisher_place="Oxford"
+        )
+        response = client.get(item.get_absolute_url())
+        content = response.content.decode()
+        expected = reverse("literature:publisher-detail") + "?name=Wiley"
+        assert f'href="{expected}"' in content
+        assert "Oxford" in content
+
+    def test_the_title_of_a_book_a_chapter_sits_in_is_not_a_journal(self, client, db):
+        item = ItemFactory(type=ItemType.CHAPTER, container_title="Handbook")
+        response = client.get(item.get_absolute_url())
+        assert reverse("literature:journal-detail") not in response.content.decode()
+
+
 class TestContributorDetailView:
-    def test_renders_neither_a_search_box_nor_a_filter_button(self, client, db):
-        # ItemListView's own base class change
-        # would otherwise hand this page a search box and four filters,
-        # since it used to subclass ItemListView directly.
+    def test_renders_the_search_box_and_the_filters(self, client, db):
         contributor = NameFactory()
+        item = ItemFactory(language="en")
+        ItemNameFactory(item=item, name=contributor)
         response = client.get(
             reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
         )
         assert response.status_code == 200
         content = response.content.decode()
-        assert 'name="q"' not in content
-        assert 'id="filters"' not in content
+        for name in ("q", "type", "year_from", "year_to", "language"):
+            assert f'name="{name}"' in content
 
     def test_lists_the_items_the_contributor_is_credited_on(self, client, db):
         contributor = NameFactory()
@@ -2903,10 +3011,136 @@ class TestContributorDetailView:
         content = response.content.decode()
 
         assert "Jointly Written Work" in content
-        assert str(coauthor) in content
+        assert coauthor.family in content
         assert "rowe2021joint" in content
         assert "2021" in content
         assert str(item.get_type_display()) in content
+
+    def test_the_filters_narrow_the_contributors_references_only(self, client, db):
+        contributor = NameFactory()
+        book = ItemFactory(type=ItemType.BOOK)
+        article = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        ItemNameFactory(item=book, name=contributor)
+        ItemNameFactory(item=article, name=contributor)
+        ItemFactory(type=ItemType.BOOK)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk}),
+            {"type": ItemType.BOOK},
+        )
+        assert [item.pk for item in response.context["object_list"]] == [book.pk]
+
+    def test_the_type_filter_offers_only_what_this_contributor_holds(self, client, db):
+        contributor = NameFactory()
+        ItemNameFactory(item=ItemFactory(type=ItemType.BOOK), name=contributor)
+        ItemFactory(type=ItemType.THESIS)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        choices = response.context["filter"].filters["type"].extra["choices"]
+        assert [choice[0] for choice in choices] == [ItemType.BOOK]
+
+    def test_the_sidebar_counts_the_references_by_role_and_by_type(self, client, db):
+        contributor = NameFactory()
+        book = ItemFactory(type=ItemType.BOOK)
+        ItemNameFactory(item=book, name=contributor, role=NameRole.AUTHOR)
+        ItemNameFactory(item=book, name=contributor, role=NameRole.EDITOR)
+        thesis = ItemFactory(type=ItemType.THESIS)
+        ItemNameFactory(item=thesis, name=contributor, role=NameRole.AUTHOR)
+        ItemDateFactory(item=book, date_type=DateType.ISSUED, begin="2018")
+        ItemDateFactory(item=thesis, date_type=DateType.ISSUED, begin="2022")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        context = response.context
+        assert [(r["label"], r["count"]) for r in context["credited_as"]] == [
+            (NameRole.AUTHOR.label, 2),
+            (NameRole.EDITOR.label, 1),
+        ]
+        assert [t["count"] for t in context["summary"]["types"]] == [1, 1]
+        assert (context["summary"]["first_year"], context["summary"]["last_year"]) == (
+            2018,
+            2022,
+        )
+
+    def test_a_role_other_than_author_is_named_on_the_card(self, client, db):
+        contributor = NameFactory()
+        item = ItemFactory()
+        ItemNameFactory(item=item, name=contributor, role=NameRole.EDITOR)
+        other = ItemFactory()
+        ItemNameFactory(item=other, name=contributor, role=NameRole.AUTHOR)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        roles = {i.pk: i.highlighted_roles for i in response.context["object_list"]}
+        assert roles == {item.pk: [str(NameRole.EDITOR.label)], other.pk: []}
+
+    def test_the_contributor_is_in_bold_on_every_card(self, client, db):
+        contributor = NameFactory()
+        item = ItemFactory()
+        ItemNameFactory(item=item, name=contributor)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        (listed,) = response.context["object_list"]
+        assert listed.highlighted_name_pks == [contributor.pk]
+
+    def test_an_organisation_is_marked_as_one(self, client, db):
+        organisation = NameFactory(family="", given="", literal="World Bank")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": organisation.pk})
+        )
+        assert response.context["is_organisation"] is True
+        assert response.context["view"].get_page_title() == "World Bank"
+
+    def test_a_person_is_headed_by_their_initials(self, client, db):
+        person = NameFactory(family="Vaswani", given="Ashish")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": person.pk})
+        )
+        assert response.context["initials"] == "AV"
+        assert response.context["is_organisation"] is False
+
+    def test_a_name_spelled_alike_is_counted_and_never_merged_by_default(
+        self, client, db
+    ):
+        first = NameFactory(family="Smith", given="J")
+        second = NameFactory(family="Smith", given="J")
+        mine, theirs = ItemFactory(), ItemFactory()
+        ItemNameFactory(item=mine, name=first)
+        ItemNameFactory(item=theirs, name=second)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk})
+        )
+        assert response.context["same_spelling_count"] == 1
+        assert response.context["including_same"] is False
+        assert [i.pk for i in response.context["object_list"]] == [mine.pk]
+
+    def test_the_references_of_a_name_spelled_alike_are_included_on_request(
+        self, client, db
+    ):
+        first = NameFactory(family="Smith", given="J")
+        second = NameFactory(family="smith", given="j")
+        NameFactory(family="Smith", given="K")
+        mine, theirs = ItemFactory(), ItemFactory()
+        ItemNameFactory(item=mine, name=first)
+        ItemNameFactory(item=theirs, name=second)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk}),
+            {"same": "1"},
+        )
+        assert {i.pk for i in response.context["object_list"]} == {mine.pk, theirs.pk}
+        assert response.context["same_spelling_count"] == 1
+        assert 'name="same"' in response.content.decode()
+
+    def test_a_record_spelled_alike_is_matched_by_an_organisations_literal(
+        self, client, db
+    ):
+        first = NameFactory(family="", given="", literal="World Bank")
+        NameFactory(family="", given="", literal="world bank")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk})
+        )
+        assert response.context["same_spelling_count"] == 1
 
     def test_breadcrumb_links_to_the_catalogue_by_its_resolved_url(self, client, db):
         # The model-derived crud_views entry would be 'name-list', a route
@@ -3520,3 +3754,437 @@ class TestReferenceAutocompleteView:
         )
 
         assert len(response.json()["results"]) == SEARCH_LIMIT
+
+
+def credit(item, count):
+    """Credit *count* more authors on *item*, each a name of their own."""
+    start = item.item_names.count()
+    for order in range(start, start + count):
+        ItemNameFactory(item=item, order=order)
+
+
+class TestItemCitationView:
+    def test_answers_the_json_shape_to_an_anonymous_client(self, db):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "ieee"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert set(body) == {
+            "style",
+            "html",
+            "text",
+            "in_text",
+            "in_text_html",
+            "drawn",
+        }
+        assert body["style"] == "ieee"
+        assert body["drawn"] is True
+        assert "Whales" in body["text"]
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, db):
+        item = ItemFactory()
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        assert Client().get(url, {"style": "bogus"}).status_code == 400
+        assert Client().get(url).status_code == 400
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-citation", kwargs={"pk": 999999})
+        assert Client().get(url, {"style": "apa"}).status_code == 404
+
+    def test_a_reference_no_style_draws_answers_drawn_false_with_empty_text(
+        self, db, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "literature.ui.views.CitationFormatter.format", lambda *args, **kw: None
+        )
+        item = ItemFactory()
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "apa"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert body["drawn"] is False
+        assert body["text"] == ""
+        assert body["html"] == ""
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        credit(item, 1)
+        client = Client()
+        client.get(url, {"style": "apa"})
+        with CaptureQueriesContext(connection) as one:
+            client.get(url, {"style": "apa"})
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url, {"style": "apa"})
+
+
+class TestCitationStyleView:
+    url = "literature:citation-style"
+
+    def test_stores_the_style_for_a_signed_in_client_and_the_page_carries_it(
+        self, client
+    ):
+        item = ItemFactory()
+        response = client.post(reverse(self.url), {"style": "nature"})
+        page = client.get(item.get_absolute_url())
+        assert response.status_code == 204
+        assert page.context["style"] == "nature"
+
+    def test_the_page_starts_in_apa(self, client):
+        page = client.get(ItemFactory().get_absolute_url())
+        assert page.context["style"] == "apa"
+        assert page.context["styles"] == STYLES
+
+    def test_stores_nothing_for_an_anonymous_client(self, db):
+        before = dict(get_user_model().objects.values_list("pk", "preferences"))
+        response = Client().post(reverse(self.url), {"style": "nature"})
+        after = dict(get_user_model().objects.values_list("pk", "preferences"))
+        assert response.status_code == 204
+        assert before == after
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, client):
+        for data in ({"style": "bogus"}, {}):
+            assert client.post(reverse(self.url), data).status_code == 400
+
+    def test_refuses_a_post_without_a_csrf_token(self, editor):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        response = client.post(reverse(self.url), {"style": "nature"})
+        assert response.status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(self.url)).status_code == 405
+
+
+class TestItemDetailViewQueries:
+    def test_query_count_does_not_grow_with_contributors(
+        self, client, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        url = item.get_absolute_url()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class BarPage(HTMLParser):
+    """The elements a browser draws, each as ``(tag, attributes, text)``.
+
+    What sits inside a ``<template>`` is not drawn until a script clones it, so it
+    is left out.
+    """
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.stack = []
+        self.templates = 0
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        if self.templates:
+            self.templates += tag == "template"
+            return
+        element = [tag, dict(attrs), ""]
+        self.elements.append(element)
+        if tag not in ("br", "img", "input", "link", "meta", "source"):
+            self.stack.append(element)
+        self.templates += tag == "template"
+
+    def handle_endtag(self, tag):
+        if self.templates:
+            self.templates -= tag == "template"
+            if self.templates:
+                return
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+    def handle_data(self, data):
+        for element in self.stack:
+            element[2] += data
+
+    def find(self, attribute):
+        """Return the elements that carry *attribute*."""
+        return [element for element in self.elements if attribute in element[1]]
+
+
+def get_bar_page(client, item):
+    response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+    content = response.content.decode()
+    return response, content, BarPage(content)
+
+
+def drawn_in(item, style):
+    return CitationFormatter().format(to_csl_json(item), style)
+
+
+class TestTheCitationArrivesDrawn:
+    def test_an_anonymous_reader_gets_the_citation_and_in_text_form_in_apa(
+        self, anonymous_client, item
+    ):
+        _, content, _ = get_bar_page(anonymous_client, item)
+        citation = drawn_in(item, "apa")
+        assert citation.html in content
+        assert citation.in_text_html in content
+
+    def test_a_signed_in_reader_gets_the_stored_style(self, client, editor, item):
+        editor.preferences.change("citation", style="ieee")
+        editor.preferences.save()
+        response, content, _ = get_bar_page(client, item)
+        citation = drawn_in(item, "ieee")
+        assert response.context["style"] == "ieee"
+        assert citation.html in content
+        assert citation.html != drawn_in(item, "apa").html
+
+    def test_a_reader_without_a_stored_style_is_not_shown_another_readers(
+        self, reader_client, item
+    ):
+        other = UserFactory()
+        other.preferences.change("citation", style="nature")
+        other.preferences.save()
+        response, _, _ = get_bar_page(reader_client, item)
+        assert response.context["style"] == "apa"
+
+    def test_the_select_offers_the_seven_styles_in_order_with_the_current_chosen(
+        self, client, editor, item
+    ):
+        editor.preferences.change("citation", style="harvard-cite-them-right")
+        editor.preferences.save()
+        page = get_bar_page(client, item)[2]
+        select = page.find("data-literature-style")[0]
+        options = [e for e in page.elements if e[0] == "option"]
+        assert select[0] == "select"
+        assert [e[1]["value"] for e in options] == [value for value, _ in STYLES]
+        assert [e[1]["value"] for e in options if "selected" in e[1]] == [
+            "harvard-cite-them-right"
+        ]
+
+    def test_the_bar_names_where_to_ask_for_a_style_and_where_to_save_it(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert bar["data-citation-url"] == reverse(
+            "literature:item-citation", kwargs={"pk": item.pk}
+        )
+        assert bar["data-style-url"] == reverse("literature:citation-style")
+        assert bar["data-csrf-token"]
+
+    def test_a_title_holding_a_script_tag_is_text_in_the_page(self, client, db):
+        item = ItemFactory(title="<script>alert(1)</script>")
+        _, content, _ = get_bar_page(client, item)
+        assert "<script>alert(1)" not in content
+
+
+class TestWhatTheBarOffersToCopy:
+    def test_a_style_with_no_in_text_form_offers_nothing_to_copy_for_it(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_style_with_no_in_text_form_leaves_the_in_text_attributes_empty(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        (bar,) = page.find("data-literature-preview-bar")
+        assert bar[1]["data-in-text"] == ""
+        assert bar[1]["data-in-text-html"] == ""
+
+    def test_a_reference_no_style_can_draw_is_reported_with_nothing_to_copy(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "format", return_value=None):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_reference_the_formatter_raises_on_is_reported_not_a_server_error(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "run", side_effect=TypeError("x")):
+            response, _, page = get_bar_page(client, item)
+        assert response.status_code == 200
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+
+    def test_a_drawn_reference_carries_no_failure_text(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        assert not page.find("data-literature-failed")
+
+    def test_each_copy_button_has_an_accessible_name(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        for attribute in ("data-literature-copy-entry", "data-literature-copy-in-text"):
+            button = page.find(attribute)[0]
+            assert button[0] == "button"
+            assert button[1].get("aria-label") or button[2].strip()
+
+
+class TestTheBarsPlaceOnThePage:
+    def test_the_header_is_a_named_button_that_says_whether_the_bar_is_open(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        header = page.find("data-literature-toggle")[0]
+        assert header[1]["role"] == "button"
+        assert header[1]["tabindex"] == "0"
+        assert header[1]["aria-expanded"] in ("true", "false")
+        name = header[2]
+        for option in (e for e in page.elements if e[0] == "option"):
+            name = name.replace(option[2], "", 1)
+        assert name.strip()
+
+    def test_the_bar_is_the_only_footer_and_sits_in_it(self, client, item):
+        _, content, page = get_bar_page(client, item)
+        footers = [e for e in page.elements if e[0] == "footer"]
+        assert len(footers) == 1
+        assert content.index("<footer") < content.index("data-literature-preview-bar")
+        assert content.index("data-literature-preview-bar") < content.index("</footer>")
+
+    def test_confirmations_are_read_out_politely(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        region = page.find("data-literature-toasts")[0]
+        assert region[1]["aria-live"] == "polite"
+
+    def test_the_script_is_on_the_page(self, client, item):
+        _, content, _ = get_bar_page(client, item)
+        assert "literature/citation.js" in content
+
+
+SCRIPT = Path(literature.__file__).parent / "ui/static/literature/citation.js"
+
+
+class TestTheScriptsHooks:
+    def test_every_data_attribute_the_script_reads_is_on_the_bar(self, client, item):
+        read = set(re.findall(r"(?:\bdata|\$root\.dataset)\.(\w+)", SCRIPT.read_text()))
+        names = {
+            "data-" + re.sub(r"[A-Z]", lambda m: "-" + m.group().lower(), word)
+            for word in read
+        }
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert names
+        assert names <= set(bar), sorted(names - set(bar))
+
+    def test_the_style_list_is_the_one_the_script_reads(self, client, item):
+        refs = set(re.findall(r"\$refs\.(\w+)", SCRIPT.read_text()))
+        _, _, page = get_bar_page(client, item)
+        named = {e[1]["x-ref"] for e in page.find("x-ref")}
+        assert refs
+        assert refs <= named, sorted(refs - named)
+
+
+class TestItemExportView:
+    @pytest.mark.parametrize("kind", ItemExport.kinds())
+    def test_each_kind_is_an_attachment_written_by_its_writer(self, db, kind):
+        item = ItemFactory(title="Whales", citation_key="Smith2020")
+        credit(item, 1)
+        export = ItemExport(kind)
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith(export.content_type)
+        disposition = response["Content-Disposition"]
+        assert disposition.startswith("attachment")
+        assert export.file_name("Smith2020") in disposition
+        assert response.content.decode() == export.write(to_csl_json(item))
+
+    @pytest.mark.parametrize("kind", ["bibtex", "ris"])
+    def test_a_reference_dated_with_raw_date_parts_is_downloaded(self, db, kind):
+        item = ItemFactory(title="Whales")
+        ItemDateFactory(
+            item=item,
+            date_type=DateType.ISSUED,
+            begin="",
+            raw_date_parts=[["2020", "spring"]],
+        )
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("kind", ["pdf", "BibTeX", "csl", "bib"])
+    def test_a_kind_outside_the_three_is_not_found(self, db, kind):
+        item = ItemFactory()
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        assert Client().get(url).status_code == 404
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-export", kwargs={"pk": 999999, "kind": "ris"})
+        assert Client().get(url).status_code == 404
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": "ris"})
+        credit(item, 1)
+        client = Client()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class TestTheExportList:
+    def test_the_export_section_is_named_by_its_heading(self, client, db):
+        _, _, page = get_bar_page(client, ItemFactory())
+        section = [e for e in page.elements if e[0] == "section"]
+        labelled = [e for e in section if "aria-labelledby" in e[1]]
+        assert len(labelled) == 1
+        heading = [e for e in page.elements if e[1].get("id") == "export-heading"]
+        assert [e[1].get("id") for e in heading] == [labelled[0][1]["aria-labelledby"]]
+        assert heading[0][2].strip()
+
+    def test_the_sidebar_links_the_three_downloads_in_order_and_nothing_else_does(
+        self, client, db
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        _, _, page = get_bar_page(client, item)
+        links = [
+            element[1]["href"]
+            for element in page.elements
+            if element[0] == "a" and "/export/" in element[1].get("href", "")
+        ]
+        assert links == [
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+            for kind in ("bibtex", "ris", "csl-json")
+        ]
+        assert not [
+            element
+            for element in page.elements
+            if element[0] == "a" and "download" in element[1]
+        ]
+
+    def test_each_link_carries_the_confirmation_the_toast_announces(self, client, db):
+        item = ItemFactory()
+        _, _, page = get_bar_page(client, item)
+        links = page.find("data-literature-export")
+        assert [element[1]["data-literature-export"] for element in links] == list(
+            ItemExport.kinds()
+        )
+        assert all(element[1].get("data-downloaded") for element in links)

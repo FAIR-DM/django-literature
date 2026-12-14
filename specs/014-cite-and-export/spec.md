@@ -151,7 +151,7 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 None. Every line below was read against the stories and holds as written.
 
 - **CONSTITUTION.md, *Architecture & stack constraints*, "Citation rendering"**: "`citeproc-py` or a governance-approved equivalent; bundled CSL style files are attributable to the CSL project and licensed accordingly." Followed: citations are formatted by citeproc-py, and the style files carry their attribution (FR-020).
-- **CONSTITUTION.md, *Article V — Security & data-safety***: "Values rendered into output are escaped through Django's template layer." Followed: the citation is rendered into the page through the template layer, from citeproc-py's HTML output, which escapes a reference's text (FR-008).
+- **CONSTITUTION.md, *Article V — Security & data-safety***: "Values rendered into output are escaped through Django's template layer." Followed: a reference's text is made inert before citeproc-py formats it and the formatted result is checked against the few tags a style writes, so the template layer receives only text and those tags (FR-008, D9).
 
 - **README.md, *Scope & philosophy***, "Not a citation renderer in the core … added over time through a downstream CSL processor, never baked into the store." Holds: formatting happens in `literature.ui`, and the core is untouched.
 - **README.md, *Scope & philosophy***, "Not an external-registry client." Holds: nothing in this feature contacts an outside service (FR-019).

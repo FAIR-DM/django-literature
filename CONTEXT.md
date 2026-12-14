@@ -293,6 +293,7 @@ own pages. Part of the **UI app**.
 - An import is per **entry**, and an entry is atomic: it lands with its names, dates and identifiers
   or it lands not at all. A spec that assumes a partly-imported entry can exist is wrong against the
   import contract.
-- Importing the same file twice creates duplicates. Matching an entry against records already stored
-  is deliberately out of scope, and a `citation_key` the catalogue already holds is stored again as
-  given rather than resolved.
+- An import run from code matches nothing: importing the same file twice there creates duplicates.
+  The import pages flag an entry whose DOI or exact title a stored reference holds and leave it out
+  unless unticked (ADR 0038), and merge nothing. A `citation_key` the catalogue already holds is
+  stored again as given rather than resolved.

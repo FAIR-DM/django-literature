@@ -3,6 +3,7 @@
 from itertools import groupby
 from operator import attrgetter
 
+from django.db.models import Q
 from django.utils.translation import ngettext_lazy
 
 from literature.choices import NameRole
@@ -145,3 +146,54 @@ def stored_contributor_names():
         .values_list("family", flat=True)
         .distinct()
     )
+
+
+def name_text(name):
+    """Return a name as a reader says it: given name first, family name last.
+
+    ``str(name)`` is the sort form, "Family, Given". An organisation, stored as a
+    literal with no family part, is its literal.
+
+    Args:
+        name: The ``Name`` to write out.
+
+    Returns:
+        The name's parts joined in reading order.
+    """
+    if name.literal and not name.family:
+        return name.literal
+    parts = (
+        name.given,
+        name.dropping_particle,
+        name.non_dropping_particle,
+        name.family,
+        name.suffix,
+    )
+    return " ".join(part for part in parts if part)
+
+
+def spelling_q(name):
+    """Return the filter that finds every name record spelled exactly as ``name``.
+
+    Names are never merged (ADR 0017), so two records spelled alike stay two. This
+    finds them to say so, never to join them. A blank part matches only a blank part,
+    and
+    a record with no part at all is spelled like nothing.
+
+    Args:
+        name: The ``Name`` whose spelling to match, ignoring case.
+
+    Returns:
+        A ``Q`` over ``Name``.
+    """
+    parts = (
+        "family",
+        "given",
+        "dropping_particle",
+        "non_dropping_particle",
+        "suffix",
+        "literal",
+    )
+    if not any(getattr(name, part) for part in parts):
+        return Q(pk__in=[])
+    return Q(**{f"{part}__iexact": getattr(name, part) for part in parts})

@@ -1,0 +1,15 @@
+{# @description The reference types a page's references fall into, as one labelled bar each with its count. #}
+{# @prop types:text | description:"One entry per type, each with label, count, percent and variant (the bar's colour)." #}
+{# @prop title:text | description:"The section heading." #}
+<c-vars types title />
+<section class="rounded-box border border-base-300 bg-base-100 p-4" aria-label="{{ title }}" {{ attrs }}>
+  <h2 class="text-sm font-semibold mb-3">{{ title }}</h2>
+  <ul class="flex flex-col gap-2">
+    {% for type in types %}
+      <li class="text-sm">
+        <div class="flex justify-between gap-2"><span>{{ type.label }}</span><span class="tabular-nums text-base-content/60">{{ type.count }}</span></div>
+        <c-progress :variant="type.variant" :value="type.percent" max="100" label="{{ type.label }}" class="h-1.5 w-full" />
+      </li>
+    {% endfor %}
+  </ul>
+</section>

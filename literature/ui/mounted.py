@@ -45,6 +45,16 @@ LiteratureMenu = Menu(
             check=can_add,
             extra_context={"label": _("Import references"), "icon": "import"},
         ),
+        MenuItem(
+            name="literature-journals",
+            view_name="literature:journal-index",
+            extra_context={"label": _("Journals"), "icon": "document"},
+        ),
+        MenuItem(
+            name="literature-publishers",
+            view_name="literature:publisher-index",
+            extra_context={"label": _("Publishers"), "icon": "folder"},
+        ),
     ],
     extra_context={"label": _("Literature")},
 )

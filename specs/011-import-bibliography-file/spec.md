@@ -34,7 +34,7 @@ Resolved from the intake session's context rather than escalated. Fuller rationa
 - Q: Is the report grouped by outcome, or in the order the entries appear in the file? → A: Source order, so a reader can follow it against the file they submitted. Failed entries are distinguishable within that order rather than lifted out of it.
 - Q: A four-hundred-entry file produces a four-hundred-row report. Is the report paginated? → A: No. The report exists once, so a second page of it would be a page the reader cannot return to. It is one page however long the file was.
 - Q: The catalogue has two presentations — the table it serves by default and the card list a project can route to instead. Does the import action appear on both? → A: On the table only, at the end of its toolbar row after the filters. The card list renders django-mvp's list page as it ships, with no template of the package's own over it, so it carries the create action and nothing more. The import page keeps its named route, so a project serving the card list can still link to it from its own navigation.
-- Q: Nothing already stored is compared against an incoming entry, so importing the same file twice produces two sets of references. Does the front end warn? → A: It states it plainly on the import page, before the reader submits. It does not detect it, because detecting it is a decision the package has taken twice and refused twice (ADR 0009, ADR 0023) and this feature is not the occasion to reopen it.
+- Q: Nothing already stored is compared by the import contract, so importing the same file twice produces two sets of references. What do the import pages do? → A: They flag an entry whose DOI or exact title the catalogue already holds, ticked to be left out unless the reader unticks it, and merge nothing (ADR 0038).
 - Q: A run that fails partway leaves the entries before the failure stored. Does the reader learn that? → A: The report shows it, because every entry appears with its own outcome — the created ones are created whatever happened after them. The documentation states it as well, since it is the one thing about the import a reader could reasonably assume the other way.
 - Q: Does the feature change the import contract, any model, or ship a migration? → A: None of the three. It is a front-end path onto a contract that already returns everything the report needs. If something the report requires turns out to be missing from the result, that is a finding raised as its own issue rather than a contract change smuggled in here.
 - Q: `CONTEXT.md` defines *import result* and *entry result* but has no term for the page that renders them. → A: The page is the **import report**, and the glossary gains it as the front end's rendering of an import result. It is a new thing rather than a new word for an existing one, so it does not collide with the synonyms the glossary already retires.
@@ -43,7 +43,7 @@ Resolved from the intake session's context rather than escalated. Fuller rationa
 
 ### User Story 1 - Import a file and see what became of every entry (Priority: P1)
 
-Someone looking at the catalogue has a file their reference manager just exported. They pick the import action from the catalogue's toolbar, choose the format the file is in, attach it and submit. The import runs, and they land on a report of it: how many references were created, skipped and failed, followed by every entry in the file in the order it appeared, each one saying what became of it, carrying its citation key where the file gave one, and carrying a reason wherever it failed. Created references link to their pages in the catalogue, and the report offers a way back to the catalogue.
+Someone looking at the catalogue has a file their reference manager just exported. They pick the import action from the catalogue's toolbar, attach the file, check the format the page suggests from the file's name, and submit. The import runs, and they land on a report of it: how many references were added, skipped and failed, followed by every entry in the file in the order it appeared, each one shown as the reference it describes, saying what became of it and carrying a reason wherever it failed. Added references link to their pages in the catalogue, and the report offers a way back to the catalogue.
 
 **Why this priority**: It is the entire feature. Delivered alone, someone with a reference manager can populate a catalogue without writing any code, which is the gap the issue names.
 
@@ -67,7 +67,7 @@ Someone looking at the catalogue has a file their reference manager just exporte
 14. **Given** a report, **When** it is read, **Then** it offers a way back to the catalogue.
 15. **Given** a file where an entry fails after several have been created, **When** the report is read, **Then** the created entries are reported created and are present in the catalogue.
 16. **Given** a file of four hundred entries, **When** the report is shown, **Then** every entry appears on the one page and the report is not paginated.
-17. **Given** the import page, **When** it is read before submitting, **Then** it says that importing the same file twice creates the references twice.
+17. **Given** the import page, **When** a file is chosen, **Then** the format its name suggests is selected, shown beside the others, and can be changed before submitting.
 18. **Given** an import that created references, **When** the catalogue is opened afterwards, **Then** they are in it.
 
 ---
@@ -165,28 +165,49 @@ A reader looks at a report and sees an entry that was neither created nor failed
 
 *Added by the second 2026-08-24 refinement.*
 
-Someone submits a file and lands on a page of its own, titled for what it is, that tells them what they are looking at. If anything in the file was skipped or would fail, a warning above the table says so before they read a single row. They narrow the table to just the failures with one click, read them, and then choose from a single row of three: go back to the catalogue, start over with a different file, or go ahead. Going ahead puts them back in the catalogue, with the new references in it and a message saying what was created.
+Someone submits a file and lands on a page of its own, titled for what it is, that tells them what they are looking at. Four counts say how many entries are new, flagged, skipped and failed, and pressing one narrows the list to those entries. They read the entries, then choose from a foot bar: start over with a different file, or add the references. Adding puts them back in the catalogue, with the new references in it and a message saying what was added.
 
 **Why this priority**: The preview is the step that makes the whole feature safe to use, and a page a reader cannot parse at a glance does not do that. It shares P1 with the stories it reshapes.
 
-**Independent Test**: Submit a mixed file, confirm the browser is at the preview's own address, that the page carries a warning naming the trouble, that the outcome control narrows the table without a request, and that the three controls do what they say. Confirm, and check the browser lands on the catalogue carrying a message with the counts in it.
+**Independent Test**: Submit a mixed file, confirm the browser is at the preview's own address, that the page carries four counts, that pressing a count narrows the list without a request, and that the foot bar's controls do what they say. Confirm, and check the browser lands on the catalogue carrying a message with the counts in it.
 
 **Acceptance Scenarios**:
 
 1. **Given** the import form, **When** a file is submitted, **Then** the browser ends at the preview's own address rather than the form's.
 2. **Given** the preview page, **When** it is read, **Then** it carries no import form.
 3. **Given** the preview page, **When** it is read, **Then** it is titled for what it is and carries a description beneath the title.
-4. **Given** a file in which at least one entry was skipped or failed, **When** the preview is read, **Then** a warning above the table says so.
-5. **Given** a file in which every entry would be created, **When** the preview is read, **Then** no such warning appears.
-6. **Given** the preview page, **When** an outcome is chosen in the narrowing control, **Then** only rows of that outcome remain and no request is made.
-7. **Given** a narrowed table, **When** the control is cleared, **Then** every row returns.
-8. **Given** a narrowed table, **When** the counts above it are read, **Then** they still describe the whole file rather than the rows on screen.
-9. **Given** the preview page, **When** its foot is read, **Then** one row carries exactly three controls: back to the catalogue, restart, and confirm.
+4. **Given** a file in which at least one entry failed, **When** the preview is read, **Then** the failed count says how many, and each failed entry gives its reason.
+5. **Given** a file in which every entry would be added, **When** the preview is read, **Then** the failed count is zero.
+6. **Given** the preview page, **When** a count is pressed, **Then** only entries of that kind remain and no request is made.
+7. **Given** a narrowed list, **When** the count is pressed again, **Then** every entry returns.
+8. **Given** a narrowed list, **When** the counts are read, **Then** they still describe the whole file rather than the entries on screen.
+9. **Given** the preview page, **When** its foot is read, **Then** it carries a control to choose another file and, where anything would be added, one that adds the references and says how many.
 10. **Given** the preview page, **When** restart is chosen, **Then** the staged file is discarded and the reader is returned to an empty import form.
 11. **Given** the preview page, **When** confirm is chosen, **Then** the browser ends at the catalogue rather than rendering the result in place, and a message there states what was created.
 12. **Given** the preview address, **When** it is reached with nothing staged, **Then** the page says so plainly and does not raise.
 13. **Given** the preview page, **When** it is reloaded, **Then** it shows the same preview and imports nothing.
 14. **Given** any page this feature adds, **When** its breadcrumb is read, **Then** the step back to the catalogue is a link and carries the catalogue's own title.
+
+---
+
+### User Story 7 - See which entries the catalogue already holds (Priority: P1)
+
+Someone previews a file whose references they have partly imported before. Each entry the catalogue already holds, by DOI or by exact title, is flagged, ticked to be left out, and reads Skipped beside a link to the stored reference. They untick any that are really different references, which then read New. An alert above the list counts how many will be skipped and offers to review them, skip them all or add them all. Adding says how many references will be added, and confirming says how many were left out. Nothing is merged with what the catalogue holds.
+
+**Why this priority**: Without it, importing an updated export doubles every reference already there, and the reader has to find and delete the copies.
+
+**Independent Test**: Store a reference, preview a file that holds an entry with its DOI and another with its title, and check both are flagged and ticked, that unticking one changes its badge and the count of references to be added, and that confirming leaves the ticked one out and says so.
+
+**Acceptance Scenarios**:
+
+1. **Given** an entry whose DOI a stored reference holds, **When** the file is previewed, **Then** the entry is flagged, ticked, reads Skipped and links to that reference.
+2. **Given** an entry whose title is exactly a stored reference's, ignoring case, **When** the file is previewed, **Then** it is flagged in the same way.
+3. **Given** a flagged entry, **When** it is unticked, **Then** it reads New and is counted among the references to be added.
+4. **Given** flagged entries, **When** "Skip them all" and "Add them all" are chosen, **Then** every flagged entry is ticked, and unticked, respectively.
+5. **Given** ticked entries, **When** the import is confirmed, **Then** they are not added, the rest are, and the message says how many were left out.
+6. **Given** an unticked flagged entry, **When** the import is confirmed, **Then** a new reference is added and the stored one is unchanged.
+7. **Given** an entry the catalogue holds nothing like, **When** the file is previewed, **Then** it is not flagged.
+8. **Given** an import without a preview, **When** its report is read, **Then** no entry is flagged and each added entry links to the reference made.
 
 ---
 
@@ -196,6 +217,7 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 - A file that parses but yields no entries at all — every one of them skipped — produces a report saying so, not an empty page.
 - A file whose entries all fail produces a report of failures and leaves the catalogue as it was.
 - A failure reason carrying characters that mean something in markup is shown as text, not interpreted.
+- An entry whose DOI or exact title the catalogue already holds is flagged and left out unless unticked; one the catalogue holds under another DOI or a retyped title is added without a flag.
 - A very large file blocks the request for as long as the import takes, because the import runs in the request; the host's own upload and timeout limits are what bound it.
 - A reader who reloads the report page meets their browser's own offer to resubmit the form, which is what every server-rendered upload in Django does. The page itself carries nothing that re-runs the import.
 - A citation key long enough to be awkward in a table is still shown in full rather than silently truncated to something that no longer matches the file.
@@ -216,7 +238,7 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 - **FR-005**: The format choices MUST be the formats the installation has configured, read when the page is rendered, and MUST NOT be a list held by the front end.
 - **FR-006**: The form MUST require both a format and a file, and MUST redisplay itself with a reason when either is missing.
 - **FR-007**: The front end MUST NOT inspect the file to determine its format, and MUST import it as the format the reader chose.
-- **FR-008**: The import page MUST state, before submission, that importing the same file twice creates the references twice.
+- **FR-008**: The import page MUST show the format its file's name suggests, beside the other configured formats, and let the reader change it before submitting.
 - **FR-009**: The import MUST run within the request that submitted it.
 - **FR-010**: A submitted file MUST be imported through the package's existing import contract, with no separate reading path in the front end.
 
@@ -227,7 +249,7 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 - **FR-012**: The report MUST state how many entries were created, how many skipped and how many failed.
 - **FR-013**: The report MUST list every entry in the file exactly once, in the order the entries appeared in it.
 - **FR-014**: The report MUST NOT be paginated.
-- **FR-015**: Each entry MUST show its outcome as one of created, skipped or failed, using the vocabulary the package already fixes for it, rendered as a badge whose colour encodes which of the three it is.
+- **FR-015**: Each entry MUST show its outcome as one of new, skipped or error (added, skipped or error once imported), as a badge, and MUST show the reference it describes rather than its citation key.
 - **FR-016**: Each entry MUST be numbered by its position in the file counting from one.
 - **FR-017**: Each entry MUST show its citation key where the format carries or mints one, and MUST show nothing in its place where there is none.
 - **FR-018**: Every failed entry MUST show its reason, and every skipped entry MUST show why it was skipped.
@@ -248,7 +270,7 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 **Boundaries**
 
 - **FR-028**: The feature MUST NOT change any model, MUST NOT change any converter, and MUST ship no migration. *(Amended 2026-08-24: the import contract does change, in one respect — a skipped entry may now carry a reason. See FR-018 and `decisions.md` D18.)*
-- **FR-029**: The feature MUST NOT add duplicate detection, and MUST NOT compare an incoming entry against anything already stored.
+- **FR-029**: An import page MUST flag an entry whose DOI, or whose exact title, a stored reference already holds, and MUST NOT merge it with that reference. A title shorter than nine characters is never compared. The import contract itself MUST NOT compare an incoming entry against anything already stored.
 - ~~**FR-030**: The feature MUST NOT offer a preview or dry run.~~ **Reversed 2026-08-24 — see FR-038 to FR-044 and `decisions.md` D16.**
 - **FR-031**: The feature MUST NOT store any record of a completed import — no model, no table, no history. *(Amended 2026-08-24: a submitted file is now held between the preview and the confirmation, which is staging rather than a record. See FR-041 to FR-044.)*
 - **FR-032**: A core-only install MUST resolve nothing this feature adds.
@@ -269,10 +291,10 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 - **FR-045**: The preview MUST have its own address, distinct from the import form's, and submitting the form MUST redirect to it rather than rendering it in the response.
 - **FR-046**: The preview page MUST NOT carry the import form.
 - **FR-047**: The preview page MUST be titled for what it is, and MUST carry a description of what the reader is looking at beneath that title.
-- **FR-048**: Where any entry was skipped or failed, the preview MUST carry a warning saying so above the table. Where none was, it MUST NOT.
-- **FR-049**: The preview MUST offer a control that narrows the table to one outcome, and back to all of them, without leaving the page or issuing a request.
+- **FR-048**: The preview MUST show four counts, new, flagged, skipped and errors, and where any entry failed it MUST give that entry's reason.
+- **FR-049**: Pressing a count MUST narrow the list to the entries it counts, and pressing it again MUST bring every entry back, without leaving the page or issuing a request.
 - **FR-049a**: While the table is narrowed, the counts above it MUST continue to describe the whole file, so that a hidden row cannot be read as a missing one.
-- **FR-050**: The preview MUST end with a single row of three controls: back to the catalogue, restart the import, and carry the import out.
+- **FR-050**: The preview MUST end with a bar of two controls: choose another file, and add the references, which says how many will be added.
 - **FR-051**: Restarting MUST discard the staged file and return the reader to an empty import form.
 - **FR-052**: A carried-out import MUST redirect to the catalogue, carrying a message that states what was created. *(Amended 2026-08-24 from "MUST redirect to a success address" — see `decisions.md` D31.)*
 - ~~**FR-053**: The success page MUST state what was created, and MUST offer two controls: back to the catalogue, and import another file.~~ **Reversed 2026-08-24 — there is no success page. See FR-052 and `decisions.md` D31.**
@@ -283,7 +305,7 @@ Someone submits a file and lands on a page of its own, titled for what it is, th
 
 - **FR-034**: The demo MUST serve the import path, and MUST carry a bibliography file containing both entries that convert and at least one that does not.
 - **FR-035**: The demo's guard MUST reach the import page from the catalogue, submit that file, read the preview, carry out the import it previewed, read the report, and MUST fail when the action, the preview, the confirmation or the report stops working.
-- **FR-036**: The documentation MUST describe importing a file through the interface, state that the format is the reader's choice rather than detected, state that a repeated import creates the references again, state that entries created before a failure stay created, state that the import runs while the reader waits, and describe the preview step including how to skip it.
+- **FR-036**: The documentation MUST describe importing a file through the interface, state that the format is suggested from the file's name and can be changed, state that an entry the catalogue already holds is flagged and left out unless unticked, state that entries created before a failure stay created, state that the import runs while the reader waits, and describe the preview step including how to skip it.
 - **FR-037**: `CONTEXT.md` MUST define *import report* as the front end's rendering of an import result.
 
 ### Key Entities
@@ -315,6 +337,6 @@ No new entity, no changed field and no migration. The report renders what the im
 - The import page, its preview, restart and confirm each require `literature.add_item`, the same permission as adding one reference by hand (ADR-0036).
 - The package imposes no size limit of its own on the submitted file. The import runs in the request, so what bounds a large file is the host project's upload and request limits, and the documentation says so rather than the package inventing a number.
 - Background imports are a separate feature with their own specification. Nothing here is designed around a future move off the request, because the report is what a background import would have to reproduce and it is worth building once against the simple case first.
-- Duplicate detection stays refused. ADR 0009 and ADR 0023 both settled it, and a front end that quietly acquired it would contradict the documented behaviour of the same import run started from code.
+- Matching is by an exact DOI or an exact title and merges nothing (ADR 0038). Looser matching is a separate feature (#214).
 - The table carries the action and the card list does not. A project that routes its catalogue at the card list and wants the import reachable links to the named route itself.
 - The formats offered are read from the installation's configuration, so this feature needs no change when a format is added or removed.

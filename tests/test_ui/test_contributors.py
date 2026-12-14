@@ -4,9 +4,12 @@ import pytest
 from django.utils.translation import override
 
 from literature.choices import NameRole
+from literature.models import Name
 from literature.ui.contributors import (
     ContributorGroups,
     contributor_groups,
+    name_text,
+    spelling_q,
     stored_contributor_names,
 )
 from tests.factories import ItemFactory, ItemNameFactory, NameFactory
@@ -163,3 +166,54 @@ class TestStoredContributorNames:
         NameFactory(family="Zebra")
         NameFactory(family="Aardvark")
         assert list(stored_contributor_names()) == sorted(stored_contributor_names())
+
+
+@pytest.mark.django_db
+class TestNameText:
+    def test_reads_in_the_order_a_person_says_it(self):
+        name = NameFactory(
+            given="Ludwig",
+            dropping_particle="van",
+            non_dropping_particle="der",
+            family="Beethoven",
+            suffix="Jr.",
+        )
+        assert name_text(name) == "Ludwig van der Beethoven Jr."
+
+    def test_an_organisation_is_its_literal(self):
+        assert name_text(NameFactory(family="", given="", literal="World Bank")) == (
+            "World Bank"
+        )
+
+
+@pytest.mark.django_db
+class TestSpellingQ:
+    def test_finds_records_spelled_alike_ignoring_case(self):
+        first = NameFactory(family="Smith", given="J")
+        alike = NameFactory(family="SMITH", given="j")
+        NameFactory(family="Smith", given="K")
+        NameFactory(family="Smith", given="J", literal="a literal too")
+        found = Name.objects.filter(spelling_q(first))
+        assert set(found) == {first, alike}
+
+    def test_a_name_with_only_a_given_part_is_not_spelled_like_everyone(self):
+        plato = NameFactory(family="", given="Plato", literal="")
+        NameFactory(family="Smith", given="J", literal="")
+        NameFactory(family="", given="", literal="World Bank")
+        assert set(Name.objects.filter(spelling_q(plato))) == {plato}
+
+    def test_a_name_with_no_part_at_all_is_spelled_like_nothing(self):
+        empty = NameFactory(family="", given="", literal="")
+        NameFactory(family="Smith", given="J", literal="")
+        assert not Name.objects.filter(spelling_q(empty)).exists()
+
+    def test_a_suffix_tells_two_spellings_apart(self):
+        junior = NameFactory(family="Smith", given="J", suffix="Jr.")
+        senior = NameFactory(family="Smith", given="J", suffix="")
+        assert set(Name.objects.filter(spelling_q(junior))) == {junior}
+        assert senior not in Name.objects.filter(spelling_q(junior))
+
+    def test_an_organisation_is_found_by_its_literal(self):
+        first = NameFactory(family="", given="", literal="World Bank")
+        alike = NameFactory(family="", given="", literal="WORLD BANK")
+        assert set(Name.objects.filter(spelling_q(first))) == {first, alike}

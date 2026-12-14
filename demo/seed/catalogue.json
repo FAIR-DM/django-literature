@@ -1040,5 +1040,305 @@
       ]
     },
     "DOI": "10.1103/PhysRevLett.116.061102"
+  },
+  {
+    "type": "webpage",
+    "title": "PEP 20 – The Zen of Python",
+    "URL": "https://peps.python.org/pep-0020/",
+    "citation-key": "pep20"
+  },
+  {
+    "type": "article-journal",
+    "title": "A global compilation of continental heat flow with uncertainty and provenance for every site",
+    "container-title": "Earth System Science Data",
+    "container-title-short": "Earth Syst. Sci. Data",
+    "volume": "16",
+    "issue": "4",
+    "page": "1757-1788",
+    "abstract": "We present a compilation of continental heat-flow determinations in which every value carries its uncertainty and the chain of publications it came from. Earlier compilations merged sites and discarded the metadata needed to judge them. Here each site keeps its borehole, its thermal conductivity measurements and the corrections applied, so users can filter by quality rather than by trust. We describe the data model, the review workflow, and the checks run on every record, and we show how the compilation changes regional estimates of surface heat flow. The compilation is released as versioned open data with a persistent identifier for each release, and we invite corrections through a public issue tracker. We also discuss the gaps that remain: large parts of Africa, South America and Antarctica have few or no measurements, and the measurements that do exist there are older and less well documented than those in Europe and North America.",
+    "keyword": "heat flow, geothermal, open data, FAIR data, data model",
+    "author": [
+      {
+        "family": "Abbott",
+        "given": "Ana"
+      },
+      {
+        "family": "Brandt",
+        "given": "Ben"
+      },
+      {
+        "family": "Castillo",
+        "given": "Chen"
+      },
+      {
+        "family": "Dubois",
+        "given": "Dara"
+      },
+      {
+        "family": "Eriksen",
+        "given": "Eli"
+      },
+      {
+        "family": "Fischer",
+        "given": "Fatima"
+      },
+      {
+        "family": "Gallo",
+        "given": "Goran"
+      },
+      {
+        "family": "Haddad",
+        "given": "Hana"
+      },
+      {
+        "family": "Ito",
+        "given": "Ivo"
+      },
+      {
+        "family": "Jansen",
+        "given": "Jun"
+      },
+      {
+        "family": "Kowalski",
+        "given": "Kai"
+      },
+      {
+        "family": "Larsen",
+        "given": "Lena"
+      },
+      {
+        "family": "Moreau",
+        "given": "Mateo"
+      },
+      {
+        "family": "Nakamura",
+        "given": "Nia"
+      },
+      {
+        "family": "Okafor",
+        "given": "Omar"
+      },
+      {
+        "family": "Petrov",
+        "given": "Priya"
+      },
+      {
+        "family": "Quinlan",
+        "given": "Quinn"
+      },
+      {
+        "family": "Rossi",
+        "given": "Rosa"
+      },
+      {
+        "family": "Schmidt",
+        "given": "Sven"
+      },
+      {
+        "family": "Tanaka",
+        "given": "Tomás"
+      },
+      {
+        "family": "Tanaka",
+        "given": "Ana"
+      },
+      {
+        "family": "Schmidt",
+        "given": "Ben"
+      },
+      {
+        "family": "Rossi",
+        "given": "Chen"
+      },
+      {
+        "family": "Quinlan",
+        "given": "Dara"
+      },
+      {
+        "family": "Petrov",
+        "given": "Eli"
+      },
+      {
+        "family": "Okafor",
+        "given": "Fatima"
+      },
+      {
+        "family": "Nakamura",
+        "given": "Goran"
+      },
+      {
+        "family": "Moreau",
+        "given": "Hana"
+      },
+      {
+        "family": "Larsen",
+        "given": "Ivo"
+      },
+      {
+        "family": "Kowalski",
+        "given": "Jun"
+      },
+      {
+        "family": "Jansen",
+        "given": "Kai"
+      },
+      {
+        "family": "Ito",
+        "given": "Lena"
+      },
+      {
+        "family": "Haddad",
+        "given": "Mateo"
+      },
+      {
+        "family": "Gallo",
+        "given": "Nia"
+      },
+      {
+        "family": "Fischer",
+        "given": "Omar"
+      },
+      {
+        "family": "Eriksen",
+        "given": "Priya"
+      },
+      {
+        "family": "Dubois",
+        "given": "Quinn"
+      },
+      {
+        "family": "Castillo",
+        "given": "Rosa"
+      },
+      {
+        "family": "Brandt",
+        "given": "Sven"
+      },
+      {
+        "family": "Abbott",
+        "given": "Tomás"
+      },
+      {
+        "literal": "Global Heat Flow Data Working Group"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2024,
+          4,
+          11
+        ]
+      ]
+    },
+    "available-date": {
+      "date-parts": [
+        [
+          2024,
+          3,
+          2
+        ]
+      ]
+    },
+    "submitted": {
+      "date-parts": [
+        [
+          2023,
+          9,
+          18
+        ]
+      ]
+    },
+    "DOI": "10.5194/essd-16-1757-2024",
+    "ISSN": "1866-3516",
+    "language": "en",
+    "citation-key": "Abbott2024"
+  },
+  {
+    "type": "article-journal",
+    "title": "Thermal conductivity of sedimentary rocks under in-situ conditions",
+    "container-title": "Geophysical Journal International",
+    "status": "in press",
+    "author": [
+      {
+        "family": "Okafor",
+        "given": "Nia"
+      },
+      {
+        "family": "Larsen",
+        "given": "Lena"
+      }
+    ],
+    "issued": {
+      "literal": "in press"
+    },
+    "citation-key": "Okafor"
+  },
+  {
+    "type": "book",
+    "title": "If on a Winter's Night a Traveler",
+    "original-title": "Se una notte d'inverno un viaggiatore",
+    "publisher": "Harcourt Brace Jovanovich",
+    "publisher-place": "New York",
+    "author": [
+      {
+        "family": "Calvino",
+        "given": "Italo"
+      }
+    ],
+    "translator": [
+      {
+        "family": "Weaver",
+        "given": "William"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1981
+        ]
+      ]
+    },
+    "original-date": {
+      "date-parts": [
+        [
+          1979
+        ]
+      ]
+    },
+    "ISBN": "9780151436897",
+    "language": "en",
+    "citation-key": "Calvino1981"
+  },
+  {
+    "type": "chapter",
+    "title": "Borehole temperature logging: methods and corrections",
+    "container-title": "Handbook of Geothermal Measurement",
+    "author": [
+      {
+        "family": "Dubois",
+        "given": "Dara"
+      }
+    ],
+    "editor": [
+      {
+        "family": "Fischer",
+        "given": "Fatima"
+      },
+      {
+        "family": "van der Berg",
+        "given": "Hana"
+      }
+    ],
+    "page": "45-78",
+    "chapter-number": "3",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "citation-key": "Dubois2019"
   }
 ]

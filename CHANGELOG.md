@@ -6,6 +6,37 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A reference's page ends in a citation bar that draws the reference in one of seven styles: APA, Chicago, Harvard, MLA, IEEE, Vancouver and Nature. Changing the style redraws the citation without leaving the page, and a button copies it with its italics intact, as formatted text and as plain text together. Beside it sits the in-text form, such as (Vaswani et al., 2017) or [1], with its own copy button. Each copy is confirmed with a short message at the foot of the window.
+- The page arrives with the citation already drawn, so reading it needs no JavaScript. Nothing is sent to an outside service: the citations are made on your server from the stored reference.
+- The bar can be folded. Whether it is open is remembered in the reader's browser, and it starts open on a wide screen and folded on a narrow one.
+- A signed-in reader's chosen style is remembered with their preferences, under "Citation" on django-mvp's preferences page. Anyone else starts in APA.
+- `c-literature.preview-bar` and `c-literature.toasts` components, for a project's own page to draw the same bar and its confirmations, with `literature/citation.js` carrying their behaviour.
+- An Export list at the top of a reference page's sidebar offers BibTeX, RIS and CSL JSON downloads. Each is an ordinary link, so it works without JavaScript, to the new `literature:item-export` route at `<pk>/export/<kind>/`; the file is named from the citation key. Anyone who can read the page can download, and a click shows "downloaded" in the same message list the copies use.
+- The `ui` extra installs citeproc-py and django-object-preferences.
+- The seven citation style files ship under `literature/ui/static/literature/styles/`, unchanged from the Citation Style Language project, under the Creative Commons Attribution-ShareAlike 3.0 licence. The rest of the package stays MIT licensed.
+- The demo's catalogue holds five more references, among them a conference paper with a DOI, a 41-name compilation with an organisation author, a reference with no names, a paper in press and a translated novel, to try the bar against.
+
+### Changed
+
+- The footer row of a reference's page is the citation bar.
+- `<c-literature.item-card>`, one card for every list of references: the catalogue's card list, a contributor's page, and the journal and publisher pages. It shows the year, a type badge, the citation key, any role the contributor held other than author, the title, the names (the contributor in bold even past the sixth), where the reference appeared, two lines of the abstract and a link to the DOI, and the whole card opens the reference. `literature/ui/item_list_item.html` now draws it.
+- Journal and publisher pages. `Journals` and `Publishers` in the catalogue's menu list every journal (the "published in" text of an article type) and publisher with how many references each holds, searchable. `journals/view/?name=...` and `publishers/view/?name=...` show one, matched on its stored text ignoring case: its references as cards with the filter toolbar, and a sidebar with abbreviations and ISSN, reference types, frequent contributors and the publishers or journals it appears with. The journal and the publisher on a reference's page link to them. No model is added.
+- The import pages flag an entry whose DOI or exact title the catalogue already holds. A flagged entry is ticked to be left out, reads Skipped and links to the stored reference; unticking it adds it as a new reference. Confirming says how many were left out. Nothing is merged. `literature.duplicates.find_duplicates` makes the comparison and is public, for a project's own pages. [ADR 0038](docs/adr/0038-an-import-flags-entries-the-catalogue-already-holds.md) replaces ADR 0009.
+- The import start page suggests the format from the file's name (`.bib`, `.bibtex`, `.ris`, `.enw`), always shows it, and lets the reader change it before anything is read. [ADR 0039](docs/adr/0039-the-import-page-suggests-the-format-from-the-files-name.md) replaces ADR 0029.
+
+### Changed
+
+- **Breaking:** the filters above the catalogue are one toolbar of dropdowns on the table, the card list and the contributor, journal and publisher pages. Type and Language are tick lists of the values the page holds, each with how many; the issued year is a From and To range, `year_from` and `year_to`, replacing the single `issued_year`. A bookmarked address with `issued_year` no longer narrows. `LanguageFilter`, `TypeFilter`, `YearChoiceField` and `ScalarOrListSelectMultiple` are replaced by `TickListFilter`, `TickListField`, `TickListWidget` and `YearFilter`.
+- The contributor page is redesigned. It is headed by the contributor's initials, name and the years of their references, carries the filter toolbar, and has a sidebar with the roles they are credited as, their reference types, their co-contributors and the journals they appeared in. When other name records are spelled exactly the same it says so and offers **Include their references**; names are still never merged.
+- The import pages are redesigned: a drop zone, format buttons with how to export from Zotero, Mendeley, EndNote and Google Scholar, a review list that shows each entry as its reference with four counts that filter it, and a bar at the foot with the number of references to add. The finished list links each added entry. The preview's "Preview import" title is now "Review import".
+- The catalogue's menu lists Journals and Publishers after Import references.
+
+### Removed
+
+- `literature.ui.tables.OutcomeColumn` and `ImportReportTable`, and the `<c-filter>` component: the import report is a list of references, not a table.
+
 ## [v0.5.0] - 2026-12-14
 
 ### Added

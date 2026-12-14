@@ -6,7 +6,6 @@ from django.utils.translation import gettext_lazy as _
 from mvp_tables.columns import ChoiceBadgeColumn
 
 from literature.choices import DateType, NameRole
-from literature.importers.results import Outcome
 from literature.ui import kinds
 
 
@@ -182,56 +181,3 @@ class ItemTable(tables.Table):
         )
         # ``pk`` last, as the column ordering above.
         return queryset.order_by(ordering, "pk"), True
-
-
-class OutcomeColumn(tables.TemplateColumn):
-    """The outcome cell (FS-011, #103).
-
-    Renders django-mvp's ``<c-badge>`` around the outcome's translated label, so a
-    failed entry is told apart by the word and not only by colour. Skipped is a
-    warning rather than neutral because a skipped entry may carry a reason
-    (docs/adr/0027-a-skipped-entry-may-carry-a-reason.md). The template, not
-    ``mark_safe``, escapes the label.
-    """
-
-    VARIANTS = {
-        Outcome.CREATED: "success",
-        Outcome.SKIPPED: "warning",
-        Outcome.FAILED: "error",
-    }
-
-    def get_context_data(self, record, **kwargs):
-        """Add the outcome's badge variant and its translated label."""
-        context = super().get_context_data(record=record, **kwargs)
-        context["variant"] = self.VARIANTS[record.outcome]
-        context["label"] = record.outcome.label
-        return context
-
-
-class ImportReportTable(tables.Table):
-    """The import report, one row per entry the format found (FS-011, #103).
-
-    Built over a plain list of :class:`~literature.ui.importing.ImportReportRow`,
-    as the report has no model behind it. The position column carries the link
-    because a created row's citation key may be absent and its position never is.
-    """
-
-    position = tables.Column(
-        verbose_name=_("Position"),
-        linkify=lambda record: record.item_url,
-        attrs={"td": {"class": "mvp-col-shrink"}, "th": {"class": "mvp-col-shrink"}},
-    )
-    citation_key = tables.Column(verbose_name=_("Citation key"))
-    outcome = OutcomeColumn(
-        verbose_name=_("Outcome"),
-        template_name="literature/ui/table_outcome.html",
-        empty_values=(),
-    )
-    reason = tables.Column(verbose_name=_("Reason"))
-
-    class Meta:
-        template_name = "django_tables2/bootstrap5-mvp.html"
-        empty_text = _("Nothing to show.")
-        default = _("—")
-        # Fixed source order, so no header advertises a sort control.
-        orderable = False

@@ -1,0 +1,17 @@
+{% load i18n %}
+{# @description A searchable list in a sidebar, as django-mvp's nav picker: each row a link with a count, fed by a JSON address. #}
+{# @prop title:text | description:"The section heading." #}
+{# @prop url:text | description:"The JSON address the picker searches." #}
+{# @prop placeholder:text | description:"The search box's placeholder." #}
+{# @prop row_class:text | description:"Extra classes on each row's label, such as italic for journals." #}
+<c-vars title url placeholder row_class="" />
+<section class="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col gap-2" aria-label="{{ title }}" {{ attrs }}>
+  <h2 class="text-sm font-semibold">{{ title }}</h2>
+  <c-nav-picker url="{{ url }}">
+    <c-nav-picker.search placeholder="{{ placeholder }}" class="w-full mb-1" />
+    <c-nav-picker.menu empty="{% translate 'None found' %}" class="-mx-2">
+      <a :href="item.url" class="flex items-center justify-between gap-2 min-w-0" data-picker-row><span class="truncate {{ row_class }}" x-text='item.label'></span><span class="tabular-nums text-base-content/60 shrink-0" x-text='item.count'></span></a>
+    </c-nav-picker.menu>
+    <c-nav-picker.show-more />
+  </c-nav-picker>
+</section>

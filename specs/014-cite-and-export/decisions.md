@@ -14,12 +14,14 @@ preference. Two stories, one per thing a reader sets out to do: cite, and downlo
 style, folding the bar and the failure states are scenarios under the first.
 **Why:** the stories name the reader and what they do. Remembering a style is not something a person
 sets out to do on its own; it is a setting of citing.
+**ADR:** none — the reading of the issue, nothing downstream inherits it
 
 ## D2. Anyone who can read the page can cite and export
 
 **Ambiguous:** whether citing needs a sign-in.
 **Chosen:** no. `ItemDetailView` on `main` asks for no permission (ADR 0036 put only writing behind
 permissions), and the prototype shows the bar to a reader who is not signed in.
+**ADR:** none — follows ADR 0022, which already makes the front end's pages open
 
 ## D3. A reader who is not signed in is not remembered
 
@@ -30,12 +32,14 @@ the prototype does (`CitationStyleView` stores nothing for an anonymous request,
 APA).
 **Why:** keeping it in the browser would be a second place a style is stored, which the issue did
 not ask for. It can be added later as a scenario without changing anything here.
+**ADR:** none — local to this feature
 
 ## D4. APA is the starting style
 
 **Ambiguous:** which style a reader with nothing stored starts in.
 **Chosen:** APA, the preference field's initial value on the prototype and the first style listed in
 the issue.
+**ADR:** none — a default of this feature's preference
 
 ## D5. The style can also be changed on django-mvp's preferences page
 
@@ -45,6 +49,7 @@ django-object-preferences puts it on django-mvp's preferences page for every sig
 (`AccountPreferencesView` shows every group registered for the user model). Checked on the
 prototype: `/account/preferences/` shows a "Citations" group with the seven styles. No new page is
 built; the page already exists.
+**ADR:** none — a consequence of using django-object-preferences
 
 ## D6. The bar's folded state lives in the browser
 
@@ -52,6 +57,7 @@ built; the page already exists.
 when nothing is remembered. As the prototype does (`refPreviewOpen`, `refPreviewRemember`) and as
 the maintainer decided on 2026-12-12 ("the preview bar remembers whether it is open").
 **Why:** it is how the page is laid out, not something a person stores; the prototype says so.
+**ADR:** none — local to the bar
 
 ## D7. Citations follow the site's language
 
@@ -63,6 +69,7 @@ as usual.
 wheel (`citeproc/data/locales/`), so following the language costs no bundled file and no request.
 A site whose pages are in German and whose citations are in English reads as half-translated, which
 Article VIII is written to prevent. A style that fixes its own language keeps it.
+**ADR:** none — local to the formatter, nothing downstream inherits it
 
 ## D8. Nothing is fetched from outside the site
 
@@ -70,15 +77,22 @@ Article VIII is written to prevent. A style that fixes its own language keeps it
 from the package's own files.
 **Why:** the README's *Scope & philosophy* says the package does not talk to external registries at
 runtime, and FS-015 is the feature that rewrites that line for its own lookups, not this one.
+**ADR:** none — restates the README's scope
 
 ## D9. A citation's markup is limited to what CSL defines
 
 **Ambiguous:** the formatted citation is HTML, which the page has to draw as markup.
-**Chosen:** FR-008, SC-008: a reference's text never runs as markup; only CSL's inline rich-text
-formatting is drawn.
-**Why:** Article V. citeproc-py's HTML formatter escapes the text it is given (`preformat` calls
-`html.escape`), so its output carries only the formatting the style adds; the build proves it with a
-reference whose title holds a script tag.
+**Chosen:** FR-008, SC-008: a reference's text never runs as markup; only the formatting a style adds
+(italic, bold, superscript, subscript, small caps) is drawn. A tag typed into a title is shown as the
+characters typed.
+**Why:** Article V. citeproc-py's HTML formatter does not escape the text it is given (0.13.1): a title of `<script>x</script> & more` comes out
+of the bibliography unchanged, and a tag typed into a title is not read as rich text either. So the
+formatter protects the page itself: `<`, `>` and `&` in every string of the reference are swapped for
+private-use characters before formatting, and swapped back as `&lt;`, `&gt;` and `&amp;` afterwards, so
+the style's own tags are the only markup left, and the output is then checked against the allowed tags
+and refused if anything else is in it. Private-use characters rather than escaping first, because a
+style's case rules would otherwise turn `&amp;` into `&Amp;`.
+**ADR:** none — kept in the formatter's module and its tests; its escaping rule is in ADR 0040.
 
 ## D10. Downloaded files are named after the citation key
 
@@ -87,11 +101,13 @@ name when nothing usable is left. The prototype names files after the key and fa
 "reference".
 **Why:** the citation key is the reader's handle for a reference (CONTEXT.md). It is not unique
 (ADR 0023), so two references may download to the same name; nothing renames them.
+**ADR:** none — local to the download view
 
 ## D11. Numbered styles copy without a number
 
 **Chosen:** as the prototype does (`format` strips a leading `[1]` or `1.`): one copied reference
 is not a numbered list. The in-text form is the number.
+**ADR:** none — local to the formatter
 
 ## D12. Reading the citation and downloading need no JavaScript
 
@@ -100,6 +116,7 @@ each download is an ordinary link to a view. Switching style without a reload an
 need JavaScript.
 **Why:** it follows from formatting on the server (D16) at no extra cost, and the reference page on
 `main` renders without JavaScript today.
+**ADR:** none — follows from ADR 0040
 
 ## D13. The bar replaces django-mvp's default footer row on the reference page
 
@@ -107,12 +124,14 @@ need JavaScript.
 django-mvp's own footer row (`mvp/templates/mvp/base.html`). The prototype does the same, and the
 maintainer decided on 2026-12-12 that the bar sits on the bottom edge of the window, which a bar
 inside the page content did not.
+**ADR:** none — local to the reference page
 
 ## D14. Success criteria are measured on the demo's existing seed data
 
 **Chosen:** every success criterion is measured on the reference page this feature changes, over
 `demo/seed/catalogue.json` (35 references), or on the downloads this feature produces. None depends
 on a page another issue builds.
+**ADR:** none — scopes this feature's success criteria
 
 ## D15. The roadmap link is R7, in part
 
@@ -120,6 +139,7 @@ on a page another issue builds.
 **Chosen:** the spec's header says the feature advances R7 for a single reference. R7 ("Citation
 and bibliography rendering") covers items and reference lists; this feature renders one item, and
 list export and bibliographies stay with R7.
+**ADR:** none — a roadmap note
 
 ## D16. Citations are formatted on the server by citeproc-py
 
@@ -133,8 +153,8 @@ The look and what a reader can do are unchanged from the prototype.
 requires every site running it to display "citeproc-js implements the Citation Style Language" with a
 link to citationstyles.org, a duty this MIT package would pass on to every project using it, and the
 AGPL is stricter. citeproc-py is BSD-licensed. Formatting on the server also keeps the citation
-inside Django's template layer (Article V, unchanged; citeproc-py's HTML formatter escapes a
-reference's text), and drops the constitution rewrite the browser formatter needed.
+inside Django's template layer (Article V, unchanged; the formatter makes a reference's text inert, D9), and drops the constitution rewrite the browser formatter needed.
+**ADR:** docs/adr/0040-citations-are-formatted-on-the-server-by-citeproc-py.md
 
 ## D17. BibTeX and RIS downloads are written inside `literature.ui`
 
@@ -146,3 +166,148 @@ internal to `literature.ui`, not a public API of the core.
 **Why:** the stories are a reader's; no developer story asks to write these formats. Offering the
 writers to developers beside the import formats is a developer-facing feature of its own, named
 under the spec's *Boundary*. Keeping them internal leaves that open (Article III).
+**ADR:** none — local to the download writers
+
+## D18. A style with no rule for a type is tried once with the type's parent
+
+**Ambiguous:** `Beowulf` in the demo's seed has the type `classic`, which Chicago author-date's file
+has no rule for, so it formats to nothing. SC-001 asks that no seed reference fail in any style.
+**Chosen:** the formatter retries once with the CSL parent of the type (`classic` as `book`) and reports
+"could not be drawn" (FR-006) only when that also gives nothing. The stored type is never changed.
+**Why:** the retry draws what the style would draw for the nearest type it knows, which is what a
+reference manager does. The reader still gets FR-006's message for a reference no style rule reaches.
+**ADR:** none — local to the formatter, nothing downstream inherits it.
+
+## D19. Design review findings
+
+Applied to the plan: a test project user model with preferences (DR-001); the preference group
+registers itself and is read through django-object-preferences (DR-002, DR-003); contributor names are
+fetched with the reference (DR-004); locales are matched exactly with citeproc-py's main dialects and a
+style's own locale is kept (DR-005, DR-006); deptry's module map (DR-007); the no-outside-request check
+(DR-008); one class per new module, per Article XIV (DR-009); translated style labels (DR-010); the
+seed task no longer repeats the formatting test (DR-011); the copy fallback and live region
+(DR-012) and the no-outside-request check (DR-008) were checked once by hand in a browser (T011), not
+by automated tests. That check ran 40 checks that passed and found three things: the development
+reload script, django-mvp's own icon font loaded from a CDN by the page shell, and an in-text-absent
+state the seed data cannot reach.
+**ADR:** none — plan corrections, nothing downstream inherits them.
+
+## D20. The bar's own classes are named, listed and guarded
+
+**Ambiguous:** the prototype's bar uses classes the template guard rejects (a translucent blurred
+background, an upward shadow, safe-area padding, arbitrary sizes) and daisyUI parts written as raw classes.
+**Chosen:** daisyUI parts are drawn with the `c-button`, `c-form.select`, `c-toast`, `c-alert`,
+`c-skeleton`, `c-icon` and `c-layout.footer` components, which produce the same classes. The remaining
+concerns each get one `literature-` class defined in `literature/ui/tailwind/index.css`. The guard lists
+exactly those names (`OWN_CLASSES`) and tests that each is defined there and that no template uses another.
+**Why:** the prototype's look is kept while the guard keeps rejecting stray arbitrary values.
+**Revisit if:** django-mvp's utility list gains these utilities.
+**ADR:** none — local to this package's templates
+
+## D21. The BibTeX entry is written by hand
+
+**Ambiguous:** the plan named `bibtexparser`'s writer for the BibTeX download.
+**Chosen:** `literature/ui/exports.py` writes the entry itself, as it writes RIS. A literal brace in a
+title is written as a numeric character reference, because the package's BibTeX reader decodes no
+other spelling of one; BibTeX holds authors and editors only, and a date range is written as its start.
+**Why:** `tests/test_importers/test_bibtex.py::TestContainment` keeps every module outside
+`literature/importers/bibtex.py` from naming the library, so the writer cannot import it without
+weakening that guard. The entry layout is the reverse of the reader's mapping either way.
+**ADR:** none — local to the download writers.
+
+## D22. The citation group is headed "Citations" and sits where INSTALLED_APPS puts it
+
+**Ambiguous:** the prototype lists the citation group before "Timezone and language"; the branch lists it after.
+**Chosen:** the group's verbose name is "Citations", as the prototype's. Its place is not set here:
+django-object-preferences lists a model's groups in registration order, with no priority or
+position to give, and the order apps register in follows `INSTALLED_APPS`. The demo project's apps are not reordered.
+**Why:** reordering `INSTALLED_APPS` for a heading's position would change app loading order, template
+and static file precedence, for a look; a project that wants the group first lists the app first.
+**ADR:** none — local to this package's preference group.
+
+## D23. Citation wording where citeproc-py differs from citeproc-js
+
+**Ambiguous:** differences between the formatted text and the approved prototype's, each traced to
+citeproc-py or to the CSL JSON the converter gives.
+**Chosen:** fixed in `literature/ui/citations.py`, on the parsed style in memory (never the shipped
+`.csl` files) or on the text between tags, for every style and reference:
+- a comma or full stop after a closing quote the style drew moves inside it when the locale's
+  `punctuation-in-quote` is true. Closing quotes are marked in the parsed locale terms, so a quote
+  in a reference's own text keeps its place;
+- a straight apostrophe between two word characters is written as U+2019;
+- Vancouver's date: citeproc-py joins the parts of a locale-defined date with the calling `cs:date`'s
+  delimiter and ignores the locale date's own, so the calling date takes the locale's delimiter;
+- Nature's `et al..`: the processor does not merge the term's full stop with the one that follows it,
+  so the second is dropped after the locale's "et al." term;
+- APA's `trans.`: `Label` applies its text case with no language, and title case then does nothing, so
+  a label's `text-case="title"` is read as `capitalize-all` (a label is one term, or two joined by `&`).
+- a reference with no author no longer repeats its title (APA, Chicago, Harvard, MLA). citeproc-py
+  suppresses a substituted variable only for a `cs:substitute` child that names a variable, so a macro
+  or a `cs:choose` child suppressed nothing. The formatter's own `cs:text` and `cs:substitute` elements
+  note which variables the child drew and the substitute suppresses those;
+- a name with `initialize="false"` is written in full (Chicago, MLA, and APA's container names).
+  citeproc-py's `Name.initialize` ignores the attribute. The formatter's own `cs:name` leaves a full
+  word as written and gives a word that is already an initial the style's `initialize-with`;
+- a literal date (`issued` of `{"literal": "in press"}`) is drawn only by a date-part named `year`, as
+  citeproc-js does. citeproc-py drew it in every `cs:date` it reached, so Chicago wrote the status and
+  then the literal again through `source-date-issued-month-day`, whose date has month and day parts only.
+  The date slot and the status slot are different places and still each write "in press", as the
+  prototype's output does;
+- a date range is drawn in the order of the locale's date parts, with the parts that differ written as
+  `begin–end` in place. citeproc-py drew the differing parts first and then the shared ones, so the
+  day part's suffix landed inside the range ("4,–9, December 2017"); the suffix of the last differing
+  part is dropped on the begin side, giving "December 4–9, 2017".
+- a range whose shown parts do not differ (2 to 5 January 2020 in a style that shows only the year)
+  is drawn as its begin date, where citeproc-py drew nothing. Any error the processor raises on a
+  reference gives "could not be drawn" (FR-006) rather than a server error.
+
+The elements are the formatter's own subclasses of the processor's, installed in the class lookup of
+the parse the formatter makes for itself. The installed package and the shipped `.csl` files are
+untouched.
+**Why:** each is a rule of the CSL specification the processor leaves out, applied to every style and
+reference.
+**Revisit if:** citeproc-py implements these rules itself.
+**ADR:** none — local to the formatter.
+
+## D24. Review findings left as they are
+
+**Ambiguous:** four findings from the review that change nothing in the code.
+**Chosen:** left as they are, each for its own reason:
+- A style is parsed on every request, and its locale files are listed again each time (about 8 to
+  110 ms of server time per citation). A parsed style cannot be shared between requests, because the
+  formatter changes the parse after reading it. Revisit if page latency matters; the map of shipped
+  locales can be cached first.
+- The citation and export routes are open like the reference page and do not reuse its checks. A
+  project that restricts the reference page restricts these routes with its own URL rules, which
+  `docs/ui/installation.md` says in one sentence.
+- Characters from the Unicode private-use block that a reference's text already holds are read as the
+  formatter's own placeholders: three of them show as `<`, `>` and `&` and one is dropped. They cannot
+  inject markup, because the output is checked and escaped afterwards.
+**Why:** each costs less to leave than to change, and none can show a reader wrong markup or
+wrong data.
+**Revisit if:** citation requests become slow, or a project asks for the routes to follow the page's
+access rules without its own URL configuration.
+**ADR:** none — local to this package's citation views and formatter.
+
+## D25. Two preference tests this feature wrote are removed
+
+**Chosen:** the test that pinned the preference group's heading wording and the database-backed copy of a
+guard test were removed from `tests/test_ui/test_preferences.py`, as the code review asked: the first
+tests wording, which the testing standard lists as not tested, and the second repeats a check the style
+reader's own unit test already makes. Both were written in this pull request; neither existed on main.
+**ADR:** none — local to this feature's tests.
+
+## D26. What still differs from the approved prototype
+
+A side-by-side measurement of the bar, the Export list, the preferences group and every style's citation
+for the five reference screens, at 390 and 1400 px, signed in and out, leaves three differences:
+- The Export card is 16 px narrower at 1400 px because the page's sidebar column is 320 px here and 336 px
+  in the prototype. The sidebar's width belongs to the reference page redesign, which draws it.
+- Chicago and MLA write "Rocks Under In-situ Conditions" where the prototype writes "Rocks under
+  In-Situ Conditions": citeproc-py's headline-case rule capitalises a preposition of any length and
+  lowercases the second part of a hyphenated word.
+- Chicago and MLA write "Notte D'inverno" where the prototype writes "Notte d'inverno": citeproc-py's
+  headline-case rule does not keep an elided article lowercase.
+The downloaded files differ in layout from the prototype's because this package writes them itself and
+reads them back with its own imports.
+**ADR:** none — a record of measured differences, nothing downstream inherits it.

@@ -3,9 +3,21 @@
 import pytest
 from django.urls import reverse
 
+from literature.importers import get_format
+from literature.importers.base import BibFormat
+from literature.importers.exceptions import EntryError
 from literature.importers.results import EntryResult, ImportResult, Outcome
-from literature.ui.importing import ImportReport, ImportReportRow
-from tests.factories import ItemFactory
+from literature.models import Item
+from literature.ui.importing import (
+    BYLINE_NAMES,
+    ImportReport,
+    ImportReportRow,
+    leaving_out,
+    read_entries,
+    suggest_format,
+    summarise,
+)
+from tests.factories import ItemFactory, ItemIdentifierFactory
 
 
 @pytest.mark.django_db
@@ -128,3 +140,181 @@ class TestImportReportRow:
         )
         with pytest.raises(AttributeError):
             row.position = 2
+
+
+class TestSuggestFormat:
+    @pytest.mark.parametrize(
+        ("filename", "expected"),
+        [
+            ("library.bib", "bibtex"),
+            ("LIBRARY.BIBTEX", "bibtex"),
+            ("export.ris", "ris"),
+            ("endnote.enw", "ris"),
+            ("my.refs.bib", "bibtex"),
+            ("notes.txt", None),
+            ("no-extension", None),
+        ],
+    )
+    def test_reads_the_end_of_the_name_only(self, filename, expected):
+        assert suggest_format(filename, {"bibtex", "ris"}) == expected
+
+    def test_never_suggests_a_format_the_installation_has_not_configured(self):
+        assert suggest_format("library.bib", {"ris"}) is None
+
+
+class TestSummarise:
+    def test_names_the_authors_by_family_name(self):
+        csl = {"author": [{"family": "Vaswani"}, {"family": "Shazeer"}]}
+        assert summarise(csl).byline == "Vaswani, Shazeer"
+
+    def test_cuts_a_long_author_list_with_et_al(self):
+        csl = {"author": [{"family": f"F{n}"} for n in range(BYLINE_NAMES + 2)]}
+        assert summarise(csl).byline == "F0, F1, F2 et al."
+
+    def test_falls_back_to_the_editors_when_there_are_no_authors(self):
+        csl = {"editor": [{"literal": "The Editors"}]}
+        assert summarise(csl).byline == "The Editors"
+
+    def test_an_entry_with_no_names_has_an_empty_byline(self):
+        assert summarise({"author": [{}], "title": "T"}).byline == ""
+
+    def test_reads_the_year_from_the_date_parts(self):
+        assert summarise({"issued": {"date-parts": [[2019, 8]]}}).year == "2019"
+
+    def test_reads_a_date_written_as_text_as_written(self):
+        assert summarise({"issued": {"literal": "in press"}}).year == "in press"
+
+    def test_where_it_appeared_is_the_container_else_the_publisher(self):
+        assert summarise({"container-title": "Nature", "publisher": "X"}).container == (
+            "Nature"
+        )
+        assert summarise({"publisher": "Wiley"}).container == "Wiley"
+
+    def test_an_empty_entry_summarises_to_empty_text(self):
+        summary = summarise({})
+        assert (summary.title, summary.byline, summary.year, summary.container) == (
+            "",
+            "",
+            "",
+            "",
+        )
+
+
+class TestReadEntries:
+    def test_reads_each_entry_as_csl_json_in_file_order(self, tests_data):
+        with (tests_data / "publication.bib").open("rb") as handle:
+            entries = read_entries(get_format("bibtex"), handle)
+        assert [entry["DOI"] for entry in entries] == ["10.1093/gji/ggz376"]
+
+    def test_an_entry_the_format_cannot_convert_is_none(self):
+        class Flaky(BibFormat):
+            name = "flaky"
+            label = "Flaky"
+
+            def parse(self, file):
+                yield from ("good", "bad", "good")
+
+            def to_csl_json(self, raw):
+                if raw == "bad":
+                    raise EntryError("no")
+                return {"title": raw}
+
+        assert read_entries(Flaky, None) == [{"title": "good"}, None, {"title": "good"}]
+
+    def test_a_file_that_cannot_be_read_at_all_has_no_entries(self, tmp_path):
+        path = tmp_path / "broken.ris"
+        path.write_bytes(b"\xff\xfe not a bibliography")
+        with path.open("rb") as handle:
+            assert read_entries(get_format("ris"), handle) == []
+
+
+@pytest.mark.django_db
+class TestLeavingOut:
+    @pytest.fixture
+    def sample(self, tests_data):
+        return (
+            tests_data.parents[1] / "demo" / "seed" / "import-sample.bib"
+        ).read_bytes()
+
+    def test_the_entries_left_out_are_skipped_with_the_reason_and_the_rest_import(
+        self, sample, tmp_path
+    ):
+        path = tmp_path / "sample.bib"
+        path.write_bytes(sample)
+        with path.open("rb") as handle:
+            result = leaving_out(get_format("bibtex"), [1], "Left out.")().import_file(
+                handle
+            )
+        outcomes = {entry.index: entry.outcome for entry in result}
+        assert outcomes[1] == Outcome.SKIPPED
+        assert outcomes[0] == Outcome.CREATED
+        assert result.entries[1].reason == "Left out."
+        assert Item.objects.count() == 1
+
+    def test_an_entry_left_out_keeps_its_handle(self, sample, tmp_path):
+        path = tmp_path / "sample.bib"
+        path.write_bytes(sample)
+        with path.open("rb") as handle:
+            result = leaving_out(get_format("bibtex"), [0], "Left out.")().import_file(
+                handle
+            )
+        assert result.entries[0].handle == "ImportFixtureAlpha2024"
+
+    def test_leaving_out_nothing_imports_everything(self, sample, tmp_path):
+        path = tmp_path / "sample.bib"
+        path.write_bytes(sample)
+        with path.open("rb") as handle:
+            result = leaving_out(get_format("bibtex"), [], "Left out.")().import_file(
+                handle
+            )
+        assert len(result.created) == 2
+
+
+@pytest.mark.django_db
+class TestImportReportOfEntries:
+    @staticmethod
+    def preview_of(*csl, flag=True, outcomes=None):
+        outcomes = outcomes or [Outcome.CREATED] * len(csl)
+        result = ImportResult(
+            entries=[
+                EntryResult(
+                    outcome=outcome,
+                    index=index,
+                    reason="No." if outcome == Outcome.FAILED else None,
+                )
+                for index, outcome in enumerate(outcomes)
+            ],
+            dry_run=True,
+        )
+        return ImportReport(result, list(csl), flag_duplicates=flag)
+
+    def test_each_row_carries_what_its_entry_says_it_is(self):
+        report = self.preview_of(
+            {"title": "A Title Of Length", "issued": {"date-parts": [[2020]]}}
+        )
+        assert report.rows[0].summary.title == "A Title Of Length"
+        assert report.rows[0].summary.year == "2020"
+
+    def test_an_entry_the_catalogue_holds_is_flagged_with_the_stored_reference(self):
+        stored = ItemIdentifierFactory(value="10.1000/held").item
+        report = self.preview_of({"DOI": "10.1000/held"}, {"DOI": "10.1000/new"})
+        assert [row.duplicate_of for row in report.rows] == [stored, None]
+        assert (report.flagged, report.flagged_positions) == (1, [0])
+
+    def test_an_entry_that_would_not_be_added_is_never_flagged(self):
+        ItemFactory(title="A Title Of Length")
+        report = self.preview_of(
+            {"title": "A Title Of Length"},
+            outcomes=[Outcome.FAILED],
+        )
+        assert report.flagged == 0
+
+    def test_nothing_is_flagged_after_an_import(self):
+        ItemFactory(title="A Title Of Length")
+        report = self.preview_of({"title": "A Title Of Length"}, flag=False)
+        assert report.flagged == 0
+
+    def test_a_report_built_without_the_entries_has_no_summaries(self):
+        result = ImportResult(entries=[EntryResult(outcome=Outcome.SKIPPED, index=0)])
+        row = ImportReport(result).rows[0]
+        assert (row.summary, row.duplicate_of) == (None, None)
