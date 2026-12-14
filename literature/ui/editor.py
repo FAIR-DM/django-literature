@@ -86,6 +86,10 @@ class EditorState:
         "suffix",
     )
 
+    #: The most contributors and identifiers one post may hold; each row costs a write.
+    MAX_CONTRIBUTORS = 500
+    MAX_IDENTIFIERS = 100
+
     @classmethod
     def empty(cls, item_type: str = "") -> State:
         """Return the state of a reference nothing has been written into yet.
@@ -152,7 +156,9 @@ class EditorState:
         """Read a CSL JSON record into a state, with the package's own converter.
 
         The converter can only read a record by writing it, so the rows it writes are
-        read back and rolled away in the same transaction: nothing is stored.
+        read back and rolled away in the same transaction: nothing is stored. Save
+        signals of the models it writes (``Item``, ``Name`` and the link models) still
+        fire for those rows, so a receiver of them sees records that never exist.
 
         Args:
             csl: One CSL JSON record.
@@ -163,13 +169,18 @@ class EditorState:
 
         Raises:
             ValidationError: The converter refuses the record, such as one with a
-                type it does not know.
+                type it does not know, or the record is not shaped as CSL JSON is.
         """
         record = {**csl}
         record.setdefault("id", record.get("citation-key") or "draft")
-        with transaction.atomic():
-            state = cls.from_item(from_csl_json(record))
-            transaction.set_rollback(True)
+        try:
+            with transaction.atomic():
+                state = cls.from_item(from_csl_json(record))
+                transaction.set_rollback(True)
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            raise ValidationError(
+                _("The record is not shaped as CSL JSON is.")
+            ) from error
         for row in state["contributors"]:
             row["id"] = None
         state["citation_key_auto"] = True
@@ -206,12 +217,12 @@ class EditorState:
         """
         try:
             return cls.from_value(json.loads(raw or "{}"))
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             return cls.from_value({})
 
     @classmethod
     def from_value(cls, posted: Any) -> State:
-        """Read a posted value into a state.
+        """Read a posted value into a state of exactly the shape the editor holds.
 
         Args:
             posted: The value the editor posted, already parsed.
@@ -219,21 +230,130 @@ class EditorState:
         Returns:
             The state. A value that is not an object reads as an empty state, any column
             the post leaves out is empty, and anything the editor does not hold is
-            dropped. The citation key is made from the first contributor and the year
-            when the person has not written one.
+            dropped. Every column is text, every row a dict of text, every contributor
+            id a whole number or ``None``. A part of the wrong shape reads as empty and
+            is listed under ``malformed``, which :meth:`validate` reports. The citation
+            key is made from the first contributor and the year when the person has not
+            written one.
         """
         if not isinstance(posted, dict):
             posted = {}
+        problems: dict[str, str] = {}
         state = cls.empty()
-        state.update({key: value for key, value in posted.items() if key in state})
-        fields = posted.get("fields")
-        state["fields"] = {
-            **cls.empty()["fields"],
-            **(fields if isinstance(fields, dict) else {}),
-        }
-        if state["citation_key_auto"] or not str(state["citation_key"]).strip():
+        for name in ("type", "citation_key"):
+            state[name] = cls.text(posted.get(name), name, problems)
+        state["citation_key_auto"] = bool(posted.get("citation_key_auto", True))
+        fields = cls.mapping(posted.get("fields"), "fields", problems)
+        for name in cls.SCALAR_FIELDS:
+            state["fields"][name] = cls.text(
+                fields.get(name), f"fields.{name}", problems
+            )
+        for position, row in enumerate(
+            cls.rows(posted.get("contributors"), "contributors", problems)
+        ):
+            path = f"contributors.{position}"
+            row = cls.mapping(row, path, problems)
+            state["contributors"].append(
+                {
+                    "id": cls.row_id(row.get("id")),
+                    "org": bool(row.get("org")),
+                    **{
+                        part: cls.text(row.get(part), f"{path}.{part}", problems)
+                        for part in ("role", *cls.NAME_TEXT)
+                    },
+                }
+            )
+        for position, row in enumerate(
+            cls.rows(posted.get("identifiers"), "identifiers", problems)
+        ):
+            path = f"identifiers.{position}"
+            row = cls.mapping(row, path, problems)
+            state["identifiers"].append(
+                {
+                    part: cls.text(row.get(part), f"{path}.{part}", problems)
+                    for part in ("type", "value")
+                }
+            )
+        dates = cls.mapping(posted.get("dates"), "dates", problems)
+        for slot in DateType.values:
+            if slot in dates:
+                date = cls.mapping(dates[slot], f"dates.{slot}", problems)
+                state["dates"][slot] = {
+                    part: cls.text(date.get(part), f"dates.{slot}.{part}", problems)
+                    for part in ("begin", "end", "text")
+                }
+        if problems:
+            state["malformed"] = problems
+        if state["citation_key_auto"] or not state["citation_key"].strip():
             state["citation_key"] = cls.make_key(state)
         return state
+
+    @classmethod
+    def text(cls, value: Any, path: str, problems: dict[str, str]) -> str:
+        """Read one posted value as text.
+
+        Args:
+            value: What was posted: text, a number, or nothing.
+            path: Where the page draws a problem with it.
+            problems: Collects the paths of values of another kind, with a message.
+
+        Returns:
+            The text, a number written out, or an empty string for nothing or for a
+            value of another kind.
+        """
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            return str(value)
+        problems[path] = str(_("This is not in the form the editor sends."))
+        return ""
+
+    @classmethod
+    def mapping(cls, value: Any, path: str, problems: dict[str, str]) -> dict:
+        """Read one posted value as an object, reporting one of another kind.
+
+        Args:
+            value: What was posted: an object, or nothing.
+            path: Where the page draws a problem with it.
+            problems: Collects the paths of values of another kind, with a message.
+
+        Returns:
+            The object, or an empty one for nothing or for a value of another kind.
+        """
+        if isinstance(value, dict):
+            return value
+        if value is not None:
+            problems[path] = str(_("This is not in the form the editor sends."))
+        return {}
+
+    @classmethod
+    def rows(cls, value: Any, path: str, problems: dict[str, str]) -> list:
+        """Read one posted value as a list, reporting one of another kind.
+
+        Args:
+            value: What was posted: a list, or nothing.
+            path: Where the page draws a problem with it.
+            problems: Collects the paths of values of another kind, with a message.
+
+        Returns:
+            The list, or an empty one for nothing or for a value of another kind.
+        """
+        if isinstance(value, list):
+            return value
+        if value is not None:
+            problems[path] = str(_("This is not in the form the editor sends."))
+        return []
+
+    @classmethod
+    def row_id(cls, value: Any) -> int | None:
+        """Read a posted name record id: a whole number, else ``None``."""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isascii() and value.isdigit():
+            return int(value)
+        return None
 
     @classmethod
     def make_key(cls, state: State) -> str:
@@ -245,7 +365,7 @@ class EditorState:
         Returns:
             The family name (or organisation name) of the first author, else of the
             first contributor, else the first long word of the title, followed by the
-            year of the issued date.
+            year of the issued date, cut short to fit the column the key is stored in.
         """
         rows = state.get("contributors") or []
         first = next((row for row in rows if row.get("role") == "author"), None)
@@ -257,7 +377,8 @@ class EditorState:
         word = unicodedata.normalize("NFKD", word).encode("ascii", "ignore").decode()
         word = re.sub(r"[^A-Za-z0-9]", "", word.title() if word.isupper() else word)
         year = ((state.get("dates") or {}).get("issued") or {}).get("begin", "")[:4]
-        return f"{word or 'ref'}{year}"
+        room = Item._meta.get_field("citation_key").max_length - len(year)
+        return f"{(word or 'ref')[:room]}{year}"
 
     @classmethod
     def columns_form(cls, data: dict[str, Any]) -> forms.ModelForm:
@@ -290,17 +411,26 @@ class EditorState:
 
         Returns:
             Each problem's message, keyed by the path the page draws it at. Empty
-            when the state can be saved. Nothing is written.
+            when the state can be saved. Nothing is written. A state made by
+            :meth:`from_value` is never of a shape that fails here with an exception.
         """
         errors = cls.column_errors(state)
         errors.update(cls.contributor_errors(state))
         errors.update(cls.identifier_errors(state))
         errors.update(cls.date_errors(state))
+        errors.update(state.get("malformed") or {})
         return errors
 
     @classmethod
     def column_errors(cls, state: State) -> dict[str, str]:
-        """Return the problems the model finds in the type, key and plain columns."""
+        """Return the problems the model finds in the type, key and plain columns.
+
+        Args:
+            state: The state to check.
+
+        Returns:
+            Each problem's message, keyed by the column's path.
+        """
         fields = state.get("fields") or {}
         data = {
             "type": state.get("type", ""),
@@ -316,9 +446,30 @@ class EditorState:
 
     @classmethod
     def contributor_errors(cls, state: State) -> dict[str, str]:
-        """Return the rows with no name, or with a role the package does not know."""
+        """Return the rows with no name, a name too long to store or an unknown role.
+
+        Args:
+            state: The state to check.
+
+        Returns:
+            Each problem's message, keyed by the row's path and the part it concerns.
+            A state with more rows than :attr:`MAX_CONTRIBUTORS` is refused whole, at
+            ``contributors``, and its rows are not checked.
+        """
+        rows = state.get("contributors") or []
+        if len(rows) > cls.MAX_CONTRIBUTORS:
+            return {
+                "contributors": str(
+                    _("A reference can hold at most %(limit)d contributors.")
+                    % {"limit": cls.MAX_CONTRIBUTORS}
+                )
+            }
         errors = {}
-        for position, row in enumerate(state.get("contributors") or []):
+        for position, row in enumerate(rows):
+            for part, value in cls.name_parts(row).items():
+                problem = cls.length_problem(Name, part, value)
+                if problem:
+                    errors[f"contributors.{position}.{part}"] = problem
             if row.get("org"):
                 if not (row.get("literal") or "").strip():
                     errors[f"contributors.{position}.literal"] = str(
@@ -333,8 +484,33 @@ class EditorState:
         return errors
 
     @classmethod
+    def length_problem(cls, model: type, column: str, value: str) -> str:
+        """Return what the model says of a value too long for its column, else nothing.
+
+        Args:
+            model: The model that stores the value.
+            column: The column's name.
+            value: The text to store.
+
+        Returns:
+            The message, or an empty string when the value fits.
+        """
+        try:
+            model._meta.get_field(column).run_validators(value)
+        except ValidationError as error:
+            return " ".join(error.messages)
+        return ""
+
+    @classmethod
     def identifier_kind(cls, kind: str) -> str:
-        """Return *kind* as the known identifier type it matches, else as typed."""
+        """Return *kind* as the known identifier type it matches, else as typed.
+
+        Args:
+            kind: The identifier type as written.
+
+        Returns:
+            The known type spelled as the package spells it, else *kind* stripped.
+        """
         kind = (kind or "").strip()
         return next(
             (known for known in IdentifierType.values if known.lower() == kind.lower()),
@@ -343,10 +519,27 @@ class EditorState:
 
     @classmethod
     def identifier_errors(cls, state: State) -> dict[str, str]:
-        """Return the identifiers with no type, a repeated type or a malformed value."""
+        """Return the identifiers with no type, a repeated type or a malformed value.
+
+        Args:
+            state: The state to check.
+
+        Returns:
+            Each problem's message, keyed by the row's path and ``type`` or ``value``.
+            A state with more rows than :attr:`MAX_IDENTIFIERS` is refused whole, at
+            ``identifiers``, and its rows are not checked.
+        """
+        rows = state.get("identifiers") or []
+        if len(rows) > cls.MAX_IDENTIFIERS:
+            return {
+                "identifiers": str(
+                    _("A reference can hold at most %(limit)d identifiers.")
+                    % {"limit": cls.MAX_IDENTIFIERS}
+                )
+            }
         errors = {}
         seen = set()
-        for position, row in enumerate(state.get("identifiers") or []):
+        for position, row in enumerate(rows):
             value = (row.get("value") or "").strip()
             kind = cls.identifier_kind(row.get("type"))
             if not value:
@@ -363,6 +556,12 @@ class EditorState:
                 seen.add(kind)
                 if kind == IdentifierType.DOI:
                     value = normalize_doi(value)
+                for column, text in (("type", kind), ("value", value)):
+                    problem = cls.length_problem(ItemIdentifier, column, text)
+                    if problem:
+                        errors[f"{path}.{column}"] = problem
+                if f"{path}.type" in errors or f"{path}.value" in errors:
+                    continue
                 try:
                     validate_identifier(kind, value)
                 except ValidationError as error:
@@ -603,6 +802,33 @@ class EditorConfig:
                 for name in EditorState.SCALAR_FIELDS
             },
             "ownPlace": sorted(OWN_PLACE),
+            "limits": cls.limits(),
+        }
+
+    @classmethod
+    def limits(cls) -> dict[str, Any]:
+        """Return how many characters each text box takes, as the model's columns do.
+
+        Returns:
+            The limits of the columns, of a name's parts, of an identifier and of the
+            citation key. A column with no limit is left out.
+        """
+        item = Item._meta
+        return {
+            "fields": {
+                name: item.get_field(name).max_length
+                for name in EditorState.SCALAR_FIELDS
+                if item.get_field(name).max_length
+            },
+            "name": {
+                part: Name._meta.get_field(part).max_length
+                for part in EditorState.NAME_TEXT
+            },
+            "identifier": {
+                column: ItemIdentifier._meta.get_field(column).max_length
+                for column in ("type", "value")
+            },
+            "citation_key": item.get_field("citation_key").max_length,
         }
 
     @classmethod

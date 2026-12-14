@@ -263,6 +263,60 @@ class TestEditorStateValidate:
         date = {"begin": "nonsense", "end": "", "text": ""}
         assert EditorState.validate(state_of(dates={"made-up": date})) == {}
 
+    @pytest.mark.parametrize(
+        "part",
+        [
+            "family",
+            "given",
+            "non_dropping_particle",
+            "dropping_particle",
+            "suffix",
+        ],
+    )
+    def test_a_name_part_longer_than_a_name_holds_is_reported_on_that_part(self, part):
+        longest = Name._meta.get_field(part).max_length
+        row = contributor(**{part: "x" * (longest + 1)})
+        if part != "family":
+            row["family"] = "Doe"
+        errors = EditorState.validate(state_of(contributors=[row]))
+        assert list(errors) == [f"contributors.0.{part}"]
+
+    def test_an_organisation_name_longer_than_a_name_holds_is_reported(self):
+        longest = Name._meta.get_field("literal").max_length
+        row = contributor("", literal="x" * (longest + 1), org=True)
+        errors = EditorState.validate(state_of(contributors=[row]))
+        assert list(errors) == ["contributors.0.literal"]
+
+    def test_a_family_name_too_long_for_a_key_is_not_reported_on_the_key(self):
+        state = EditorState.from_value(
+            {
+                "type": "book",
+                "contributors": [{"role": "author", "family": "x" * 256}],
+            }
+        )
+        assert list(EditorState.validate(state)) == ["contributors.0.family"]
+
+    def test_an_identifier_longer_than_its_columns_is_reported_on_its_row(self):
+        rows = [
+            {"type": "x" * 51, "value": "v"},
+            {"type": "URL", "value": "https://example.org/" + "a" * 500},
+        ]
+        errors = EditorState.validate(state_of(identifiers=rows))
+        assert set(errors) == {"identifiers.0.type", "identifiers.1.value"}
+
+    def test_a_post_with_more_contributors_than_the_limit_is_refused_whole(self):
+        rows = [contributor(f"Doe{n}") for n in range(EditorState.MAX_CONTRIBUTORS + 1)]
+        errors = EditorState.validate(state_of(contributors=rows))
+        assert list(errors) == ["contributors"]
+
+    def test_a_post_with_more_identifiers_than_the_limit_is_refused_whole(self):
+        rows = [
+            {"type": f"kind{n}", "value": "v"}
+            for n in range(EditorState.MAX_IDENTIFIERS + 1)
+        ]
+        errors = EditorState.validate(state_of(identifiers=rows))
+        assert list(errors) == ["identifiers"]
+
     def test_every_problem_is_reported_at_once(self):
         state = state_of(type="", contributors=[contributor("")])
         assert set(EditorState.validate(state)) == {"type", "contributors.0.family"}
@@ -523,6 +577,11 @@ class TestEditorStateFromCsl:
         with pytest.raises(ValidationError):
             EditorState.from_csl({"id": "x", "type": "spaceship"})
 
+    def test_a_malformed_contributor_raises_a_validation_error(self):
+        record = {"id": "x", "type": "book", "title": "T", "author": [5]}
+        with pytest.raises(ValidationError):
+            EditorState.from_csl(record)
+
 
 class TestEditorConfig:
     @pytest.fixture(scope="class")
@@ -539,6 +598,17 @@ class TestEditorConfig:
             for entry in group["types"]
         ]
         assert sorted(offered) == sorted(ItemType.values)
+
+    def test_gives_the_length_each_text_box_takes_from_the_model(self, config):
+        limits = config["limits"]
+        assert limits["name"] == {
+            part: Name._meta.get_field(part).max_length
+            for part in EditorState.NAME_TEXT
+        }
+        assert limits["identifier"] == {"type": 50, "value": 500}
+        assert limits["citation_key"] == Item._meta.get_field("citation_key").max_length
+        assert limits["fields"]["volume"] == Item._meta.get_field("volume").max_length
+        assert "abstract" not in limits["fields"]
 
     def test_describes_every_column_the_editor_sets(self, config):
         assert set(config["fields"]) == set(EditorState.SCALAR_FIELDS)
@@ -609,6 +679,52 @@ class TestEditorStateFromValue:
     @pytest.mark.parametrize("value", [None, [1], "text", 3])
     def test_a_value_that_is_not_an_object_reads_as_an_empty_state(self, value):
         assert EditorState.from_value(value) == EditorState.from_value({})
+
+    def test_reads_every_part_in_the_shape_the_state_holds(self):
+        state = EditorState.from_value(
+            {
+                "type": "book",
+                "fields": {"title": 12, "volume": None},
+                "contributors": [{"id": "7", "role": "author", "family": 5, "org": 1}],
+                "identifiers": [{"type": "DOI", "value": 10}],
+                "dates": {"issued": {"begin": 2017}},
+            }
+        )
+        assert state["fields"]["title"] == "12"
+        assert state["fields"]["volume"] == ""
+        assert state["contributors"][0]["id"] == 7
+        assert state["contributors"][0]["family"] == "5"
+        assert state["contributors"][0]["org"] is True
+        assert state["identifiers"] == [{"type": "DOI", "value": "10"}]
+        assert state["dates"] == {"issued": {"begin": "2017", "end": "", "text": ""}}
+
+    @pytest.mark.parametrize("posted_id", [[1], "x", True, 1.5, {}])
+    def test_a_contributor_id_that_is_no_whole_number_reads_as_none(self, posted_id):
+        row = {"id": posted_id, "role": "author", "family": "Doe"}
+        state = EditorState.from_value({"contributors": [row]})
+        assert state["contributors"][0]["id"] is None
+
+    @pytest.mark.parametrize(
+        "posted",
+        [
+            {"contributors": {"role": "author"}},
+            {"contributors": "Doe"},
+            {"contributors": ["Doe"]},
+            {"contributors": [3]},
+            {"identifiers": "10.1/x"},
+            {"identifiers": ["10.1/x"]},
+            {"dates": []},
+            {"dates": {"issued": "2017"}},
+            {"dates": {"issued": ["2017"]}},
+            {"fields": {"title": ["a"]}},
+            {"fields": ["title"]},
+            {"type": ["book"]},
+            {"citation_key": {"a": 1}},
+        ],
+    )
+    def test_a_value_of_the_wrong_shape_is_reported_and_never_raises(self, posted):
+        state = EditorState.from_value({"type": "book", "citation_key": "k", **posted})
+        assert EditorState.validate(state)
 
 
 # Playwright's sync API runs an event loop in the test's thread, and Django refuses the
@@ -995,6 +1111,23 @@ class TestBrowserSaving:
             arg=key,
         )
         assert browser_state(editor_page)["contributors"][1]["family"] == "Vaswani"
+
+    def test_a_problem_in_a_part_of_a_name_is_shown_on_that_names_row(
+        self, editor_page
+    ):
+        editor_page.fill(f"{ROW} {FAMILY}", "Vaswani")
+        editor_page.evaluate(
+            """() => {
+                const root = document.querySelector("[data-literature-editor]");
+                const row = Alpine.$data(root).state.contributors[0];
+                row.given = "x".repeat(300);
+                row.suffix = "y".repeat(60);
+            }"""
+        )
+        editor_page.click("[data-editor-save]")
+        row = editor_page.locator(ROW).first
+        row.locator("[data-editor-details-problem]").wait_for(state="visible")
+        assert row.locator("[data-editor-given][aria-invalid=true]").count() == 1
 
     def test_leaving_with_unsaved_changes_asks_first(self, editor_page):
         editor_page.fill("#field-title", "A title")

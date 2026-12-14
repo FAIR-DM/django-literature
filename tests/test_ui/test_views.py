@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template.loader import get_template
@@ -1460,6 +1461,51 @@ class TestItemCreateView:
         assert response.json()["ok"] is False
         assert not Item.objects.exists()
         assert not Name.objects.exists()
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"contributors": ["Doe"]},
+            {"contributors": {"family": "Doe"}},
+            {"identifiers": "10.1/x"},
+            {"dates": {"issued": "2017"}},
+            {"fields": {"title": ["a"]}},
+        ],
+    )
+    def test_posting_json_of_the_wrong_shape_says_so_and_saves_nothing(
+        self, client, change
+    ):
+        response = post_state(client, self.url, editor_state() | change)
+        assert response.status_code == 400
+        assert not Item.objects.exists()
+
+    def test_posting_a_name_too_long_to_store_says_where_and_saves_nothing(
+        self, client
+    ):
+        state = editor_state()
+        state["contributors"][0]["given"] = "x " * 150
+        response = post_state(client, self.url, state)
+        assert response.status_code == 400
+        assert list(response.json()["errors"]) == ["contributors.0.given"]
+        assert not Item.objects.exists()
+
+    def test_a_part_the_model_refuses_at_save_is_a_set_of_problems_not_an_error(
+        self, client, monkeypatch
+    ):
+        def refuse(state, item=None):
+            raise ValidationError("A part was refused.")
+
+        monkeypatch.setattr(EditorState, "save", refuse)
+        response = post_state(client, self.url, editor_state())
+        assert response.status_code == 400
+        assert response.json()["ok"] is False
+        assert response.json()["errors"][""] == "A part was refused."
+
+    def test_posting_json_nested_past_what_can_be_read_is_a_bad_request(self, client):
+        response = client.post(
+            self.url, data="[" * 100000, content_type="application/json"
+        )
+        assert response.status_code == 400
 
     @pytest.mark.parametrize("body", ["not json", "[1]", "null", '{"state": 3}'])
     def test_posting_json_that_holds_no_state_is_a_set_of_problems_not_an_error(
@@ -3252,6 +3298,12 @@ class TestCitationStyleView:
     def test_a_style_outside_the_seven_is_a_bad_request(self, client):
         for data in ({"style": "bogus"}, {}):
             assert client.post(reverse(self.url), data).status_code == 400
+
+    def test_a_body_nested_past_what_can_be_read_is_a_bad_request(self, client):
+        response = client.post(
+            reverse(self.url), data="[" * 100000, content_type="application/json"
+        )
+        assert response.status_code == 400
 
     def test_refuses_a_post_without_a_csrf_token(self, editor):
         client = Client(enforce_csrf_checks=True)

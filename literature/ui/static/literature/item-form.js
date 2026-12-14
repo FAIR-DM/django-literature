@@ -16,7 +16,8 @@
   if (window.literatureEditorLoaded) return;
   window.literatureEditorLoaded = true;
 
-  const ROW_KEYS = ["family", "given", "literal"];
+  const ROW_KEYS = ["family", "given", "literal", "non_dropping_particle", "dropping_particle", "suffix"];
+  const DETAIL_KEYS = ["non_dropping_particle", "dropping_particle", "suffix"];
 
   // Fills the slots {name} in a translated sentence.
   function fill(text, values) {
@@ -936,6 +937,11 @@
         rowErr(i, part) {
           return this.errors["contributors." + i + "." + part] || "";
         },
+        // The problem of a part that is set in the name dialog, drawn on the row.
+        detailsErr(i) {
+          const part = DETAIL_KEYS.find((key) => this.rowErr(i, key));
+          return part ? this.rowErr(i, part) : "";
+        },
         problemLabel(path) {
           const p = path.split(".");
           if (p[0] === "fields") return this.config.fields[p[1]] ? this.label(p[1]) : p[1];
@@ -957,7 +963,8 @@
           if (p[0] === "fields") return "field-" + p[1];
           if (p[0] === "contributors") {
             const row = this.state.contributors[+p[1]];
-            return row ? "contributor-" + row.key + "-" + (p[2] || "family") : "contributors";
+            const part = DETAIL_KEYS.includes(p[2]) ? "details" : p[2] || "family";
+            return row ? "contributor-" + row.key + "-" + part : "contributors";
           }
           if (p[0] === "identifiers") {
             const row = this.state.identifiers[+p[1]];

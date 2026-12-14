@@ -7,6 +7,7 @@ from crispy_forms.layout import Hidden
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db.models import Case, Count, IntegerField, Prefetch, Q, Value, When
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -343,7 +344,7 @@ class EditorMixin:
         if sends_json:
             try:
                 payload = json.loads(self.request.body or "{}")
-            except ValueError:
+            except (ValueError, RecursionError):
                 payload = {}
             state = EditorState.from_value(
                 payload.get("state") if isinstance(payload, dict) else None
@@ -351,12 +352,17 @@ class EditorMixin:
         else:
             state = EditorState.from_post(self.request.POST.get("state", ""))
         errors = EditorState.validate(state)
+        saved = None
+        if not errors:
+            try:
+                saved = EditorState.save(state, item)
+            except ValidationError as error:
+                errors = {"": " ".join(error.messages)}
         if errors:
             if sends_json:
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
             self.posted_state, self.posted_errors = state, errors
             return None
-        saved = EditorState.save(state, item)
         messages.success(
             self.request,
             _("Reference updated.") if item else _("Reference added to the catalogue."),
@@ -828,7 +834,7 @@ class ItemCitationDraftView(AddOrChangePermissionMixin, CitationAnswerView):
         """
         try:
             payload = json.loads(request.body or "{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             return HttpResponseBadRequest()
         if not isinstance(payload, dict):
             return HttpResponseBadRequest()

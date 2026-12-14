@@ -38,9 +38,9 @@
     <template x-if="detailsRow">
       <div class="flex flex-col gap-3">
         <p class="text-sm literature-editor-muted">{% translate "Only for names that need them. Styles place and sort these parts differently." %}</p>
-        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle kept with the family name" %}</span><input class="input input-sm w-full" x-model="detailsRow.non_dropping_particle" placeholder="{% translate 'van, de, von' %}"></label>
-        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle dropped when sorting" %}</span><input class="input input-sm w-full" x-model="detailsRow.dropping_particle" placeholder="{% translate 'de (in Charles de Gaulle)' %}"></label>
-        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Suffix" %}</span><input class="input input-sm w-full" x-model="detailsRow.suffix" placeholder="{% translate 'Jr., III' %}"></label>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle kept with the family name" %}</span><input class="input input-sm w-full" x-model="detailsRow.non_dropping_particle" :maxlength="config.limits.name.non_dropping_particle" placeholder="{% translate 'van, de, von' %}"></label>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle dropped when sorting" %}</span><input class="input input-sm w-full" x-model="detailsRow.dropping_particle" :maxlength="config.limits.name.dropping_particle" placeholder="{% translate 'de (in Charles de Gaulle)' %}"></label>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Suffix" %}</span><input class="input input-sm w-full" x-model="detailsRow.suffix" :maxlength="config.limits.name.suffix" placeholder="{% translate 'Jr., III' %}"></label>
         <div class="rounded-field bg-base-200 p-3 text-sm"><span class="literature-editor-muted">{% translate "Reads as" %}</span> <strong x-effect="$el.textContent = displayName(detailsRow)"></strong></div>
       </div>
     </template>

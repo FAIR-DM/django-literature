@@ -119,7 +119,7 @@
                   <span x-show="state.citation_key_auto" class="badge badge-ghost badge-xs" title="{% translate 'Made from the first author and the year' %}">{% translate "automatic" %}</span>
                   <button type="button" x-show="!state.citation_key_auto" x-cloak class="link link-hover text-xs text-primary" x-on:click="resetKey()" data-editor-key-auto>{% translate "make automatic" %}</button>
                 </label>
-                <c-form.input id="field-citation_key" class="w-full font-mono" x-bind:value="state.citation_key" x-on:input="typeKey($event.target.value)"
+                <c-form.input id="field-citation_key" class="w-full font-mono" x-bind:value="state.citation_key" x-on:input="typeKey($event.target.value)" x-bind:maxlength="config.limits.citation_key"
                               placeholder="{% translate 'From the first author and year' %}" autocomplete="off" spellcheck="false"
                               x-bind:class="err('citation_key') && 'input-error'" aria-describedby="field-citation_key-note" />
                 <p id="field-citation_key-note" x-show="err('citation_key')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('citation_key')"></p>

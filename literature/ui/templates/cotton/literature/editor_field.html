@@ -5,15 +5,14 @@
 <label :for="'field-' + {{ field }}" class="label text-sm font-medium text-base-content mb-1 w-full" x-effect="$el.textContent = label({{ field }})"></label>
 <template x-if="isLong({{ field }})">
   <textarea :id="'field-' + {{ field }}" rows="3" class="textarea w-full field-sizing-content min-h-20"
-            x-model="state.fields[{{ field }}]"
+            x-model="state.fields[{{ field }}]" :maxlength="config.limits.fields[{{ field }}]"
             :class="err('fields.' + {{ field }}) && 'textarea-error'"
             :aria-invalid="!!err('fields.' + {{ field }})"
             :aria-describedby="'field-' + {{ field }} + '-note'"></textarea>
 </template>
 <template x-if="!isLong({{ field }})">
   <input type="text" :id="'field-' + {{ field }}" class="input w-full"
-         x-model="state.fields[{{ field }}]"
-
+         x-model="state.fields[{{ field }}]" :maxlength="config.limits.fields[{{ field }}]"
          :class="err('fields.' + {{ field }}) && 'input-error'"
          :aria-invalid="!!err('fields.' + {{ field }})"
          :aria-describedby="'field-' + {{ field }} + '-note'"

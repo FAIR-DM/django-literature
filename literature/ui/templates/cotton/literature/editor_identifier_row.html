@@ -10,13 +10,13 @@
         </select>
       </template>
       <template x-if="row.custom">
-        <input type="text" class="input input-sm w-full" x-model="row.type" placeholder="{% translate 'arXiv, Handle…' %}"
+        <input type="text" class="input input-sm w-full" x-model="row.type" :maxlength="config.limits.identifier.type" placeholder="{% translate 'arXiv, Handle…' %}"
                aria-label="{% translate 'Identifier type' %}" :id="'identifier-' + row.key + '-type'">
       </template>
     </div>
     <div class="flex-1 min-w-0">
       <input type="text" class="input input-sm w-full font-mono" :id="'identifier-' + row.key"
-             x-model="row.value" x-on:blur="tidyIdentifier(row)"
+             x-model="row.value" :maxlength="config.limits.identifier.value" x-on:blur="tidyIdentifier(row)"
 
              :aria-invalid="!!(err('identifiers.' + i + '.value') || (row.value && identifierProblem(row)))"
              :aria-describedby="'identifier-' + row.key + '-note'"

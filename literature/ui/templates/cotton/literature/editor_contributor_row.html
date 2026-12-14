@@ -22,6 +22,7 @@
         <label class="sr-only" :for="'contributor-' + row.key + '-family'">{% translate "Family name" %}</label>
         <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-family'"
                placeholder="{% translate 'Family name' %}" list="literature-known-names" autocomplete="off"
+               :maxlength="config.limits.name.family"
                x-model="row.family" x-on:input="suggest($event)" x-on:change="familyChanged(row)"
                x-on:paste="familyPasted(row, $event)" x-on:keydown.enter="enterNext(i, $event)"
                :class="rowErr(i, 'family') && 'input-error'" :aria-invalid="!!rowErr(i, 'family')"
@@ -32,18 +33,24 @@
         <label class="sr-only" :for="'contributor-' + row.key + '-given'">{% translate "Given names" %}</label>
         <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-given'"
                placeholder="{% translate 'Given names' %}" autocomplete="off"
-               x-model="row.given" x-on:keydown.enter="enterNext(i, $event)" data-editor-given>
+               :maxlength="config.limits.name.given"
+               x-model="row.given" x-on:keydown.enter="enterNext(i, $event)"
+               :class="rowErr(i, 'given') && 'input-error'" :aria-invalid="!!rowErr(i, 'given')"
+               :aria-describedby="'contributor-' + row.key + '-given-note'" data-editor-given>
+        <p :id="'contributor-' + row.key + '-given-note'" x-show="rowErr(i, 'given')" class="text-error text-xs mt-1" x-effect="$el.textContent = rowErr(i, 'given')"></p>
       </div>
     </div>
     <div x-show="row.org" x-cloak>
       <label class="sr-only" :for="'contributor-' + row.key + '-literal'">{% translate "Organisation" %}</label>
       <input type="text" class="input input-sm w-full" :id="'contributor-' + row.key + '-literal'"
              placeholder="{% translate 'Organisation, exactly as it should be printed' %}"
+             :maxlength="config.limits.name.literal"
              x-model="row.literal" x-on:keydown.enter="enterNext(i, $event)"
              :class="rowErr(i, 'literal') && 'input-error'" :aria-invalid="!!rowErr(i, 'literal')"
              :aria-describedby="'contributor-' + row.key + '-literal-note'" data-editor-literal>
       <p :id="'contributor-' + row.key + '-literal-note'" x-show="rowErr(i, 'literal')" class="text-error text-xs mt-1" x-effect="$el.textContent = rowErr(i, 'literal')"></p>
     </div>
+    <p x-show="detailsErr(i)" class="text-error text-xs mt-1" x-effect="$el.textContent = detailsErr(i)" data-editor-details-problem></p>
   </div>
   <div class="order-3 ms-auto sm:ms-0 flex items-center gap-0.5 sm:pt-0.5">
     <button type="button" class="btn btn-ghost btn-xs btn-square" :class="row.org && 'btn-active'"
@@ -53,6 +60,7 @@
     <div class="indicator" x-show="!row.org">
       <span class="indicator-item status status-primary" x-show="hasDetails(row)"></span>
       <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="openDetails(row)"
+              :id="'contributor-' + row.key + '-details'" :class="detailsErr(i) && 'text-error'"
               aria-label="{% translate 'Particles and suffix' %}" title="{% translate 'Particles and suffix' %}" data-editor-name-details><c-icon name="ellipsis" aria-hidden="true" /></button>
     </div>
     <button type="button" class="btn btn-ghost btn-xs btn-square" x-on:click="moveContributor(i, -1)" :disabled="!canMove(i, -1)"
