@@ -1,0 +1,41 @@
+{% load i18n literature_ui %}
+{# @description One reference as a card in a list: year and type at the side, the title in the reading face, the names with the given contributors in bold, where it appeared, the first two lines of the abstract, and its DOI. The whole card opens the reference. Prefetch item_names__name, item_dates and item_identifiers on a list. #}
+{# @prop item:text | description:"The literature.models.Item to show." #}
+{# @prop highlight:text | description:"Primary keys of the names to set in bold, such as the contributor whose page this is." #}
+{# @prop roles:text | description:"The labels of the roles the highlighted contributor holds on this reference; shown as badges; leave out author, which needs none." #}
+{# @prop abstract:boolean | default:True | description:"Show the first two lines of the abstract." #}
+<c-vars item highlight=None roles=None abstract=True />
+<article class="group relative rounded-box border border-base-300 bg-base-100 p-4 flex gap-4 transition hover:border-primary/50 hover:shadow-sm focus-within:border-primary/60" data-item-card>
+  <div class="hidden md:flex flex-col items-center w-14 shrink-0 pt-0.5 gap-1.5 text-center">
+    {% if item.year %}<span class="text-lg font-semibold tabular-nums leading-none">{{ item.year }}</span>{% elif item.status %}<span class="text-xs font-medium text-warning leading-tight">{{ item.status }}</span>{% endif %}
+  </div>
+  <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      <c-literature.type-badge type="{{ item.type }}" label="{{ item.get_type_display }}" />
+      {% if item.year %}<span class="md:hidden font-medium tabular-nums">{{ item.year }}</span>{% endif %}
+      {% if item.citation_key %}<code class="text-xs text-base-content/60 bg-base-200 rounded px-1.5 py-0.5" title="{% translate 'Citation key' %}" data-card-key>{{ item.citation_key }}</code>{% endif %}
+      {% for role in roles %}<c-badge size="sm" outline data-card-role>{{ role }}</c-badge>{% endfor %}
+    </div>
+    <h3 class="font-serif text-lg leading-snug font-semibold break-words">
+      <c-link hover href="{{ item.get_absolute_url }}" class="after:absolute after:inset-0 after:rounded-box">{{ item.title|default:item.citation_key }}</c-link>
+    </h3>
+    {% with names=item.authors|default:item.editors %}
+      {% if names %}
+        <p class="text-sm leading-relaxed break-words">
+          {% for name in names|slice:":6" %}<c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}" class="relative z-10 {% if name.pk in highlight %}font-semibold text-base-content{% else %}text-base-content/80{% endif %}">{{ name|name_text }}</c-link>{% if not forloop.last %}<span class="text-base-content/40">, </span>{% endif %}{% endfor %}{% for position, name in names|highlighted_after_card_names:highlight %}<span class="text-base-content/40"> … </span><c-link hover href="{% url 'literature:contributor-detail' pk=name.pk %}" class="relative z-10 font-semibold">{{ name|name_text }}</c-link> <span class="text-xs text-base-content/50">({% blocktranslate %}name {{ position }}{% endblocktranslate %})</span>{% endfor %}{% if names|length > 6 %} <span class="text-base-content/60">{% blocktranslate count n=names|length|add:"-6" %}and {{ n }} more{% plural %}and {{ n }} more{% endblocktranslate %}</span>{% endif %}
+        </p>
+      {% endif %}
+    {% endwith %}
+    {% if item.container_title or item.publisher %}
+      <p class="text-sm text-base-content/70 break-words">
+        {% if item.container_title %}<span class="italic">{{ item.container_title }}</span>{% if item.volume %}, {{ item.volume }}{% if item.issue %}({{ item.issue }}){% endif %}{% endif %}{% if item.page %}, {{ item.page }}{% endif %}{% elif item.publisher %}{{ item.publisher }}{% endif %}
+      </p>
+    {% endif %}
+    {% if abstract and item.abstract %}<p class="text-sm text-base-content/60 line-clamp-2 max-w-prose">{{ item.abstract|truncatewords:40 }}</p>{% endif %}
+  </div>
+  {% if item.doi_url %}
+    <div class="hidden lg:flex items-start shrink-0">
+      <c-button href="{{ item.doi_url }}" target="_blank" rel="noopener" ghost size="xs" icon="external-link" text="{% translate 'DOI' %}" class="relative z-10 gap-1 text-primary" aria-label="{% translate 'Open the DOI' %}" />
+    </div>
+  {% endif %}
+</article>

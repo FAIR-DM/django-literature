@@ -1,0 +1,29 @@
+{% extends "list_view.html" %}
+{% load i18n %}
+{% block page.title %}
+  <c-literature.page-heading :kind="kind.singular" :kind_href="index_url" :count="summary.count" :first_year="summary.first_year" :last_year="summary.last_year" :italic="kind.slug == 'journal'" data-venue-head>
+    <c-slot name="mark">
+      <div class="avatar avatar-placeholder shrink-0">
+        <div class="w-14 md:w-16 rounded-box bg-secondary/10 text-secondary"><span class="text-2xl"><c-icon name="{{ kind.icon }}" aria-hidden="true" /></span></div>
+      </div>
+    </c-slot>
+    {{ venue }}
+  </c-literature.page-heading>
+{% endblock page.title %}
+{% block page.toolbar %}<c-literature.filter-toolbar :form="filter.form" :count="result_count" :clear_url="clear_filters_url" />{% endblock page.toolbar %}
+{% block page.refinements %}{% endblock page.refinements %}
+{% block page.side %}
+  <c-mvp.page.side label="{% blocktranslate with kind=kind.singular %}About this {{ kind }}{% endblocktranslate %}" id="venue-side" width="lg" breakpoint="lg" collapse="stack" align="title">
+    <div class="flex flex-col gap-4" data-venue-side>
+      {% if abbreviations or issns %}
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 text-sm flex flex-col gap-2" data-venue-identity>
+          {% if abbreviations %}<div><div class="text-xs text-base-content/60">{% translate "Abbreviated as" %}</div><div class="italic">{{ abbreviations|join:", " }}</div></div>{% endif %}
+          {% if issns %}<div><div class="text-xs text-base-content/60">{% translate "ISSN" %}</div><div class="font-mono">{{ issns|join:", " }}</div></div>{% endif %}
+        </section>
+      {% endif %}
+      {% if summary.types %}<c-literature.type-bars :types="summary.types" title="{% translate 'Reference types' %}" />{% endif %}
+      <c-literature.side-picker title="{% translate 'Contributors' %}" :url="contributors_url" placeholder="{% translate 'Search contributors' %}" data-venue-people />
+      {% if has_others %}<c-literature.side-picker title="{{ other.title }}" :url="others_url" placeholder="{% translate 'Search' %}" data-venue-others />{% endif %}
+    </div>
+  </c-mvp.page.side>
+{% endblock page.side %}

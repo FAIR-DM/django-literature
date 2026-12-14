@@ -1,0 +1,37 @@
+{% extends "page_view.html" %}
+{% load i18n %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 pb-10 max-w-4xl mx-auto w-full flex flex-col gap-6" data-venue-index>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{{ kind.title }}</h1>
+      <p class="text-base-content/70 text-lg">{{ kind.lead }}</p>
+    </header>
+    <form method="get" class="flex gap-2" role="search">
+      <c-form.input type="search" name="q" value="{{ search }}" placeholder="{% blocktranslate with plural=kind.title|lower %}Search {{ plural }}{% endblocktranslate %}" aria-label="{% translate 'Search' %}" class="w-full" data-venue-search>
+        <c-slot name="start"><c-icon name="search" class="opacity-50" aria-hidden="true" /></c-slot>
+      </c-form.input>
+      <c-button type="submit" variant="neutral" text="{% translate 'Search' %}" />
+    </form>
+    <div class="text-sm text-base-content/70">
+      <span>{% blocktranslate count n=total %}{{ n }} found{% plural %}{{ n }} found{% endblocktranslate %}</span>
+    </div>
+    {% if venues %}
+      <ul class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300" data-venue-list>
+        {% for venue in venues %}
+          <li><a href="{{ venue.url }}" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-base-200/60 transition-colors" data-venue-row>
+            <span class="min-w-0 truncate {% if kind.slug == 'journal' %}italic font-serif text-lg{% else %}font-medium{% endif %}">{{ venue.name }}</span>
+            <c-badge soft class="tabular-nums shrink-0">{% blocktranslate count n=venue.count %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}</c-badge>
+          </a></li>
+        {% endfor %}
+      </ul>
+      {% if page_obj.has_other_pages %}
+        <div class="flex justify-between">
+          {% if page_obj.has_previous %}<c-button size="sm" href="?q={{ search|urlencode }}&page={{ page_obj.previous_page_number }}" text="{% translate 'Previous' %}" />{% else %}<span></span>{% endif %}
+          {% if page_obj.has_next %}<c-button size="sm" href="?q={{ search|urlencode }}&page={{ page_obj.next_page_number }}" text="{% translate 'Next' %}" />{% endif %}
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="rounded-box border border-dashed border-base-300 p-8 text-center text-base-content/60">{% translate "Nothing matches." %}</div>
+    {% endif %}
+  </div>
+{% endblock page.content-wrapper %}

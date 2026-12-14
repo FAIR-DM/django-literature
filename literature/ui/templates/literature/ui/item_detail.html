@@ -17,9 +17,9 @@
   {% endfor %}
   {% if object.container_title or publisher %}
     <span class="block mt-1">
-      {% if object.container_title %}<span class="italic">{{ object.container_title }}</span>{% if numbering %}, {{ numbering }}{% endif %}{% endif %}
+      {% if object.container_title %}<span class="italic">{% if journal_url %}<c-link hover href="{{ journal_url }}">{{ object.container_title }}</c-link>{% else %}{{ object.container_title }}{% endif %}</span>{% if numbering %}, {{ numbering }}{% endif %}{% endif %}
       {% if object.container_title and publisher %}&middot;{% endif %}
-      {% if publisher %}{{ publisher }}{% endif %}
+      {% if publisher %}{% if publisher_url %}<c-link hover href="{{ publisher_url }}">{{ object.publisher }}</c-link>{% if object.publisher_place %}, {{ object.publisher_place }}{% endif %}{% else %}{{ publisher }}{% endif %}{% endif %}
     </span>
   {% endif %}
 {% endblock page.lead %}

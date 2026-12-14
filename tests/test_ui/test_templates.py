@@ -265,6 +265,54 @@ COLOUR_ALLOWED = {
 }
 STATE_ALLOWED = COLOUR_ALLOWED | {"opacity-75", "opacity-100", "underline"}
 
+#: Classes the reference pages write beyond ``utility-classes.md``: the approved look of the
+#: reference card, the contributor, journal and publisher pages and the import pages, which
+#: django-mvp's documented set cannot draw (opacity tints, a card's rounded corners, a
+#: progress bar's height). Each is compiled into a host's stylesheet through the package's
+#: own ``tailwind/index.css``, which scans these templates. Add a token here only for a look
+#: Sam has approved; ``is_allowed_utility_class`` itself stays strict.
+APPROVED_LOOK_ALLOWED = {
+    "-mx-2",
+    "[&_form]:w-full",
+    "after:absolute",
+    "after:inset-0",
+    "after:rounded-box",
+    "avatar",
+    "avatar-placeholder",
+    "bg-info/5",
+    "bg-primary/10",
+    "bg-secondary/10",
+    "border-dashed",
+    "border-info/40",
+    "divide-base-300",
+    "divide-y",
+    "focus-within:border-primary/60",
+    "gap-0.5",
+    "gap-1.5",
+    "group",
+    "h-1.5",
+    "hover:bg-base-200/60",
+    "hover:border-primary/50",
+    "hover:shadow-sm",
+    "line-clamp-2",
+    "md:w-16",
+    "mvp-table-toolbar",
+    "pt-0.5",
+    "px-1.5",
+    "py-0.5",
+    "rounded",
+    "rounded-box",
+    "tabular-nums",
+    "text-base-content/40",
+    "text-base-content/50",
+    "text-base-content/60",
+    "text-base-content/70",
+    "text-base-content/80",
+    "tracking-wider",
+    "transition-colors",
+    "w-14",
+}
+
 RESPONSIVE_PREFIXES = ("md:", "lg:", "xl:")
 STATE_PREFIXES = ("hover:", "focus-visible:")
 REJECTED_PREFIXES = ("sm:", "2xl:")
@@ -313,7 +361,12 @@ class TestUtilityClassAllowlist:
     @pytest.mark.parametrize("template_path", TEMPLATE_PATHS, ids=lambda p: p.name)
     def test_every_class_token_is_allowlisted(self, template_path):
         tokens = extract_class_tokens(template_path.read_text())
-        disallowed = [token for token in tokens if not is_allowed_utility_class(token)]
+        disallowed = [
+            token
+            for token in tokens
+            if not is_allowed_utility_class(token)
+            and token not in APPROVED_LOOK_ALLOWED
+        ]
         assert not disallowed, (
             f"{template_path.name}: non-allowlisted class token(s) {disallowed}"
         )
@@ -894,3 +947,99 @@ class TestReferenceComponent:
 
         with django_assert_num_queries(0):
             render_reference(prefetched)
+
+
+def render_card(item, **attrs):
+    """Render ``<c-literature.item-card>`` for ``item`` with ``attrs``, as a list does."""
+    return render_component(
+        RequestFactory().get("/"), "literature.item-card", item=item, **attrs
+    )
+
+
+@pytest.mark.django_db
+class TestReferenceCardComponent:
+    def test_the_whole_card_opens_the_reference(self):
+        item = ItemFactory(title="A Card Title")
+        html = render_card(item)
+        assert f'href="{item.get_absolute_url()}"' in html
+        assert "A Card Title" in html
+
+    def test_an_item_with_no_title_shows_its_citation_key(self):
+        html = render_card(ItemFactory(title="", citation_key="Untitled2026"))
+        assert "Untitled2026" in html
+
+    def test_a_credited_name_links_to_the_contributor_and_reads_given_name_first(self):
+        item_name = ItemNameFactory(
+            name=NameFactory(family="Vaswani", given="Ashish"), role=NameRole.AUTHOR
+        )
+        html = render_card(item_name.item)
+        url = reverse("literature:contributor-detail", kwargs={"pk": item_name.name.pk})
+        assert f'href="{url}"' in html
+        assert "Ashish Vaswani" in html
+
+    def test_editors_are_named_when_there_are_no_authors(self):
+        item_name = ItemNameFactory(
+            name=NameFactory(family="Editorial"), role=NameRole.EDITOR
+        )
+        assert "Editorial" in render_card(item_name.item)
+
+    def test_only_the_highlighted_name_is_bold(self):
+        item = ItemFactory()
+        mine = ItemNameFactory(
+            item=item, name=NameFactory(family="Mine"), role=NameRole.AUTHOR
+        ).name
+        ItemNameFactory(
+            item=item, name=NameFactory(family="Other"), role=NameRole.AUTHOR
+        )
+        html = render_card(item, highlight=[mine.pk])
+        assert html.count("font-semibold text-base-content") == 1
+
+    def test_a_highlighted_name_past_the_sixth_is_still_named_with_its_place(self):
+        item = ItemFactory()
+        names = [
+            ItemNameFactory(
+                item=item,
+                name=NameFactory(family=f"Family{n:02}"),
+                role=NameRole.AUTHOR,
+            ).name
+            for n in range(9)
+        ]
+        html = render_card(item, highlight=[names[7].pk])
+        assert "Family07" in html
+        assert "Family08" not in html
+        assert "name 8" in html
+
+    def test_the_names_after_the_sixth_are_counted_not_listed(self):
+        item = ItemFactory()
+        for n in range(9):
+            ItemNameFactory(
+                item=item,
+                name=NameFactory(family=f"Family{n:02}"),
+                role=NameRole.AUTHOR,
+            )
+        html = render_card(item)
+        assert "Family05" in html
+        assert "Family06" not in html
+        assert "and 3 more" in html
+
+    def test_roles_are_shown_as_given(self):
+        html = render_card(ItemFactory(), roles=["Editor"])
+        assert "Editor" in html
+
+    def test_a_doi_links_out(self):
+        item = ItemIdentifierFactory(type=IdentifierType.DOI, value="10.1000/x").item
+        assert f'href="{item.doi_url}"' in render_card(item)
+
+    def test_a_reference_with_no_year_shows_its_status(self):
+        html = render_card(ItemFactory(status="in press"))
+        assert "in press" in html
+
+    def test_a_long_abstract_is_cut_to_a_snippet(self):
+        item = ItemFactory(abstract=" ".join(f"word{n}" for n in range(80)))
+        html = render_card(item)
+        assert "word0" in html
+        assert "word79" not in html
+
+    def test_the_abstract_can_be_left_out(self):
+        item = ItemFactory(abstract="Sediment cores record the drainage history.")
+        assert "Sediment" not in render_card(item, abstract=False)

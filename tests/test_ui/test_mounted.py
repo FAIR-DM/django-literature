@@ -13,11 +13,13 @@ class TestLiteratureApp:
         assert app.urls == "literature.ui.urls"
         assert app.menu is LiteratureMenu
 
-    def test_its_menu_lists_the_catalogue_add_and_import(self):
+    def test_its_menu_lists_the_catalogue_add_import_journals_and_publishers(self):
         assert [item.view_name for item in LiteratureMenu.children] == [
             "literature:item-list",
             "literature:item-create",
             "literature:item-import",
+            "literature:journal-index",
+            "literature:publisher-index",
         ]
 
 

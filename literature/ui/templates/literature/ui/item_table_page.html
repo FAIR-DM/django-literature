@@ -1,15 +1,17 @@
 {% extends "table_view.html" %}
-{% load i18n %}
+{% load i18n crispy_forms_tags %}
 {% comment %}
-  Adds Import to the end of the table toolbar's row, before the Filters button, through the
-  toolbar's actions slot.
+  The publications table with the same filter toolbar as every other list of references:
+  a joined search, then Type, Year and Language as toolbar dropdowns, then Import.
 {% endcomment %}
 {% block page.toolbar %}
-  <c-mvp-tables.table.toolbar>
-    <c-slot name="actions">
+  {# The table places its parts by class, so the toolbar keeps mvp-table-toolbar. #}
+  <div class="mvp-table-toolbar" data-table-toolbar>
+    <div class="w-full flex flex-col md:flex-row md:items-center gap-2">
+      <div class="flex-1 min-w-0 [&_form]:w-full">{% crispy filter.form %}</div>
       {% if directory.import_url %}
-        <c-button size="sm" text="{% translate 'Import' %}" icon="upload" href="{{ directory.import_url }}" />
+        <c-button href="{{ directory.import_url }}" icon="import" text="{% translate 'Import' %}" class="self-start md:self-auto" data-table-import />
       {% endif %}
-    </c-slot>
-  </c-mvp-tables.table.toolbar>
+    </div>
+  </div>
 {% endblock page.toolbar %}

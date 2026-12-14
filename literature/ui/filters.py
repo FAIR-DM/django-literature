@@ -1,11 +1,15 @@
 """Search and filter definitions for the catalogue, shared by both presentations (FS-010, #96)."""
 
 import django_filters
+from crispy_forms.helper import FormHelper
+from crispy_forms.layout import HTML, Div, Field, Layout
 from django import forms
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery
+from django.utils.translation import get_language_info
 from django.utils.translation import gettext_lazy as _
 from django_filters import fields as filter_fields
 from mvp.filters import SearchFilter
+from mvp_forms.layout import Join, StrictButton, ToolbarDropdown
 
 from literature.choices import DateType, ItemType
 from literature.importers.normalizers import IdentifierNormalizer
@@ -42,27 +46,6 @@ class CatalogueSearchFilter(SearchFilter):
         return super().filter(qs, " ".join(word for word in words if word))
 
 
-class LanguageFilter(django_filters.ChoiceFilter):
-    """The distinct language values the catalogue holds, as stored.
-
-    Not django-filter's ``AllValuesFilter``, which also offers the empty string,
-    and ``language`` is blank on most references. The choices are recomputed per
-    request, as each request builds a new ``ItemFilterSet``.
-    """
-
-    @property
-    def field(self):
-        """The choice field, its choices refreshed from the stored language values."""
-        values = (
-            self.model._default_manager.exclude(language="")
-            .order_by("language")
-            .values_list("language", flat=True)
-            .distinct()
-        )
-        self.extra["choices"] = [(value, value) for value in values]
-        return super().field
-
-
 def annotate_issued(queryset):
     """Annotate ``issued`` from the ``issued`` date slot's ``begin``.
 
@@ -81,14 +64,12 @@ def annotate_issued(queryset):
     return queryset.annotate(issued=Subquery(issued_begin))
 
 
-class ScalarOrListSelectMultiple(forms.SelectMultiple):
-    """Accept a bare stored value as well as a list of them, and drop blanks.
+class TickListWidget(forms.CheckboxSelectMultiple):
+    """Tick boxes that accept a bare stored value as well as a list of them.
 
-    ``SelectMultiple`` reads a list from a ``QueryDict`` but a bare value from a
-    plain ``dict``, and ``ItemFilterSet`` is also built directly from a ``dict``.
-    A blank entry is dropped because ``?type=`` must mean no filter:
-    ``MultipleChoiceField`` would reject a list holding an empty string and
-    turn a cleared filter into an empty catalogue.
+    ``CheckboxSelectMultiple`` reads a list from a ``QueryDict`` but a bare value
+    from a plain ``dict``, and ``ItemFilterSet`` is also built directly from a
+    ``dict``. A blank entry is dropped because ``?type=`` must mean no filter.
     """
 
     def value_from_datadict(self, data, files, name):
@@ -99,101 +80,148 @@ class ScalarOrListSelectMultiple(forms.SelectMultiple):
         return [v for v in value if v] if value else value
 
 
-class TypeChoiceField(filter_fields.MultipleChoiceField):
-    """A multiple choice field whose own widget accepts a bare value.
+class TickListField(filter_fields.MultipleChoiceField):
+    """Ticks for the values a scope holds, accepting any value that might be stored.
 
-    The widget is the field's default, not passed per filter, so django-mvp's
-    toolbar recognises a plain multiple choice and draws its own dropdown.
+    The offered choices are only the values present on the page, so a bookmark
+    carrying a value the page holds none of narrows it to nothing rather than being
+    dropped as an invalid choice and showing every reference.
     """
 
-    widget = ScalarOrListSelectMultiple
-
-
-class TypeFilter(django_filters.MultipleChoiceFilter):
-    """Item type, any of several, through ``TypeChoiceField``."""
-
-    field_class = TypeChoiceField
-
-
-class YearChoiceField(filter_fields.ChoiceField):
-    """A choice of the years held that still accepts any other year.
-
-    A year no reference was issued in, from an old bookmark, narrows the
-    catalogue to nothing rather than being dropped as an invalid choice and
-    showing every reference (FS-010). A value that is not a year, or a year
-    outside the 1 to 9999 a Python date can hold, is still invalid, so the
-    filter ignores it rather than failing on the date lookup.
-    """
+    widget = TickListWidget
 
     def valid_value(self, value):
-        """Accept a listed year or any other year a date can hold.
-
-        Args:
-            value: The submitted year.
-
-        Returns:
-            ``True`` if the value is a valid choice.
-        """
-        value = str(value)
-        return (value.isdigit() and 1 <= int(value) <= 9999) or super().valid_value(
-            value
-        )
+        """Accept any value."""
+        return True
 
 
-class YearFilter(django_filters.ChoiceFilter):
-    """The issued years the catalogue holds, newest first, through ``YearChoiceField``."""
+class TickListFilter(django_filters.MultipleChoiceFilter):
+    """One or more stored values, any of which may match, through ``TickListField``."""
 
-    field_class = YearChoiceField
+    field_class = TickListField
 
-    @property
-    def field(self):
-        """The choice field, its choices refreshed from the stored issued years."""
-        years = (
-            annotate_issued(self.model._default_manager.all())
-            .exclude(issued=None)
-            .annotate(year=F("issued__year"))
-            .order_by("-year")
-            .values_list("year", flat=True)
-            .distinct()
-        )
-        self.extra["choices"] = [(str(year), str(year)) for year in years]
-        return super().field
+
+class YearFilter(django_filters.Filter):
+    """One end of a range of issued years, through an integer a date can hold."""
+
+    field_class = forms.IntegerField
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, min_value=1, max_value=9999, **kwargs)
+
+
+def language_name(code):
+    """Name a language by its code, or give the code back when Django has no name for it."""
+    try:
+        return str(get_language_info(code.split("-")[0].lower())["name_translated"])
+    except KeyError:
+        return code
+
+
+def counted(scope, field, label):
+    """Count the values of ``field`` held by ``scope``, most held first, each with how many.
+
+    Counts distinct references: a scope reached through a contributor joins one row
+    per credit.
+
+    Args:
+        scope: The ``Item`` queryset the page lists.
+        field: The ``Item`` field to count.
+        label: Turns a stored value into the words that name it.
+
+    Returns:
+        ``(value, "Name (n)")`` pairs.
+    """
+    rows = (
+        Item.objects.filter(pk__in=scope.order_by().values("pk"))
+        .exclude(**{field: ""})
+        .order_by()
+        .values(field)
+        .annotate(held=Count("pk"))
+        .order_by("-held", field)
+    )
+    return [(row[field], f"{label(row[field])} ({row['held']})") for row in rows]
 
 
 class ItemFilterSet(django_filters.FilterSet):
-    """The catalogue's search and filters (FS-010, #96): item type, issued year and language.
+    """The search and filters above every list of references (FS-010, #96).
 
-    Search covers contributor names, so there is no separate contributor filter.
+    Type and language are tick lists of the values the scope holds, with how many of
+    each; the issued year is a range. Search covers contributor names, so there is no
+    separate contributor filter. The filter form carries the toolbar it is drawn as.
     """
 
     q = CatalogueSearchFilter(fields=SEARCH_FIELDS)
 
-    # A multiple-choice filter so "articles or chapters, from 2019" widens the
-    # type while the year narrows it.
-    type = TypeFilter(choices=ItemType.choices, label=_("Type"))
-    issued_year = YearFilter(method="filter_issued_year", label=_("Year"))
-    language = LanguageFilter(label=_("Language"))
+    # Any of several, so "articles or chapters, from 2019" widens the type while the
+    # year narrows it.
+    type = TickListFilter(label=_("Type"))
+    year_from = YearFilter(
+        field_name="issued__year", lookup_expr="gte", label=_("From")
+    )
+    year_to = YearFilter(field_name="issued__year", lookup_expr="lte", label=_("To"))
+    language = TickListFilter(label=_("Language"))
 
     class Meta:
         model = Item
         fields: list[str] = []
 
-    def filter_issued_year(self, queryset, name, value):
-        """Match a year-only date and a range beginning in it; no ``issued`` row excludes.
+    def __init__(self, data=None, queryset=None, **kwargs):
+        super().__init__(data, queryset, **kwargs)
+        types = dict(ItemType.choices)
+        self.filters["type"].extra["choices"] = counted(
+            self.queryset, "type", lambda value: types.get(value, value)
+        )
+        self.filters["language"].extra["choices"] = counted(
+            self.queryset, "language", language_name
+        )
+        self.form.helper = self.toolbar()
 
-        Narrows on the ``issued`` annotation that ``filter_queryset()`` applies
-        first. A reference with no ``issued`` row annotates to ``NULL``, which
-        ``__year`` never matches.
-
-        Args:
-            queryset: The queryset to narrow.
-            name: The filter's name. Unused.
-            value: The chosen year.
-
-        Returns:
-            The queryset of references issued in that year.
-        """
-        return queryset.filter(issued__year=value)
+    def toolbar(self):
+        """Return the helper that draws the form: a joined search, then a dropdown per filter."""
+        form = self.form
+        form.fields["q"].widget.attrs.update(
+            {"placeholder": _("Search titles, names, DOIs"), "type": "search"}
+        )
+        for name, placeholder in (("year_from", _("From")), ("year_to", _("To"))):
+            form.fields[name].widget = forms.NumberInput(
+                {
+                    "placeholder": placeholder,
+                    "min": 1,
+                    "max": 9999,
+                    "class": "flex-1 min-w-0",
+                }
+            )
+        helper = FormHelper(form)
+        helper.form_method = "get"
+        # django-mvp points every filter widget at form="filterForm".
+        helper.form_id = "filterForm"
+        helper.form_show_labels = False
+        helper.form_class = "flex flex-wrap items-center gap-2"
+        dropdowns = []
+        if self.filters["type"].extra["choices"]:
+            dropdowns.append(ToolbarDropdown("type", label=_("Type")))
+        dropdowns.append(
+            ToolbarDropdown(
+                Join("year_from", HTML("&ndash;"), "year_to"), label=_("Year")
+            )
+        )
+        if self.filters["language"].extra["choices"]:
+            dropdowns.append(
+                ToolbarDropdown("language", label=_("Language"), align="end")
+            )
+        helper.layout = Layout(
+            Div(
+                Join(
+                    Field("q", css_class="grow"),
+                    StrictButton(_("Search"), type="submit", css_class="btn-primary"),
+                    css_class="w-full",
+                ),
+                css_class="w-full md:w-auto md:flex-1 md:min-w-72 [&_.join]:w-full [&_.join>*:first-child]:grow",
+            ),
+            *dropdowns,
+        )
+        return helper
 
     def filter_queryset(self, queryset):
         """Annotate ``issued`` and return each match once."""
@@ -217,6 +245,12 @@ class ItemTableFilterSet(ItemFilterSet):
         widget=forms.HiddenInput(),
         required=False,
     )
+
+    def toolbar(self):
+        """Return the same toolbar, with the table's ordering carried through it."""
+        helper = super().toolbar()
+        helper.layout.append(Field("sort"))
+        return helper
 
     def filter_sort(self, queryset, name, value):
         """Leave the queryset alone; ``sort`` only round-trips the table's ordering.

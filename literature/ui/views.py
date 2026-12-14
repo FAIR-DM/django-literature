@@ -3,9 +3,10 @@
 import json
 from functools import cached_property
 
+from crispy_forms.layout import Hidden
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
-from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
+from django.db.models import Case, Count, IntegerField, Prefetch, Q, Value, When
 from django.forms import MultiWidget
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -30,7 +31,12 @@ from literature.choices import ItemType, NameRole
 from literature.importers import get_format
 from literature.importers.results import Outcome
 from literature.models import Item, ItemName, Name
-from literature.ui.contributors import contributor_groups, stored_contributor_names
+from literature.ui.contributors import (
+    contributor_groups,
+    name_text,
+    spelling_q,
+    stored_contributor_names,
+)
 from literature.ui.fieldgroups import TYPE_DATE_SLOTS, TYPE_ROLES, FieldGroups
 from literature.ui.fields import field_sections
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
@@ -45,6 +51,16 @@ from literature.ui.importing import ImportReport
 from literature.ui.inlines import CONTRIBUTOR_INLINES, IdentifierInline
 from literature.ui.links import web_url
 from literature.ui.picker import item_label
+from literature.ui.scopes import (
+    JOURNAL,
+    JOURNAL_TYPES,
+    PUBLISHER,
+    facet_url,
+    people_in,
+    scope_summary,
+    venue_url,
+    venues_in,
+)
 from literature.ui.staging import StagedUpload
 from literature.ui.tables import ImportReportTable, ItemTable, OutcomeColumn
 from literature.utils import doi_url
@@ -273,14 +289,22 @@ class CatalogueListMixin:
             "verbose_name_plural": CATALOGUE_NAME_PLURAL,
         }
 
+    def get_context_data(self, **kwargs):
+        """Add how many references match, across every page."""
+        context = super().get_context_data(**kwargs)
+        paginator = context.get("paginator")
+        context["result_count"] = (
+            paginator.count if paginator else len(context["object_list"])
+        )
+        return context
+
 
 class ItemListView(CatalogueListMixin, MVPListView):
     """The catalogue list (FS-006, #55)."""
 
     filterset_class = ItemFilterSet
-    toolbar_filters = ["q"]
-    # The filters are a drawer at every width, never a column beside the list.
-    filter_panel_attrs = {"position": "end", "breakpoint": False}
+    # The search and filters are the toolbar the filter form's layout draws.
+    template_name = "literature/ui/item_list_page.html"
 
     empty_state_heading = _("Nothing in the catalogue yet")
     empty_state_message = _("References imported or created will appear here.")
@@ -311,15 +335,13 @@ class ItemTableView(MVPTableView):
 
     page_title = CATALOGUE_TITLE
 
-    # Adds Import to the toolbar row, before the Filters button.
+    # The same toolbar as the card list, with Import beside it.
     template_name = "literature/ui/item_table_page.html"
-    toolbar_filters = ["q", "type", "issued_year", "language"]
     directory: list[str] = ["create", "import"]
     show_create_action = HasPermission(ADD_PERMISSION)
     show_import_action = HasPermission(ADD_PERMISSION)
     crud_views = CRUD_VIEWS
     filterset_class = ItemTableFilterSet
-    filter_panel_attrs = {"position": "end", "breakpoint": False}
 
     # No order_by: MVPTableViewMixin raises ImproperlyConfigured if it finds one.
 
@@ -356,23 +378,6 @@ class ItemTableView(MVPTableView):
             **super().get_model_info(),
             "verbose_name_plural": CATALOGUE_NAME_PLURAL,
         }
-
-    def get_context_data(self, **kwargs):
-        """Leave out empty choices and the hidden fields a filter panel would count."""
-        context = super().get_context_data(**kwargs)
-        # A choice with no stored values (Language, say) offers nothing to pick. A panel
-        # holding only the hidden field would add a Filters button that opens nothing.
-        if "toolbar_fields" in context:
-            context["toolbar_fields"] = [
-                f
-                for f in context["toolbar_fields"]
-                if f["kind"] not in ("choice", "multichoice") or f["choices"]
-            ]
-        if "panel_fields" in context:
-            context["panel_fields"] = [
-                f for f in context["panel_fields"] if not f.is_hidden
-            ]
-        return context
 
     def get_active_filters(self, filterset):
         """Leave the hidden ``sort`` field, the table's own ordering, out of the count."""
@@ -723,6 +728,11 @@ class ItemDetailView(MVPDetailView):
         context["publisher"] = ", ".join(
             value for value in (item.publisher, item.publisher_place) if value
         )
+        # The journal and the publisher open the pages that list everything they hold.
+        if item.container_title and item.type in JOURNAL_TYPES:
+            context["journal_url"] = venue_url(JOURNAL, item.container_title)
+        if item.publisher:
+            context["publisher_url"] = venue_url(PUBLISHER, item.publisher)
 
         # Decided here against a scheme allowlist: a template can only test that a value
         # looks like a URL, and ``javascript://x`` passes.
@@ -773,12 +783,17 @@ class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
 
 
 class ContributorDetailView(CatalogueListMixin, MVPListView):
-    """The contributor page (FS-006, #55).
+    """The contributor page (FS-006, #55; redesigned in #219).
 
-    A contributor's page is the catalogue filtered to what they are credited on,
-    so it composes ``CatalogueListMixin``. It declares no filterset, so it has no
-    search box or filter.
+    A contributor's page is the catalogue narrowed to what one name record is
+    credited on, with the same search and filters as every list of references and a
+    sidebar saying who this is in the catalogue. Names are never merged (ADR 0017,
+    ADR 0031): records spelled exactly alike are counted in the sidebar and joined in
+    only on request, with ``?same=1``.
     """
+
+    template_name = "literature/ui/contributor_page.html"
+    filterset_class = ItemFilterSet
 
     empty_state_heading = _("Not credited on anything yet")
     empty_state_message = _(
@@ -790,16 +805,35 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
         """Return the contributor, resolved once per request before the queryset is built."""
         return get_object_or_404(Name, pk=self.kwargs["pk"])
 
+    @cached_property
+    def same_spelling(self):
+        """Return the primary keys of the other name records spelled exactly alike."""
+        others = Name.objects.filter(spelling_q(self.contributor))
+        return list(others.exclude(pk=self.contributor.pk).values_list("pk", flat=True))
+
+    @cached_property
+    def including_same(self):
+        """Return whether the reader asked to include the records spelled alike."""
+        return self.request.GET.get("same") == "1"
+
+    @cached_property
+    def name_pks(self):
+        """Return the name records this page lists the references of."""
+        return [
+            self.contributor.pk,
+            *(self.same_spelling if self.including_same else []),
+        ]
+
     def get_queryset(self):
-        """Filter the catalogue to items crediting this contributor, deduplicated."""
+        """Filter the catalogue to items crediting these names, deduplicated."""
         # distinct(): a contributor with two roles on one item has two ItemName rows.
         return (
-            super().get_queryset().filter(item_names__name=self.contributor).distinct()
+            super().get_queryset().filter(item_names__name__in=self.name_pks).distinct()
         )
 
     def get_page_title(self):
         """Title the page with the contributor's own name, unsplit."""
-        return str(self.contributor)
+        return name_text(self.contributor) or str(self.contributor)
 
     def get_breadcrumbs(self):
         """Link back to the catalogue, then name this contributor."""
@@ -807,6 +841,64 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
             {"text": CATALOGUE_TITLE, "href": reverse("literature:item-list")},
             {"text": self.get_page_title()},
         ]
+
+    def get_context_data(self, **kwargs):
+        """Add what the page's heading and sidebar say about this contributor."""
+        context = super().get_context_data(**kwargs)
+        pks = self.name_pks
+        scope = Item.objects.filter(item_names__name__in=pks)
+        summary = scope_summary(scope)
+        roles = dict(NameRole.choices)
+        credited_as = (
+            ItemName.objects.filter(name__in=pks)
+            .values("role")
+            .annotate(held=Count("item", distinct=True))
+            .order_by("-held", "role")
+        )
+
+        # What the card needs travels on each item, as a list draws it from the item alone.
+        page = context["object_list"]
+        role_labels = {}
+        other_roles = ItemName.objects.filter(name__in=pks, item__in=page).exclude(
+            role=NameRole.AUTHOR
+        )
+        for credit in other_roles.order_by("role"):
+            role_labels.setdefault(credit.item_id, []).append(
+                str(roles.get(credit.role, credit.role))
+            )
+        for item in page:
+            item.highlighted_name_pks = pks
+            item.highlighted_roles = role_labels.get(item.pk, [])
+
+        if self.including_same and "filter" in context:
+            context["filter"].form.helper.layout.append(Hidden("same", "1"))
+
+        picker = {"scope": "contributor", "value": self.contributor.pk}
+        picker_extra = {"same": "1"} if self.including_same else {}
+        name = name_text(self.contributor)
+        is_organisation = bool(self.contributor.literal and not self.contributor.family)
+        context.update(
+            {
+                "contributor": self.contributor,
+                "initials": "".join(word[0] for word in name.split()[:2]).upper(),
+                "is_organisation": is_organisation,
+                "kind_label": _("Organisation")
+                if is_organisation
+                else _("Contributor"),
+                "summary": summary,
+                "credited_as": [
+                    {"label": roles.get(row["role"], row["role"]), "count": row["held"]}
+                    for row in credited_as
+                ],
+                "has_co_contributors": bool(people_in(scope, exclude=pks)),
+                "has_journals": bool(venues_in(scope, JOURNAL)),
+                "co_contributors_url": facet_url("people", **picker, **picker_extra),
+                "journals_url": facet_url("journal", **picker, **picker_extra),
+                "same_spelling_count": len(self.same_spelling),
+                "including_same": self.including_same,
+            }
+        )
+        return context
 
 
 class ReferenceAutocompleteView(AutocompleteModelView):
