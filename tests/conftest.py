@@ -87,3 +87,9 @@ def item_date(db):
 @pytest.fixture
 def item_identifier(db):
     return ItemIdentifierFactory()
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "e2e: drives the page in a real browser (Playwright)"
+    )

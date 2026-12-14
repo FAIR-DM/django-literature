@@ -578,8 +578,11 @@
           const key = CitationKey.make(this.state);
           if (this.state.citation_key !== key) this.state.citation_key = key;
         },
-        editKey() {
+        // Typing over the key makes it the person's own, in one step so the automatic
+        // key cannot overwrite what was just typed.
+        typeKey(value) {
           this.state.citation_key_auto = false;
+          this.state.citation_key = value;
         },
         resetKey() {
           this.state.citation_key_auto = true;
