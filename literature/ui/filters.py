@@ -197,9 +197,9 @@ class ItemFilterSet(django_filters.FilterSet):
     def toolbar(self):
         """Return the helper that draws the form."""
         form = self.form
-        form.fields["q"].widget.attrs.update(
-            {"placeholder": _("Search titles, names, DOIs"), "type": "search"}
-        )
+        search = form.fields["q"].widget
+        search.input_type = "search"
+        search.attrs["placeholder"] = _("Search titles, names, DOIs")
         for name, placeholder in (("year_from", _("From")), ("year_to", _("To"))):
             form.fields[name].widget = forms.NumberInput(
                 {
