@@ -2277,6 +2277,25 @@ class TestItemDetailView:
         assert rows[str(FieldLabels.label(item.type, "edition"))] == "2nd"
         assert str(FieldLabels.label(item.type, "section")) not in rows
 
+    def test_a_reference_with_a_thousand_authors_is_drawn_with_the_first_ones_related(
+        self, client, db
+    ):
+        item = ItemFactory()
+        names = Name.objects.bulk_create(
+            Name(family=f"Author{number:04}") for number in range(1200)
+        )
+        ItemName.objects.bulk_create(
+            ItemName(item=item, name=name, role=NameRole.AUTHOR, order=order)
+            for order, name in enumerate(names)
+        )
+        shares_first = ItemFactory()
+        ItemNameFactory(item=shares_first, name=names[0], role=NameRole.AUTHOR)
+        shares_last = ItemFactory()
+        ItemNameFactory(item=shares_last, name=names[-1], role=NameRole.AUTHOR)
+        response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+        assert response.status_code == 200
+        assert response.context["reference"].by_same_authors == [shares_first]
+
     def test_the_page_is_titled_with_the_full_title(self, client, db):
         # str(item) cuts a title at 80 characters for lists; the page about
         # the item names it in full.

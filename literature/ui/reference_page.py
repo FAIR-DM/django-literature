@@ -394,9 +394,11 @@ class ReferencePage:
         """Return other references crediting an author spelled the same way.
 
         Names are never merged (ADR 0017), so this matches on spelling, ignoring case.
+        Only the authors the title block names are matched, so a reference with
+        hundreds of authors asks the database for a handful of spellings.
         """
         spellings = Q(pk__in=[])
-        for name in self.credits.authors:
+        for name in self.credits.shown:
             spellings |= spelling_q(name)
         names = Name.objects.filter(spellings)
         return list(
