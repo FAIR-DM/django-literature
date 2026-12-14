@@ -10,7 +10,6 @@ from literature.ui.contributors import (
     contributor_groups,
     name_text,
     spelling_q,
-    stored_contributor_names,
 )
 from tests.factories import ItemFactory, ItemNameFactory, NameFactory
 
@@ -144,28 +143,6 @@ class TestContributorGroups:
         )
         with django_assert_num_queries(0):
             contributor_groups(prefetched)
-
-
-@pytest.mark.django_db
-class TestStoredContributorNames:
-    def test_returns_the_distinct_stored_family_names(self):
-        NameFactory(family="Aardvark")
-        NameFactory(family="Zebra")
-        assert set(stored_contributor_names()) == {"Aardvark", "Zebra"}
-
-    def test_a_name_stored_twice_appears_once(self):
-        NameFactory(family="Repeated")
-        NameFactory(family="Repeated")
-        assert list(stored_contributor_names()).count("Repeated") == 1
-
-    def test_an_unparsed_organizational_name_carries_no_family_and_is_excluded(self):
-        NameFactory(family="", given="", literal="United Nations")
-        assert "" not in stored_contributor_names()
-
-    def test_the_result_is_ordered(self):
-        NameFactory(family="Zebra")
-        NameFactory(family="Aardvark")
-        assert list(stored_contributor_names()) == sorted(stored_contributor_names())
 
 
 @pytest.mark.django_db

@@ -584,3 +584,24 @@ class TestEditorConfig:
     def test_every_group_holds_columns_the_editor_sets(self, config):
         grouped = {name for names in config["groups"].values() for name in names}
         assert grouped - {"type", "citation_key"} <= set(EditorState.SCALAR_FIELDS)
+
+
+class TestEditorStateBlankContributor:
+    def test_starts_as_an_author_with_nothing_written(self):
+        row = EditorState.blank_contributor()
+        assert row["role"] == NameRole.AUTHOR
+        assert not any(row[part] for part in EditorState.NAME_TEXT)
+
+    def test_a_blank_row_is_a_row_the_state_checks_for_a_name(self):
+        state = state_of(contributors=[EditorState.blank_contributor()])
+        assert list(EditorState.validate(state)) == ["contributors.0.family"]
+
+
+class TestEditorStateFromValue:
+    def test_reads_an_object_already_parsed(self):
+        state = EditorState.from_value({"type": "book"})
+        assert state["type"] == "book"
+
+    @pytest.mark.parametrize("value", [None, [1], "text", 3])
+    def test_a_value_that_is_not_an_object_reads_as_an_empty_state(self, value):
+        assert EditorState.from_value(value) == EditorState.from_value({})

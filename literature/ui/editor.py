@@ -177,22 +177,51 @@ class EditorState:
         return state
 
     @classmethod
+    def blank_contributor(cls, role: str = NameRole.AUTHOR) -> dict[str, Any]:
+        """Return a contributor row with nothing written in it.
+
+        Args:
+            role: The role the row starts with.
+
+        Returns:
+            The row, as the state holds one.
+        """
+        return {
+            "id": None,
+            "role": role,
+            "org": False,
+            **dict.fromkeys(cls.NAME_TEXT, ""),
+        }
+
+    @classmethod
     def from_post(cls, raw: str) -> State:
-        """Read the value the editor posted, tolerating one a hand-made request sends.
+        """Read the text the editor posted, tolerating one a hand-made request sends.
 
         Args:
             raw: The posted JSON text.
 
         Returns:
-            The state. A value that is not a JSON object reads as an empty state, any
-            column the post leaves out is empty, and anything the editor does not hold
-            is dropped. The citation key is made from the first contributor and the
-            year when the person has not written one.
+            The state :meth:`from_value` makes of it; text that is not JSON reads as
+            an empty state.
         """
         try:
-            posted = json.loads(raw or "{}")
+            return cls.from_value(json.loads(raw or "{}"))
         except json.JSONDecodeError:
-            posted = {}
+            return cls.from_value({})
+
+    @classmethod
+    def from_value(cls, posted: Any) -> State:
+        """Read a posted value into a state.
+
+        Args:
+            posted: The value the editor posted, already parsed.
+
+        Returns:
+            The state. A value that is not an object reads as an empty state, any column
+            the post leaves out is empty, and anything the editor does not hold is
+            dropped. The citation key is made from the first contributor and the year
+            when the person has not written one.
+        """
         if not isinstance(posted, dict):
             posted = {}
         state = cls.empty()

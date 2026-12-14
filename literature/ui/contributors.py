@@ -7,7 +7,6 @@ from django.db.models import Q
 from django.utils.translation import ngettext_lazy
 
 from literature.choices import NameRole
-from literature.models import Name
 
 
 class ContributorGroups:
@@ -128,24 +127,6 @@ def contributor_groups(item):
         One ``{"label", "names"}`` group per role.
     """
     return ContributorGroups(item).groups()
-
-
-def stored_contributor_names():
-    """Return the distinct, non-empty family names the catalogue already holds.
-
-    Offered as ``<datalist>`` suggestions on every contributor row's family-name
-    input, a spelling aid only: accepting one links the reference to nothing.
-    An unparsed organizational name has no family part, so it is excluded.
-
-    Returns:
-        The family names, sorted.
-    """
-    return list(
-        Name.objects.exclude(family="")
-        .order_by("family")
-        .values_list("family", flat=True)
-        .distinct()
-    )
 
 
 def name_text(name):

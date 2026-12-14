@@ -232,31 +232,6 @@ class FieldGroups:
         """
         return cls.GROUPS[group]
 
-    @classmethod
-    def groups_holding_values(cls, item) -> frozenset[str]:
-        """Return the groups with at least one non-empty field on ``item``.
-
-        This is the forced-visible set FR-010 and FR-014
-        (specs/008-add-edit-remove-references/spec.md) ask for: a group the
-        current type would not otherwise show still renders when a stored
-        value lives in one of its fields. "Non-empty" matches what
-        the reference page carries in its detail sections.
-
-        Args:
-            item: The item to inspect.
-
-        Returns:
-            The names of the groups holding a value.
-        """
-        holding = set()
-        for group, field_names in cls.GROUPS.items():
-            for field_name in field_names:
-                value = getattr(item, field_name, None)
-                if value not in (None, "", False):
-                    holding.add(group)
-                    break
-        return frozenset(holding)
-
 
 #: The roles each type usually credits, the first being the role a new row starts with. CSL
 #: publishes no such table; this one follows the role definitions in the CSL 1.0.2 specification
@@ -546,18 +521,6 @@ DATE_LABELS = {
     "original-date": _("First published"),
     "submitted": _("Submitted"),
 }
-
-#: The order the role sets take on the page: authors, then editors, then the
-#: rest in the order CSL lists them.
-ROLE_ORDER = (
-    NameRole.AUTHOR,
-    NameRole.EDITOR,
-    *(
-        role
-        for role in NameRole.values
-        if role not in (NameRole.AUTHOR, NameRole.EDITOR)
-    ),
-)
 
 
 class FieldLabels:

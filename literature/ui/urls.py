@@ -60,6 +60,18 @@ urlpatterns = [
     path("facets/", venues.FacetsView.as_view(), name="facets"),
     path("<int:pk>/", views.ItemDetailView.as_view(), name="item-detail"),
     path("<int:pk>/citation/", views.ItemCitationView.as_view(), name="item-citation"),
+    # The same answer for a reference that is not saved yet, as the editor holds it.
+    path(
+        "citation/",
+        views.ItemCitationDraftView.as_view(),
+        name="item-citation-draft",
+    ),
+    # Spellings of stored names for the editor's contributor rows to suggest.
+    path(
+        "names/",
+        views.ItemNameSuggestionsView.as_view(),
+        name="item-name-suggestions",
+    ),
     path(
         "<int:pk>/export/<str:kind>/",
         views.ItemExportView.as_view(),

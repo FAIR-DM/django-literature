@@ -8,7 +8,6 @@ import pytest
 
 from literature.choices import DateType, ItemType
 from literature.ui.fieldgroups import FieldGroups
-from tests.factories import ItemFactory
 from tests.test_ui.conftest import EXCLUDED_FROM_FORM, scalar_field_names
 
 
@@ -186,14 +185,3 @@ class TestDateSlotAssignment:
     def test_document_has_no_evidenced_slot_beyond_issued(self):
         # CSL's catch-all type, named by neither appendix for any date slot.
         assert FieldGroups.TYPE_DATE_SLOTS[ItemType.DOCUMENT] == frozenset()
-
-
-@pytest.mark.django_db
-class TestGroupsHoldingValues:
-    def test_a_populated_fields_group_is_reported(self):
-        item = ItemFactory(volume="12")
-        assert "numbering" in FieldGroups.groups_holding_values(item)
-
-    def test_a_group_with_no_populated_field_is_not_reported(self):
-        item = ItemFactory()
-        assert "numbering" not in FieldGroups.groups_holding_values(item)
