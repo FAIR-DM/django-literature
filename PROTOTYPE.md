@@ -287,17 +287,16 @@ Rules rewritten by the pull request named:
   PubMed, or similar services at runtime." becomes "Not a sync client. It never syncs with
   CrossRef, PubMed or similar services; `literature.ui` looks a reference up only when an editor
   asks." (FS-015)
-- CONSTITUTION, *Architecture & stack constraints*: "Citation rendering: `citeproc-py` or a
-  governance-approved equivalent" becomes "citation-js in the browser, shipped by
-  `literature.ui`". (FS-014)
 - ADR 0009 and FS-011 FR-029: an import flags entries whose DOI or exact title the catalogue
   already holds and leaves them out unless unticked; nothing is merged. (issue 221)
 - ADR 0029: the format is suggested from the file's name, always shown, and can be changed before
   anything is read. (issue 221)
 - FS-010 FR-025: the contributor, journal and publisher pages carry the filter toolbar. (issue 219)
 
-Settled for the rebuild (from "Faked or skipped"): the editor needs JavaScript; citation-js ships
-as a trimmed bundle and the seven CSL styles ship in the package with their attribution; web
+Settled for the rebuild (from "Faked or skipped"): the editor needs JavaScript; citations are
+formatted on the server by citeproc-py, the engine the constitution names (citation-js carries
+citeproc-js, whose CPAL licence obliges every site to display an attribution), and the seven CSL
+styles ship in the package with their attribution; web
 address lookups refuse private, loopback and link-local addresses and cap size and redirects;
 lookups send a user agent with a contact address from a setting, are limited per user and cached
 for a day; names complete from the server; the editor's text lives in templates; removing
