@@ -4,6 +4,7 @@ Each pattern is asserted against the HTML the front end really renders, so it ca
 passing after the templates move on.
 """
 
+import json
 import re
 import urllib.request
 from pathlib import Path
@@ -26,6 +27,8 @@ from demo.smoke import (
     SECOND_PAGE_LINK_RE,
     DemoWalk,
     SmokeCheckFailed,
+    editor_post,
+    editor_state,
     encode_multipart,
     form_fields,
 )
@@ -267,32 +270,43 @@ class TestEditLinkPattern:
         )
 
 
-class TestRelatedRowFieldsOnTheEditPage:
-    def test_the_edit_page_carries_a_contributor_row_a_date_and_an_identifier_row(
-        self, client, db
-    ):
-        item = ItemFactory()
+class TestEditorState:
+    def test_the_edit_page_hands_over_the_reference_it_opens_with(self, client, db):
+        item = ItemFactory(title="Round Trip Title", citation_key="rt-001")
+        ItemNameFactory(item=item)
 
         response = client.get(reverse("literature:item-update", kwargs={"pk": item.pk}))
-        fields = form_fields(response.content.decode())
+        state = editor_state(response.content.decode())
 
-        assert "contributors-author-0-family" in fields
-        assert "date_issued_year" in fields
-        assert "item_identifiers-0-type" in fields
-        assert "item_identifiers-0-value" in fields
+        assert state["fields"]["title"] == "Round Trip Title"
+        assert state["citation_key"] == "rt-001"
+        assert state["type"] == item.type
+        assert len(state["contributors"]) == 1
+        assert state["identifiers"] == []
+        assert state["dates"] == {}
 
-    def test_the_create_page_carries_the_same_three_rows(self, client, db):
-        # A contributor, a date and an identifier can also be entered while
-        # the reference itself is being created, not only while correcting
-        # one — reached from the catalogue list's own Add link
-        # (``CREATE_LINK_RE``).
-        response = client.get(reverse("literature:item-create"))
-        fields = form_fields(response.content.decode())
+    def test_the_add_page_started_with_a_type_carries_a_contributor_row(
+        self, client, db
+    ):
+        response = client.get(reverse("literature:item-create"), {"type": "book"})
+        state = editor_state(response.content.decode())
 
-        assert "contributors-author-0-family" in fields
-        assert "date_issued_year" in fields
-        assert "item_identifiers-0-type" in fields
-        assert "item_identifiers-0-value" in fields
+        assert state["type"] == "book"
+        assert [row["role"] for row in state["contributors"]] == ["author"]
+
+    def test_a_page_with_no_state_is_refused(self):
+        with pytest.raises(ValueError, match="no editor state"):
+            editor_state("<h1>Catalogue</h1>")
+
+    def test_the_post_carries_the_token_and_the_state_as_one_field(self, client, db):
+        response = client.get(reverse("literature:item-create"), {"type": "book"})
+        body = response.content.decode()
+        state = editor_state(body)
+
+        fields = editor_post(body, state)
+
+        assert fields["csrfmiddlewaretoken"]
+        assert json.loads(fields["state"]) == state
 
 
 class TestDeleteLinkPattern:
@@ -309,46 +323,23 @@ class TestDeleteLinkPattern:
 
 
 class TestFormFields:
-    def test_captures_the_csrf_token_and_every_named_field_on_the_create_form(
-        self, client, db
-    ):
+    def test_captures_the_csrf_token_of_the_add_page_form(self, client, db):
         response = client.get(reverse("literature:item-create"))
         fields = form_fields(response.content.decode())
 
         assert fields.get("csrfmiddlewaretoken")
-        assert "citation_key" in fields
-        assert "title" in fields
-        assert "type" in fields
 
-    def test_a_populated_items_edit_form_carries_its_stored_values(self, client, db):
-        item = ItemFactory(title="Round Trip Title", citation_key="rt-001")
+    def test_a_textarea_fields_content_is_captured_as_its_value(self):
+        body = '<form><textarea name="note">\nTwo\nlines.</textarea></form>'
 
-        response = client.get(reverse("literature:item-update", kwargs={"pk": item.pk}))
-        fields = form_fields(response.content.decode())
+        assert form_fields(body) == {"note": "Two\nlines."}
 
-        assert fields["title"] == "Round Trip Title"
-        assert fields["citation_key"] == "rt-001"
-        assert fields["type"] == item.type
+    def test_a_field_with_no_name_is_not_captured(self):
+        body = (
+            '<form><input type="checkbox" checked><input name="kept" value="1"></form>'
+        )
 
-    def test_a_textarea_fields_content_is_captured_as_its_value(self, client, db):
-        item = ItemFactory(abstract="An abstract spanning\nmultiple lines.")
-
-        response = client.get(reverse("literature:item-update", kwargs={"pk": item.pk}))
-        fields = form_fields(response.content.decode())
-
-        assert fields["abstract"] == "An abstract spanning\nmultiple lines."
-
-    def test_the_show_every_field_toggle_carries_no_name_and_is_not_captured(
-        self, client, db
-    ):
-        # item_form.html's <c-form.field type="checkbox" ... x-model="form.showAll" />
-        # names no `name` attribute — a browser posts nothing for it, and a
-        # scraper that invented one would post a field the view never declared.
-        response = client.get(reverse("literature:item-create"))
-        fields = form_fields(response.content.decode())
-
-        assert "showAll" not in fields
-        assert all(name for name in fields)
+        assert form_fields(body) == {"kept": "1"}
 
     def test_the_delete_confirmation_carries_only_the_csrf_token(self, client, db):
         # require_confirmation is off: the confirmation page's
