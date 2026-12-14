@@ -13,7 +13,7 @@
 <template x-if="!isLong({{ field }})">
   <input type="text" :id="'field-' + {{ field }}" class="input w-full"
          x-model="state.fields[{{ field }}]"
-        
+
          :class="err('fields.' + {{ field }}) && 'input-error'"
          :aria-invalid="!!err('fields.' + {{ field }})"
          :aria-describedby="'field-' + {{ field }} + '-note'"

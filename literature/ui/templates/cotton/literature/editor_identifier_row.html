@@ -17,7 +17,7 @@
     <div class="flex-1 min-w-0">
       <input type="text" class="input input-sm w-full font-mono" :id="'identifier-' + row.key"
              x-model="row.value" x-on:blur="tidyIdentifier(row)"
-            
+
              :aria-invalid="!!(err('identifiers.' + i + '.value') || (row.value && identifierProblem(row)))"
              :aria-describedby="'identifier-' + row.key + '-note'"
              autocomplete="off" spellcheck="false" :class="identifierState(row, i)" data-editor-identifier-value x-bind="{ 'placeholder': identifierPlaceholder(row.type), 'aria-label': row.type || '{% translate 'Identifier' %}' }">
