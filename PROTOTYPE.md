@@ -260,6 +260,51 @@ Screens: the edit page of any reference with a DOI. Built in: `refillFromDoi`, `
   (`reference_pages/importing.py` subclasses them); only the pages are new. Entries are read a
   second time through their format to show each reference.
 
+## How it is built
+
+The maintainer approved this split on 2026-12-14. Two features, each with its own specification, and
+five pieces of work on existing specifications, delivered as two pull requests.
+
+| Order | Work | Issue | Specification | Holds |
+|---|---|---|---|---|
+| 1 | Feature: cite and export a reference (feature 2 above) | https://github.com/FAIR-DM/django-literature/issues/217 | new, FS-014 | Citation formatting, copy button, preview bar, the `citation` preference |
+| 1, beside it | Reference card and filter toolbar on every list; contributor page | https://github.com/FAIR-DM/django-literature/issues/219 | FS-006, FS-009, FS-010 | Reference card, filter toolbar |
+| 1, same pull request | Journal and publisher pages | https://github.com/FAIR-DM/django-literature/issues/220 | adds a story to FS-006 | |
+| 1, same pull request | Import pages; flag entries the catalogue already holds | https://github.com/FAIR-DM/django-literature/issues/221 | adds a story to FS-011; supersedes ADR 0009 and ADR 0029 | Duplicate matching |
+| 2, after both above | Reference page | https://github.com/FAIR-DM/django-literature/issues/222 | FS-006 | Plain dates |
+| 2, same pull request | Add and edit as one page | https://github.com/FAIR-DM/django-literature/issues/223 | FS-008, FS-012 | Editor state, type-aware labels, name parser, form layout, typed row set |
+| 3 | Feature: find a reference by its identifier (features 1 and 3 above, as two stories) | https://github.com/FAIR-DM/django-literature/issues/218 | new, FS-015 | Reference lookup |
+
+The form layout and the typed row set stay in this package for now: moving them into
+django-mvp-forms first would take three releases. They are filed there as
+https://github.com/django-mvp/django-mvp-forms/issues/318 and
+https://github.com/django-mvp/django-mvp-forms/issues/319, and swapping the local copies out is
+https://github.com/FAIR-DM/django-literature/issues/224.
+
+Rules rewritten by the pull request named:
+
+- README, *Scope & philosophy*: "Not an external-registry client. It does not sync with CrossRef,
+  PubMed, or similar services at runtime." becomes "Not a sync client. It never syncs with
+  CrossRef, PubMed or similar services; `literature.ui` looks a reference up only when an editor
+  asks." (FS-015)
+- CONSTITUTION, *Architecture & stack constraints*: "Citation rendering: `citeproc-py` or a
+  governance-approved equivalent" becomes "citation-js in the browser, shipped by
+  `literature.ui`". (FS-014)
+- ADR 0009 and FS-011 FR-029: an import flags entries whose DOI or exact title the catalogue
+  already holds and leaves them out unless unticked; nothing is merged. (issue 221)
+- ADR 0029: the format is suggested from the file's name, always shown, and can be changed before
+  anything is read. (issue 221)
+- FS-010 FR-025: the contributor, journal and publisher pages carry the filter toolbar. (issue 219)
+
+Settled for the rebuild (from "Faked or skipped"): the editor needs JavaScript; citation-js ships
+as a trimmed bundle and the seven CSL styles ship in the package with their attribution; web
+address lookups refuse private, loopback and link-local addresses and cap size and redirects;
+lookups send a user agent with a contact address from a setting, are limited per user and cached
+for a day; names complete from the server; the editor's text lives in templates; removing
+`ItemForm` is listed as breaking in the changelog. Looser duplicate matching
+(https://github.com/FAIR-DM/django-literature/issues/214) and exporting a list of references are
+not part of this build.
+
 ## Shared pieces
 
 Before building any of these, check whether this repo or an installed package already has it.
@@ -304,6 +349,10 @@ standards, never redraw from `main`'s components.
 | `reference_pages/static/reference_pages/vendor/` | citation-js and seven CSL styles | See [Faked or skipped](#faked-or-skipped) | Feature 2 |
 | `reference_pages/templates/reference_pages/import_start.html`, `import_preview.html`, `import_report.html`, `_import_rows.html` | The import pages | `literature/ui/templates/literature/ui/import_*.html` | Import change |
 | `reference_pages/templates/reference_pages/contributor.html`, `_reference_card.html`, `_type_badge.html`, `templates/cotton/refpages/card.html`, `templatetags/refpages.py` | The contributor page and the card | `literature/ui/templates/literature/ui/` and a `literature.item-card` component | Contributor change |
+| `reference_pages/templates/reference_pages/_preview_bar.html` | The preview bar on the reference page and the editor | A Cotton component in `literature/ui/templates/cotton/literature/` | FS-014 |
+| `reference_pages/templates/reference_pages/_detail_actions.html` | The reference page's action buttons | Part of `item_detail.html` | Reference page change |
+| `reference_pages/templates/reference_pages/_filter_toolbar.html`, `table_page.html`, `card_list_page.html`, `filters.py` | The filter toolbar on every list | `literature/ui/templates/literature/ui/` and `literature/ui/filters.py` | Contributor change |
+| `reference_pages/templates/reference_pages/venue_index.html`, `venue.html`, `_side_picker.html`, `venues.py` | The journal and publisher pages | `literature/ui/templates/literature/ui/` and `literature/ui/venues.py` | Venue pages |
 | `reference_pages/tailwind/index.css` | Classes the templates and scripts write | `literature/ui/tailwind/index.css` | Whichever lands first |
 
 ### Screens
