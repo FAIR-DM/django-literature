@@ -1,90 +1,15 @@
-{% load i18n %}
-{# @description The citation bar along the foot of a reference page: the reference drawn in a citation style, a list to change the style, and buttons to copy the citation and its in-text form. Put it in the page's app.footer block so it rests on the bottom edge. The page arrives with the citation drawn; citation.js folds it, redraws it on a style change and copies it. Pair it with c-literature.toasts and load literature/citation.js. #}
-{# @prop citation:text | description:"The reference drawn in the reader's style: a literature.ui.citations.Citation, or nothing when the style cannot draw it." #}
+{# @description The citation bar along the foot of a page: the reference drawn in a citation style, a list to change the style, and buttons to copy the citation and its in-text form. A full-width bar that rests on the bottom edge of the window; its header, "Preview", opens and folds it. Put it in the page's app.footer block. Pair it with c-literature.toasts and load literature/citation.js. #}
+{# @prop citation:text | description:"The reference drawn in the reader's style: a literature.ui.citations.Citation, or nothing when the style cannot draw it. Leave out for the editor's draft." #}
 {# @prop style:text | description:"The identifier of the style the citation is drawn in." #}
 {# @prop styles:text | description:"The styles to offer, as (identifier, label) pairs." #}
 {# @prop citation_url:text | description:"The address that answers the reference in a style, as JSON, when asked with ?style=." #}
 {# @prop style_url:text | description:"The address a chosen style is posted to, to be remembered for a signed-in reader." #}
-<c-vars citation style styles citation_url style_url />
+{# @prop draft:boolean | default:False | description:"The editor's bar: it draws what is typed so far and, on a phone, carries Cancel and Save." #}
+{# @prop draft_url:text | description:"The address a draft is posted to, as {style, csl}, to be drawn." #}
+{# @prop cancel_url:text | description:"The editor's Cancel address, for a draft bar." #}
+{# @prop save_label:text | description:"What the editor's Save button says, for a draft bar." #}
+<c-vars citation style styles citation_url="" style_url="" draft=False draft_url="" cancel_url="" save_label="" />
 <c-layout.footer class="sticky bottom-0 z-30">
-  <div x-data="literatureCitation"
-       class="literature-preview-bar border-t border-base-300"
-       data-literature-preview-bar
-       data-style="{{ style }}"
-       data-html="{{ citation.html }}"
-       data-text="{{ citation.text }}"
-       data-in-text-html="{{ citation.in_text_html|default_if_none:'' }}"
-       data-in-text="{{ citation.in_text|default_if_none:'' }}"
-       data-citation-url="{{ citation_url }}"
-       data-style-url="{{ style_url }}"
-       data-csrf-token="{{ csrf_token }}"
-       data-copied="{% translate '{style} citation copied' %}"
-       data-in-text-copied="{% translate 'In-text citation copied' %}">
-    <div class="literature-preview-inner flex flex-col gap-2">
-      <div class="literature-preview-header flex items-center gap-3 cursor-pointer select-none"
-           role="button"
-           tabindex="0"
-           aria-expanded="true"
-           aria-controls="literature-preview-body"
-           x-bind:aria-expanded="open ? 'true' : 'false'"
-           x-on:click="open = !open"
-           x-on:keydown.enter.prevent="open = !open"
-           x-on:keydown.space.prevent="open = !open"
-           data-literature-toggle>
-        <h2 class="literature-preview-title">{% translate "Preview" %}</h2>
-        <c-form.select size="xs"
-                       class="literature-preview-style"
-                       aria-label="{% translate 'Citation style' %}"
-                       x-model="style"
-                       x-ref="style"
-                       x-on:click.stop
-                       x-on:keydown.stop
-                       data-literature-style>
-          {% for value, label in styles %}<option value="{{ value }}"{% if value == style %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </c-form.select>
-        <span class="literature-preview-chevron ms-auto"
-              x-bind:class="open ? '' : 'literature-preview-folded'"
-              aria-hidden="true"><c-icon name="chevron-down" /></span>
-      </div>
-      <div id="literature-preview-body" x-show="open" class="flex flex-col gap-2 pb-1">
-        <div class="literature-preview-row">
-          <div class="literature-preview-citation min-w-0 flex-1" aria-live="polite">
-            <template x-if="busy">
-              <div class="flex flex-col gap-2" aria-hidden="true">
-                <c-skeleton class="literature-preview-line w-full" />
-                <c-skeleton class="literature-preview-line w-2/3" />
-              </div>
-            </template>
-            <div x-show="!busy && !failed" x-html="html" data-literature-entry>{% if citation %}{{ citation.html|safe }}{% endif %}</div>
-            {% if citation %}<template x-if="failed">{% endif %}
-            <p class="text-error" x-show="failed" data-literature-failed>{% translate "This style could not be drawn." %}</p>
-            {% if citation %}</template>{% endif %}
-          </div>
-          {% if not citation %}<template x-if="!failed">{% endif %}
-          <c-button type="button"
-                    variant="primary"
-                    size="sm"
-                    class="shrink-0"
-                    x-on:click="copy()"
-                    x-show="!failed"
-                    data-literature-copy-entry>
-            <span x-show="copied !== 'entry'" class="inline-flex items-center gap-2"><c-icon name="copy" aria-hidden="true" /> {% translate "Copy" %}</span>
-            <template x-if="copied === 'entry'"><span class="inline-flex items-center gap-2"><c-icon name="check" aria-hidden="true" /> {% translate "Copied" %}</span></template>
-          </c-button>
-          {% if not citation %}</template>{% endif %}
-        </div>
-        {% if citation.in_text %}<div class="flex items-center gap-2 text-sm border-t border-base-300 pt-2" x-show="inText">{% else %}<template x-if="inText"><div class="flex items-center gap-2 text-sm border-t border-base-300 pt-2">{% endif %}
-          <span class="literature-preview-muted">{% translate "In text" %}</span>
-          <span class="min-w-0 truncate" x-html="inTextHtml" data-literature-in-text>{{ citation.in_text_html|safe }}</span>
-          <c-button type="button"
-                    ghost
-                    size="xs"
-                    square
-                    x-on:click="copyInText()"
-                    aria-label="{% translate 'Copy the in-text citation' %}"
-                    data-literature-copy-in-text><c-icon name="copy" aria-hidden="true" /></c-button>
-        </div>{% if not citation.in_text %}</template>{% endif %}
-      </div>
-    </div>
-  </div>
+  <c-literature.preview-card :citation="citation" :style="style" :styles="styles" :citation-url="citation_url" :style-url="style_url"
+                             :draft="draft" :draft-url="draft_url" :cancel-url="cancel_url" :save-label="save_label" />
 </c-layout.footer>
