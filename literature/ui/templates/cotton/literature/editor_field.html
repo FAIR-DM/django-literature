@@ -1,0 +1,25 @@
+{# @description One text field of a reference, drawn by its name: the label and placeholder follow the reference type, a long field is a growing text area, and the field's problem and help line sit under it. Must sit inside the editor's Alpine component, which holds the state, the labels and the problems. #}
+{# @prop field:text | description:"The Alpine expression that evaluates to the field's name, such as f.name inside a loop." #}
+{# @prop show_help:boolean | default:True | description:"Draw the help line under the field. Leave it out to hide the help." #}
+<c-vars field show_help=True />
+<label :for="'field-' + {{ field }}" class="label text-sm font-medium text-base-content mb-1 w-full" x-text="label({{ field }})"></label>
+<template x-if="isLong({{ field }})">
+  <textarea :id="'field-' + {{ field }}" rows="3" class="textarea w-full field-sizing-content min-h-20"
+            x-model="state.fields[{{ field }}]"
+            :class="err('fields.' + {{ field }}) && 'textarea-error'"
+            :aria-invalid="!!err('fields.' + {{ field }})"
+            :aria-describedby="'field-' + {{ field }} + '-note'"></textarea>
+</template>
+<template x-if="!isLong({{ field }})">
+  <input type="text" :id="'field-' + {{ field }}" class="input w-full"
+         x-model="state.fields[{{ field }}]"
+         :placeholder="placeholder({{ field }})"
+         :class="err('fields.' + {{ field }}) && 'input-error'"
+         :aria-invalid="!!err('fields.' + {{ field }})"
+         :aria-describedby="'field-' + {{ field }} + '-note'"
+         autocomplete="off">
+</template>
+<p :id="'field-' + {{ field }} + '-note'" class="text-error text-xs mt-1" x-show="err('fields.' + {{ field }})" x-text="err('fields.' + {{ field }})"></p>
+{% if show_help %}
+<p class="text-xs mt-1 literature-editor-muted" x-show="help({{ field }}) && !err('fields.' + {{ field }})" x-text="help({{ field }})" data-editor-help></p>
+{% endif %}

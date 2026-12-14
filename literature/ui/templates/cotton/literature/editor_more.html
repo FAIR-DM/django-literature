@@ -1,0 +1,40 @@
+{% load i18n %}
+{# @description The folded last section of the editor: series, other titles, notes, archive and other dates, with a count of how many of them are filled in and a switch that shows the fields other reference types use. Opens from its header; a field holding a value is always shown. Must sit inside the editor's Alpine component. #}
+{# @prop show_help:boolean | default:True | description:"Draw the help line under each field." #}
+<c-vars show_help=True />
+<section id="sec-more" class="literature-editor-card literature-editor-card-folded" aria-labelledby="sec-more-h" data-editor-more>
+  <button type="button" class="w-full flex items-center justify-between gap-2 p-4 md:px-6 text-start" x-on:click="moreOpen = !moreOpen" :aria-expanded="moreOpen" aria-controls="more-body">
+    <span class="flex flex-col">
+      <span id="sec-more-h" class="font-semibold text-lg">{% translate "More details" %}</span>
+      <span class="text-sm literature-editor-muted">{% translate "Series, other titles, notes, archive, other dates" %}</span>
+    </span>
+    <span class="flex items-center gap-2">
+      <span x-show="moreFilled" class="badge badge-sm badge-soft badge-primary" x-text="t('filled', { n: moreFilled })"></span>
+      <span class="transition-transform" :class="moreOpen && 'rotate-180'"><c-icon name="chevron-down" aria-hidden="true" /></span>
+    </span>
+  </button>
+  <div id="more-body" x-show="moreOpen" x-cloak class="px-4 pb-4 md:px-6 md:pb-6 flex flex-col gap-6 border-t border-base-300 pt-4">
+    <template x-for="g in moreGroups" :key="g.group">
+      <fieldset class="flex flex-col gap-3">
+        <legend class="text-sm font-semibold mb-2" x-text="g.label"></legend>
+        <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+          <template x-for="name in g.fields" :key="name">
+            <div :class="'literature-editor-span-' + spanFor(name)"><c-literature.editor-field field="name" :show-help="show_help" /></div>
+          </template>
+        </div>
+      </fieldset>
+    </template>
+    <fieldset class="flex flex-col gap-3" x-show="otherDates.length">
+      <legend class="text-sm font-semibold mb-2">{% translate "Other dates" %}</legend>
+      <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+        <template x-for="slot in otherDates" :key="slot">
+          <div class="col-span-12 sm:col-span-6"><c-literature.editor-date slot_name="slot" /></div>
+        </template>
+      </div>
+    </fieldset>
+    <label class="flex items-center gap-3 text-sm cursor-pointer border-t border-base-300 pt-4">
+      <input type="checkbox" class="toggle toggle-sm" x-model="showAll" data-editor-show-all>
+      <span>{% translate "Show fields other reference types use" %}</span>
+    </label>
+  </div>
+</section>

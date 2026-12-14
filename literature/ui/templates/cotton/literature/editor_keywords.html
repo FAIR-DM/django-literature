@@ -1,0 +1,14 @@
+{% load i18n %}
+{# @description A keywords box that shows each keyword as a tag: Enter or a comma adds one, Backspace on an empty box removes the last, and each tag has its own remove button. Must sit inside the editor's Alpine component, which keeps the keywords in the keyword field. #}
+<label for="keyword-input" class="label text-sm font-medium text-base-content mb-1">{% translate "Keywords" %}</label>
+<div class="input w-full h-auto min-h-10 flex flex-wrap items-center gap-1.5 py-1.5" x-on:click="$refs.kw.focus()" data-editor-keywords>
+  <template x-for="(k, i) in keywords" :key="k + i">
+    <span class="badge badge-soft gap-1">
+      <span x-text="k"></span>
+      <button type="button" class="opacity-60 hover:opacity-100" x-on:click.stop="removeKeyword(i)" :aria-label="t('remove.keyword', { name: k })">&times;</button>
+    </span>
+  </template>
+  <input id="keyword-input" x-ref="kw" type="text" class="flex-1 min-w-32 bg-transparent outline-none text-sm"
+         x-model="keywordDraft" x-on:keydown="keywordKey($event)" x-on:blur="addKeyword()"
+         placeholder="{% translate 'Type and press Enter' %}">
+</div>
