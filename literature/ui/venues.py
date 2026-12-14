@@ -125,7 +125,7 @@ class VenueDetailView(CatalogueListMixin, MVPListView):
                 "abbreviations": sorted(abbreviations),
                 "issns": list(issns),
                 "other": other,
-                "has_others": scope.filter(other.q()).exists(),
+                "has_others": scope.exclude(**{other.field: ""}).exists(),
                 "contributors_url": facet_url("people", **picker),
                 "others_url": facet_url(other.slug, **picker),
                 "index_url": reverse(self.kind.index_name),
