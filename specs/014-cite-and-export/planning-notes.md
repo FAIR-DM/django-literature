@@ -27,39 +27,48 @@ redraw from `main`'s components. The plan names each file and where it lands:
 |---|---|
 | `reference_pages/templates/reference_pages/_preview_bar.html` | A Cotton component under `literature/ui/templates/cotton/literature/` |
 | `reference_pages/templates/reference_pages/_toasts.html` | django-mvp's offering if one exists (`c-mvp.messages`, `c-toast`), else a partial |
-| `reference_pages/static/reference_pages/cite.js` | `literature/ui/static/literature/` |
+| `reference_pages/static/reference_pages/cite.js` | `literature/ui/static/literature/`, keeping `copyRich`, `refCopy`, `refToasts` and the bar's fold; `format` becomes a request to the formatting view, and `exportAs` and `download` become links to the download view |
 | `reference_pages/static/reference_pages/vendor/styles/*.csl` | Shipped in the package, with their attribution |
-| `reference_pages/static/reference_pages/vendor/citation.min.js` | Replaced by the trimmed bundle (core plus the CSL, BibTeX and RIS plugins) |
+| `reference_pages/static/reference_pages/vendor/citation.min.js` | Not ported: formatting is done on the server by citeproc-py |
 | The classes these use from `reference_pages/tailwind/index.css` | `literature/ui/tailwind/index.css` |
 | The Export section of `reference_pages/templates/reference_pages/detail.html` | The existing sidebar of `literature/ui/templates/literature/ui/item_detail.html` |
 | `reference_pages/preferences.py`, `CitationStyleView` and `style_for` in `reference_pages/views.py` | `literature.ui` |
 
-**Decided already, in the issue.** citation-js ships as a trimmed bundle (core plus the CSL, BibTeX
-and RIS plugins), not the 2.9 MB file. The seven CSL styles ship in the package with their
-attribution (CC BY-SA 3.0, from the CSL project). The preference goes through
-django-object-preferences, which django-mvp already uses for its preferences; it is a new dependency
-of the `ui` extra under Article VII, with that justification.
+**Decided already.** Citations are formatted on the server by citeproc-py, the processor the
+constitution names, added to the `ui` extra under Article VII with that justification (decided
+2026-12-14, replacing the issue's citation-js: citeproc-js, which citation-js formats through, is
+CPAL-1.0 or AGPL-3.0, and CPAL's Exhibit B would require every site running it to display an
+attribution notice). The seven CSL styles ship in the package with their attribution (CC BY-SA 3.0,
+from the CSL project). The preference goes through django-object-preferences, which django-mvp
+already uses for its preferences; it is a new dependency of the `ui` extra under Article VII, with
+that justification. The look and what a reader can do are as on the prototype.
+
+**One formatting view for every page that shows a citation.** Switching style on the reference
+page asks a view of `literature.ui` for the citation in the new style (FR-026). The editor (#223)
+and the add page (#218) will ask the same view for their live previews, of a reference that is not
+saved yet, so the view is the one formatting entry point they reuse: design its request so it can
+take either a stored reference or a reference's CSL JSON, and answer the formatted citation, its
+plain text and its in-text form the same way for both. Accepting posted CSL JSON from anyone runs
+the processor on input the site did not store: decide its size limit and who may call it when the
+first of those features needs it, and leave the reference page's path open to every reader.
 
 **Vancouver.** The prototype vendors six style files and takes Vancouver from citation-js's built-in
-templates (`BUILT_IN` in `cite.js`). The issue says the seven styles ship in the package: decide
-whether the seventh is the CSL project's `vancouver.csl` or the plugin's built-in, and record why.
+templates. With citeproc-py, the seventh ships as the CSL project's `vancouver.csl` beside the other
+six.
 
-**The citation processor's licence.** citation-js's CSL plugin is MIT, but it depends on
-`citeproc` (citeproc-js), whose npm metadata gives its licence as `CPAL-1.0 OR AGPL-1.0`. The
-trimmed bundle includes it. Research confirms what shipping it inside an MIT package requires
-(attribution, source availability, the declared licence metadata) and records it beside the bundle
-(FR-020).
+**Citation language.** The citation follows the site's active language where a CSL locale exists for
+it (citeproc-py 0.13.1 ships 63) and the style allows it, US English otherwise (`decisions.md` D7).
 
-**How the bundle is built.** The repository has a `package.json` for the Tailwind build only. Decide
-whether the trimmed bundle is built in this repository from pinned npm packages (with the build
-command documented and the output committed) or taken from a published build, and how it is
-updated later.
+**BibTeX and RIS writers.** Nothing in the package writes BibTeX or RIS today. The download view
+writes them from the reference's CSL JSON, inside `literature.ui`, in a form the package's own
+formats read back (SC-005). Look at the reverse of each format's read mapping
+(`literature/importers/bibtex.py`, `literature/importers/ris.py`) before writing a mapping of its own.
 
 **Where the preference is read.** The prototype reads the stored style in the view (`style_for`) and
 saves a change through its own view. Check whether django-object-preferences or django-mvp already
 offers a way to save one field of a group from the page before adding a view.
 
 **Documentation pages this touches** (Article VI): `docs/ui/displaying.md` (the reference page),
-`docs/ui/installation.md` (the `ui` extra, the preference, the bundled files and their licences),
+`docs/ui/installation.md` (the `ui` extra, the preference, citeproc-py, and the style files' licence),
 `docs/developer/exporting.md` if it describes what a reader can download, the README's *Features*
 list, and the CHANGELOG.

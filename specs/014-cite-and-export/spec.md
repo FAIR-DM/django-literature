@@ -31,9 +31,10 @@ Resolved from the intake context rather than escalated. Fuller rationale is in `
 - Q: What happens when a style has no in-text form, or a reference cannot be formatted in a style? → A: A style with no in-text form shows none, and nothing offers to copy one. A reference the style cannot format says so in the bar, in place of the citation; the other styles and the downloads still work.
 - Q: What name does a downloaded file take? → A: The reference's citation key with the format's usual extension, made safe as a file name. A citation key that leaves nothing usable falls back to a generic name.
 - Q: Does a reference's own text ever run as markup? → A: No. A title holding text that looks like markup appears as that text. Only the inline formatting the CSL specification defines for rich text (italic, bold, superscript, subscript, small caps) is drawn as formatting.
+- Q: Where is a citation formatted? → A: On the server, by citeproc-py, the processor the constitution already names, with the seven CSL style files the package ships. The reference page arrives with the citation already formatted in the reader's style; switching style asks a view of `literature.ui` for the citation in the new style. citeproc-js, which a browser formatter would need, is licensed CPAL-1.0 or AGPL-3.0, and CPAL requires every site running it to display an attribution notice, a duty this MIT package would pass on to every project using it.
 - Q: Does citing or exporting contact anyone? → A: No. The formatter, the seven styles and everything a download needs come from the site itself. Nothing is sent to an outside service, which keeps the README's statement that the package does not talk to external registries at runtime.
-- Q: What language are citations written in? → A: US English, whatever the site's language. The connecting words a style writes ("and", "et al.", "Retrieved from") come from the CSL locale the formatter ships with, and only the US English one is bundled. The page's own text around the citation is translated as usual.
-- Q: Does the page need JavaScript? → A: Citing and exporting do; the rest of the reference page reads as it does today without it.
+- Q: What language are citations written in? → A: The site's active language, where the style allows it and a CSL locale for that language exists; US English otherwise. The connecting words a style writes ("and", "et al.", "Retrieved from") come from that locale. The page's own text around the citation is translated as usual.
+- Q: Does the page need JavaScript? → A: No, to read the citation in the reader's style and to download. Switching style without reloading, and copying with one click, need it.
 - Q: What happens when saving a signed-in reader's choice fails? → A: The new style still applies on the page. The next page opens in the last style that was saved.
 - Q: What does a stored choice that is no longer one of the seven do? → A: The reader starts in APA, as if nothing were stored.
 
@@ -98,7 +99,7 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 - Two references sharing one citation key (allowed on `main`, ADR 0023) download to files of the same name; nothing renames them, and the browser handles the clash as it does for any download.
 - A signed-in reader whose stored style is not one of the seven starts in APA.
 - Saving a signed-in reader's choice fails: the style still applies on the page; the next page opens in the last style saved.
-- The page's own content (title, contributors, identifiers, dates, abstract, details) shows whether or not the formatter has loaded, and without JavaScript.
+- Without JavaScript, the page shows the citation in the reader's style and every download works; switching style and one-click copying are what need it.
 - django-mvp's own footer row is replaced on the reference page by the preview bar, so the bar rests on the bottom edge of the window rather than above an empty footer.
 
 ## Requirements *(mandatory)*
@@ -109,7 +110,7 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 
 - **FR-001**: The reference page MUST show a preview bar along the foot of the window, holding a choice of citation style, the reference formatted in the chosen style with a control that copies it, and the reference's in-text form in that style with a control that copies it.
 - **FR-002**: The styles offered MUST be exactly these seven, in this order: APA 7th edition, Chicago author-date, Harvard (Cite Them Right), MLA, IEEE, Vancouver and Nature. APA is the style a reader starts in when no choice is remembered.
-- **FR-003**: Citations MUST be formatted in the reader's browser by citation-js, from the reference's CSL JSON as `to_csl_json` produces it, using the CSL style files the package ships. Changing the style MUST redraw the citation and the in-text form without reloading the page.
+- **FR-003**: Citations MUST be formatted on the server by citeproc-py, from the reference's CSL JSON as `to_csl_json` produces it, using the CSL style files the package ships. The reference page MUST arrive with the citation and the in-text form already formatted in the reader's style. Changing the style MUST redraw both without reloading the page, by asking the formatting view (FR-026) for the new style.
 - **FR-004**: Copying a citation MUST place it on the clipboard both as formatted text, keeping the style's italics and other inline formatting, and as plain text; where the browser cannot write formatted text, the plain text MUST still be copied.
 - **FR-005**: A copied citation in a numbered style MUST carry no list number. A style with no in-text form for the reference MUST show none and offer nothing to copy for it.
 - **FR-006**: A reference the chosen style cannot format MUST be reported in the bar in place of the citation, with nothing offered to copy for that style, while every other style and every download stays usable.
@@ -126,18 +127,19 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 **Downloading (User Story 2)**
 
 - **FR-016**: The reference page's sidebar MUST carry an Export list offering BibTeX, RIS and CSL JSON downloads of the reference. It is the only place on the page the downloads appear.
-- **FR-017**: Each download MUST be produced in the browser from the same CSL JSON the citation is formatted from: CSL JSON as that data, as a one-element list; BibTeX and RIS by citation-js's own BibTeX and RIS output.
+- **FR-017**: Each download MUST be served by a view of `literature.ui` from the same CSL JSON the citation is formatted from: CSL JSON as that data, as a one-element list; BibTeX and RIS written on the server from it, in a form the package's own BibTeX and RIS formats read back. Each download MUST work as an ordinary link, without JavaScript.
 - **FR-018**: A downloaded file MUST be named after the reference's citation key, made safe as a file name, with the format's usual extension (`.bib`, `.ris`, `.json`), falling back to a generic name when the key leaves nothing usable.
 
 **Across the feature**
 
-- **FR-019**: Citing and exporting MUST contact no service outside the site. citation-js MUST ship with `literature.ui` as a trimmed bundle holding its core and its CSL, BibTeX and RIS plugins only, not the full 2.9 MB build, and MUST be loaded only on pages that show the preview bar.
-- **FR-020**: The seven CSL style files MUST ship inside the package with their attribution and licence (CC BY-SA 3.0, from the CSL project) beside them. citation-js and the citation processor it includes MUST ship with their own licences beside them, and the package's declared licence metadata MUST account for every bundled third-party file.
-- **FR-021**: Every text the feature shows, including confirmations, the folded and failure states, the style names that are words, and the Export list, MUST be translatable (Article VIII). The citation itself is written in US English, the CSL locale the formatter ships with.
-- **FR-022**: The reference page's existing content MUST render as it does today without JavaScript; only citing and exporting need it.
-- **FR-023**: django-object-preferences MUST be declared as a direct dependency of the `ui` extra, with its justification, so `deptry` passes (Article VII). The core MUST gain no dependency.
-- **FR-024**: This feature's pull request MUST rewrite the rules listed under *Rules this changes*, each as written there.
-- **FR-025**: The demo's reference pages MUST show the preview bar and the Export list (Article XII), and the documentation for the reference page and for installing the UI MUST describe citing, exporting, the stored preference and the bundled files' licences (Article VI).
+- **FR-019**: Citing and exporting MUST contact no service outside the site.
+- **FR-020**: The seven CSL style files MUST ship inside the package with their attribution and licence (CC BY-SA 3.0, from the CSL project) beside them.
+- **FR-021**: Every text the feature shows, including confirmations, the folded and failure states, the style names that are words, and the Export list, MUST be translatable (Article VIII). The citation itself MUST be written in the site's active language where the style allows it and a CSL locale for that language exists, and in US English otherwise.
+- **FR-022**: Without JavaScript, the reference page MUST show the citation and the in-text form in the reader's style, and every download MUST work; the rest of the page MUST render as it does today.
+- **FR-023**: citeproc-py and django-object-preferences MUST be declared as direct dependencies of the `ui` extra, each with its justification, so `deptry` passes (Article VII): citeproc-py because it is the citation processor the constitution names, BSD-licensed and asking nothing of a site that runs it; django-object-preferences because it is the route django-mvp already uses for preferences. The core MUST gain no dependency.
+- **FR-024**: The download view MUST be readable by whoever may read the reference page, MUST answer only BibTeX, RIS and CSL JSON, and MUST refuse any other format.
+- **FR-025**: The demo's reference pages MUST show the preview bar and the Export list (Article XII), and the documentation for the reference page and for installing the UI MUST describe citing, exporting, the stored preference and the style files' licence (Article VI).
+- **FR-026**: `literature.ui` MUST offer one formatting view, the single place a page asks for a citation: given a stored reference and one of the seven styles, it answers the citation as formatted text and as plain text, and the in-text form. It MUST be readable by whoever may read the reference page, and MUST refuse a style outside the seven. The reference page uses it here; the editor (#223) and the add page (#218) ask the same view for their previews, so its interface MUST leave room for them to send an unsaved reference's CSL JSON without changing what it answers.
 
 ### Key Entities
 
@@ -146,21 +148,17 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 
 ## Rules this changes
 
-Each is rewritten in this feature's pull request, and the amendment is declared in its description, as the constitution's *Governance* requires.
+None. Every line below was read against the stories and holds as written.
 
-1. **CONSTITUTION.md, *Architecture & stack constraints*, "Citation rendering"**. Today: "**Citation rendering:** `citeproc-py` or a governance-approved equivalent; bundled CSL style files are attributable to the CSL project and licensed accordingly." Becomes: "**Citation rendering:** citation-js in the browser, shipped by `literature.ui`; bundled CSL style files are attributable to the CSL project and licensed accordingly." The formatter is citation-js in the reader's browser, never a Python processor in the core.
-2. **CONSTITUTION.md, *Article V — Security & data-safety***. Today: "Values rendered into output are escaped through Django's template layer, never hand-built string interpolation of model or user data." A citation is formatted from model data in the browser, outside the template layer. Becomes: "Values rendered into output are escaped through Django's template layer, never hand-built string interpolation of model or user data. A citation `literature.ui` formats in the browser is the one exception: the reference reaches the page as JSON through Django's `json_script`, and the citation is inserted only as the citation processor's output, in which a reference's text is escaped and only the inline formatting CSL defines is kept."
+- **CONSTITUTION.md, *Architecture & stack constraints*, "Citation rendering"**: "`citeproc-py` or a governance-approved equivalent; bundled CSL style files are attributable to the CSL project and licensed accordingly." Followed: citations are formatted by citeproc-py, and the style files carry their attribution (FR-020).
+- **CONSTITUTION.md, *Article V — Security & data-safety***: "Values rendered into output are escaped through Django's template layer." Followed: the citation is rendered into the page through the template layer, from citeproc-py's HTML output, which escapes a reference's text (FR-008).
 
-The constitution's version and Sync Impact Report are updated with both, as its *Governance* requires.
-
-Checked and left as they are:
-
-- **README.md, *Scope & philosophy***, "Not a citation renderer in the core … added over time through a downstream CSL processor, never baked into the store." Holds: formatting happens in `literature.ui`, in the browser, and the core is untouched.
+- **README.md, *Scope & philosophy***, "Not a citation renderer in the core … added over time through a downstream CSL processor, never baked into the store." Holds: formatting happens in `literature.ui`, and the core is untouched.
 - **README.md, *Scope & philosophy***, "Not an external-registry client." Holds: nothing in this feature contacts an outside service (FR-019).
 - **README.md, *Scope & philosophy***, tie-break 2, "The core stays UI-free." Holds: the formatter, the styles and the preference live in `literature.ui` and its `ui` extra.
-- **CONSTITUTION.md, *Architecture & stack constraints*, "UI"**: further front-end packages go in the `ui` extra under Article VII and through django-mvp's own integration where one exists. Followed: the preference goes through django-object-preferences, django-mvp's route for preferences.
+- **CONSTITUTION.md, *Architecture & stack constraints*, "UI"**: further front-end packages go in the `ui` extra under Article VII and through django-mvp's own integration where one exists. Followed: citeproc-py and django-object-preferences join the `ui` extra with their justifications (FR-023), and the preference goes through django-object-preferences, django-mvp's route for preferences.
 - **CONSTITUTION.md, *Article III — Anti-Abstraction***: the preview bar is a component from the start because its second and third uses are in #222 and #223, specified together from the same prototype, which the article counts as present.
-- **docs/adr/0013**, "No copyleft fixture enters this package": its decision covers test fixtures; the style files and the formatter are package files, not fixtures. Its consequence that a vendored file's licence is checked and recorded next to it is followed (FR-020).
+- **docs/adr/0013**, "No copyleft fixture enters this package": its decision covers test fixtures; the style files are package files, not fixtures. Its consequence that a vendored file's licence is checked and recorded next to it is followed (FR-020).
 - **GOALS.md**: G8 is served as written; no goal changes.
 
 ## Success Criteria *(mandatory)*
@@ -172,8 +170,8 @@ Checked and left as they are:
 - **SC-003**: A signed-in reader who chooses a style finds it already chosen on a different reference page, after a reload, and in a second browser session signed in as the same person; a reader who is not signed in finds APA on the next page.
 - **SC-004**: The CSL JSON download of every reference in the demo's seed data, imported back, yields equivalent CSL JSON under the package's round-trip guarantee.
 - **SC-005**: The BibTeX and RIS downloads of every reference in the demo's seed data are read by the package's own BibTeX and RIS imports with no entry refused, each keeping its title, its contributors in credited order and its year.
-- **SC-006**: While a reader cites, copies and downloads on a demo reference page, the browser makes no request to any host other than the site.
-- **SC-007**: The formatter the browser loads is less than half the size of the full 2.9 MB citation-js build, and no page without the preview bar loads it.
+- **SC-006**: While a reader cites, copies and downloads on a demo reference page, neither the browser nor the server makes a request to any host other than the site.
+- **SC-007**: With JavaScript turned off, a demo reference page shows the citation in the reader's style, and all three downloads work.
 - **SC-008**: A reference whose stored title contains a script tag shows the tag as text in the citation and runs nothing.
 
 ## Boundary
@@ -182,11 +180,12 @@ Checked and left as they are:
 - **The editor's live citation in the preview bar**: issue #223, which reuses this feature's bar and formatter.
 - **Finding a reference by its identifier, and its results drawn as citations**: issue #218 (FS-015), which reuses this feature's formatter.
 - **Exporting a list of references** (a search, a contributor's references, the whole catalogue): not part of this feature and not yet a feature.
-- **Citations in languages other than US English**, and styles beyond the seven: not part of this feature.
+- **Styles beyond the seven**, and a reader choosing a citation language other than the site's: not part of this feature.
+- **Writing BibTeX or RIS as a public API of the core**: the downloads are written inside `literature.ui`. Offering those writers to developers, beside the import formats, is a later feature.
 - **A page of its own for citation settings**: none is needed; the preference appears on django-mvp's existing preferences page.
 
 ## Assumptions
 
 - A project using `literature.ui` has already set up django-mvp, which requires `object_preferences` in `INSTALLED_APPS` and a preferences field on the user model. So the `citation` group needs nothing further from the project.
 - Readers' browsers support the asynchronous clipboard API; where formatted text cannot be written, plain text is (FR-004).
-- citation-js's BibTeX and RIS output is accepted by the package's own BibTeX and RIS formats for the item types in the demo's seed data; `research.md` notes what is checked now and what the build confirms.
+- citeproc-py formats every item type in the demo's seed data in each of the seven styles; the build confirms it (SC-001).

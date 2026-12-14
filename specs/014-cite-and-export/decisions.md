@@ -53,30 +53,32 @@ when nothing is remembered. As the prototype does (`refPreviewOpen`, `refPreview
 the maintainer decided on 2026-12-12 ("the preview bar remembers whether it is open").
 **Why:** it is how the page is laid out, not something a person stores; the prototype says so.
 
-## D7. Citations are written in US English
+## D7. Citations follow the site's language
 
-**Ambiguous:** a site in another language.
-**Chosen:** the citation's connecting words come from the US English CSL locale, the only one the
-trimmed formatter bundles and the one the prototype passes (`lang: "en-US"`). The page's own text is
-translated as usual.
-**Why:** bundling every CSL locale, or fetching one, is a scope the issue did not ask for, and
-fetching would contact an outside service. Named under *Boundary*.
+**Ambiguous:** a site in another language. The issue says nothing; the prototype passes US English.
+**Chosen:** the citation is written in the site's active language where the style allows it and a
+CSL locale for that language exists, and in US English otherwise. The page's own text is translated
+as usual.
+**Why:** formatting moved to the server (D16), and citeproc-py 0.13.1 ships 63 CSL locales in its
+wheel (`citeproc/data/locales/`), so following the language costs no bundled file and no request.
+A site whose pages are in German and whose citations are in English reads as half-translated, which
+Article VIII is written to prevent. A style that fixes its own language keeps it.
 
 ## D8. Nothing is fetched from outside the site
 
-**Chosen:** FR-019, SC-006. The formatter, the seven styles and the locale come from the package's
-static files.
+**Chosen:** FR-019, SC-006. The formatter and its locales come from citeproc-py, and the seven styles
+from the package's own files.
 **Why:** the README's *Scope & philosophy* says the package does not talk to external registries at
 runtime, and FS-015 is the feature that rewrites that line for its own lookups, not this one.
 
 ## D9. A citation's markup is limited to what CSL defines
 
-**Ambiguous:** the prototype inserts the formatter's HTML into the page.
+**Ambiguous:** the formatted citation is HTML, which the page has to draw as markup.
 **Chosen:** FR-008, SC-008: a reference's text never runs as markup; only CSL's inline rich-text
 formatting is drawn.
-**Why:** Article V. This is also why Article V is rewritten (see the spec, *Rules this changes*): the
-citation is formatted from model data outside Django's template layer, which the article's present
-wording does not allow.
+**Why:** Article V. citeproc-py's HTML formatter escapes the text it is given (`preformat` calls
+`html.escape`), so its output carries only the formatting the style adds; the build proves it with a
+reference whose title holds a script tag.
 
 ## D10. Downloaded files are named after the citation key
 
@@ -91,10 +93,13 @@ name when nothing usable is left. The prototype names files after the key and fa
 **Chosen:** as the prototype does (`format` strips a leading `[1]` or `1.`): one copied reference
 is not a numbered list. The in-text form is the number.
 
-## D12. The page's own content needs no JavaScript
+## D12. Reading the citation and downloading need no JavaScript
 
-**Chosen:** FR-022. The reference page on `main` renders without JavaScript today and keeps doing
-so; citing and exporting need it, because the formatter runs in the browser (the issue's decision).
+**Chosen:** FR-022, SC-007. The page arrives with the citation formatted in the reader's style, and
+each download is an ordinary link to a view. Switching style without a reload and one-click copying
+need JavaScript.
+**Why:** it follows from formatting on the server (D16) at no extra cost, and the reference page on
+`main` renders without JavaScript today.
 
 ## D13. The bar replaces django-mvp's default footer row on the reference page
 
@@ -115,3 +120,29 @@ on a page another issue builds.
 **Chosen:** the spec's header says the feature advances R7 for a single reference. R7 ("Citation
 and bibliography rendering") covers items and reference lists; this feature renders one item, and
 list export and bibliographies stay with R7.
+
+## D16. Citations are formatted on the server by citeproc-py
+
+**Ambiguous:** the issue decided on citation-js in the browser; that decision was reversed by the
+maintainer on 2026-12-14, before the specification was approved.
+**Chosen:** citeproc-py on the server, the processor CONSTITUTION.md already names, added to the `ui`
+extra. The reference page arrives formatted; switching style asks one formatting view of
+`literature.ui` (FR-026), which the editor (#223) and the add page (#218) reuse for their previews.
+The look and what a reader can do are unchanged from the prototype.
+**Why:** citation-js formats through citeproc-js, licensed CPAL-1.0 or AGPL-3.0. CPAL's Exhibit B
+requires every site running it to display "citeproc-js implements the Citation Style Language" with a
+link to citationstyles.org, a duty this MIT package would pass on to every project using it, and the
+AGPL is stricter. citeproc-py is BSD-licensed. Formatting on the server also keeps the citation
+inside Django's template layer (Article V, unchanged; citeproc-py's HTML formatter escapes a
+reference's text), and drops the constitution rewrite the browser formatter needed.
+
+## D17. BibTeX and RIS downloads are written inside `literature.ui`
+
+**Ambiguous:** with citation-js gone, nothing in the package writes BibTeX or RIS. The package's
+formats only read.
+**Chosen:** the downloads are served by a view of `literature.ui`, which writes BibTeX and RIS from
+the reference's CSL JSON in a form the package's own formats read back (SC-005). The writers are
+internal to `literature.ui`, not a public API of the core.
+**Why:** the stories are a reader's; no developer story asks to write these formats. Offering the
+writers to developers beside the import formats is a developer-facing feature of its own, named
+under the spec's *Boundary*. Keeping them internal leaves that open (Article III).

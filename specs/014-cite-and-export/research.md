@@ -16,8 +16,9 @@ what the specification assumes already works, each checked on 2026-12-14.
 | `to_csl_json` gives what the formatter and the CSL JSON download need | Read `literature/converters.py` | Always holds `id` and `type`, omits blanks, orders names, puts unknown identifier types under `custom` |
 | A reference may have no title | Read `literature/models.py` | `title` is `blank=True`; covered by User Story 1 scenario 7 |
 | The package's own BibTeX and RIS formats are on by default, so SC-005 can be measured | Read `literature/importers/config.py` | `DEFAULTS` holds `BibTeXFormat` and `RISFormat`; the demo sets nothing |
-| citation-js's licence and its processor's | `npm view` for `@citation-js/core`, `@citation-js/plugin-csl` and `citeproc` | Core and plugin MIT; `citeproc` 2.5.0 is `CPAL-1.0 OR AGPL-1.0` (see `planning-notes.md`) |
+| citeproc-py can format on the server, escapes a reference's text, and carries locales | Read the citeproc-py 0.13.1 wheel from PyPI: `citeproc/formatter/html.py`, `citeproc/data/locales/`, its metadata | `preformat` escapes with `html.escape`; 63 CSL locales ship, en-US and de-DE among them; requires Python 3.11 or later and `lxml`; BSD licence |
+| citeproc-js's licence, which ruled out formatting in the browser | `npm view citeproc`; its CPAL text | `CPAL-1.0 OR AGPL`; CPAL's Exhibit B requires an attribution notice on every site running it |
 
-Not checked now, for the build to confirm: that citation-js's BibTeX and RIS output for every type
-in `demo/seed/catalogue.json` is accepted by the package's own formats (SC-005), and the trimmed
-bundle's size (SC-007).
+Not checked now, for the build to confirm: that citeproc-py formats every type in
+`demo/seed/catalogue.json` in each of the seven styles (SC-001), and that the BibTeX and RIS this
+feature writes are read back by the package's own formats (SC-005).
