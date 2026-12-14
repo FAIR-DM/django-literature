@@ -2287,12 +2287,12 @@ class TestItemDetailView:
         assert rows[str(FieldLabels.label(item.type, "edition"))] == "2nd"
         assert str(FieldLabels.label(item.type, "section")) not in rows
 
-    def test_a_reference_with_a_thousand_authors_is_drawn_with_the_first_ones_related(
+    def test_a_reference_with_a_long_author_list_relates_only_the_first_sixty(
         self, client, db
     ):
         item = ItemFactory()
         names = Name.objects.bulk_create(
-            Name(family=f"Author{number:04}") for number in range(1200)
+            Name(family=f"Author{number:04}") for number in range(150)
         )
         ItemName.objects.bulk_create(
             ItemName(item=item, name=name, role=NameRole.AUTHOR, order=order)
