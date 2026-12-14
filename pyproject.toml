@@ -153,9 +153,9 @@ classifiers = [
 # are named here because literature.ui imports them directly: the write form's
 # layout is built from django-crispy-forms and django-mvp-forms.
 ui = [
-    "django-mvp (>=0.50.0,<0.51)",
-    "django-mvp-forms (>=0.11.5,<0.12)",
-    "django-mvp-tables (>=0.3.1,<0.4)",
+    "django-mvp (>=0.50.0,<0.53)",
+    "django-mvp-forms (>=0.11.5,<0.13)",
+    "django-mvp-tables (>=0.3.1,<0.5)",
     # literature.ui.mounted builds the catalogue's menu from it directly.
     "django-flex-menus (>=0.4.7,<0.5)",
     "django-crispy-forms (>=2.7,<3)",

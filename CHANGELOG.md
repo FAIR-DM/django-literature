@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- django-mvp 0.52, django-mvp-forms 0.12 and django-mvp-tables 0.4 are allowed.
 - **Breaking:** the catalogue table needs your project's own stylesheet. django-mvp-tables 0.3.1 puts its table rules into the stylesheet `python manage.py mvp_tailwind build` writes, and no longer ships a file of its own, so a page that loads only django-mvp's prebuilt stylesheet draws the table unstyled. The installation guide's step 5 and the demo show the setup.
 - Requires django-mvp 0.50 (`>=0.50.0,<0.51`), django-mvp-forms 0.11.5 (`>=0.11.5,<0.12`), django-mvp-tables 0.3.1 (`>=0.3.1,<0.4`), and django-flex-menus 0.4.7 (`>=0.4.7,<0.5`), which the catalogue's menu imports directly.
 - The catalogue table shows the title first. The item type is a coloured badge with an icon, one colour for each kind of reference (articles, books, reports and theses, data and software, web, media, legal and standards), and the container title column is headed "Published in".
