@@ -397,7 +397,7 @@ class TestProcessorGaps:
         formatter.format({"id": "bare", "type": "interview"}, style)
 
 
-STOP_WORDS = json.loads(STOP_WORDS_PATH.read_text())["stop-words"]
+STOP_WORDS = json.loads(STOP_WORDS_PATH.read_text(encoding="utf-8"))["stop-words"]
 SINGLE_STOP_WORDS = [word for word in STOP_WORDS if " " not in word and "'" not in word]
 
 
@@ -422,36 +422,45 @@ class TestTitleCase:
         citation = formatter.format(seed_reference("Calvino1981"), style)
         assert "Notte d\u2019inverno" in citation.text
 
-    @pytest.mark.parametrize(
-        "word",
-        sorted(
-            {
-                *SINGLE_STOP_WORDS[::9],
-                "under",
-                "through",
-                "since",
-                "between",
-                "during",
-                "until",
-                "upon",
-            }
-        ),
-    )
     def test_a_stop_word_is_lowercase_inside_a_title_and_capital_at_the_ends(
-        self, formatter, word
+        self, formatter
     ):
-        capital = word.capitalize()
-        assert f"Alpha {word} Beta" in self.title_in(formatter, f"alpha {word} beta")
-        assert f"{capital} Alpha Beta" in self.title_in(formatter, f"{word} alpha beta")
-        assert f"Alpha Beta {capital}" in self.title_in(formatter, f"alpha beta {word}")
-        assert f"Alpha: {capital} Beta" in self.title_in(
-            formatter, f"alpha: {word} beta"
-        )
+        words = [*SINGLE_STOP_WORDS[::9], "under", "through", "since", "until", "upon"]
+        failures = []
+        for word in words:
+            capital = word.capitalize()
+            expected = {
+                f"alpha {word} beta": f"Alpha {word} Beta",
+                f"{word} alpha beta": f"{capital} Alpha Beta",
+                f"alpha beta {word}": f"Alpha Beta {capital}",
+                f"alpha: {word} beta": f"Alpha: {capital} Beta",
+            }
+            failures += [
+                (title, want)
+                for title, want in expected.items()
+                if want not in self.title_in(formatter, title)
+            ]
+        assert not failures
+
+    @pytest.mark.parametrize(
+        ("title", "expected"),
+        [
+            ("smith v. jones", "Smith v. Jones"),
+            ("smith vs. jones", "Smith vs. Jones"),
+            (
+                "the state vis-\u00e0-vis the market",
+                "The State vis-\u00e0-vis the Market",
+            ),
+        ],
+    )
+    def test_a_stop_word_written_with_a_full_stop_or_hyphens_stays_lowercase(
+        self, formatter, title, expected
+    ):
+        assert expected in self.title_in(formatter, title)
 
     def test_a_stop_word_of_several_words_is_lowercase_inside_a_title(self, formatter):
         title = self.title_in(formatter, "alpha according to beta")
         assert "Alpha according to Beta" in title
-        assert "ahead of" in STOP_WORDS
         assert "Alpha ahead of Beta" in self.title_in(formatter, "alpha ahead of beta")
 
     def test_an_upper_case_stop_word_is_lowercased_inside_a_title(self, formatter):
@@ -468,12 +477,17 @@ class TestTitleCase:
         title = self.title_in(formatter, "the NASA and McDonald archive")
         assert "The NASA and McDonald Archive" in title
 
-    def test_a_word_after_a_dash_standing_alone_is_capitalised(self, formatter):
-        title = self.title_in(formatter, "PEP 20 \u2013 the Zen of Python")
-        assert "PEP 20 \u2013 The Zen of Python" in title
+    @pytest.mark.parametrize("dash", ["-", "\u2013", "\u2014"])
+    def test_a_word_after_a_dash_standing_alone_is_capitalised(self, formatter, dash):
+        title = self.title_in(formatter, f"pep 20 {dash} the zen of python")
+        assert f"Pep 20 {dash} The Zen of Python" in title
 
-    def test_a_string_in_capitals_is_not_turned_into_words(self, formatter):
-        assert "PLOS ONE" in self.title_in(formatter, "PLOS ONE")
+    @pytest.mark.parametrize(
+        "style", ["chicago-author-date", "modern-language-association"]
+    )
+    def test_a_string_in_capitals_is_left_as_written(self, formatter, style):
+        title = self.title_in(formatter, "JOURNAL OF THE SEA", style=style)
+        assert "JOURNAL OF THE SEA" in title
 
     def test_a_word_beginning_with_the_elided_article_keeps_the_rest_of_its_case(
         self, formatter

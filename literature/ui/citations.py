@@ -126,120 +126,150 @@ class StyleName(Name):
         return " ".join(words)
 
 
-@functools.cache
-def stop_words():
-    """Return the CSL stop words as ``(single words, runs of words, elided)``.
-
-    Returns:
-        The one-word entries as a set, the entries of several words as tuples of
-        words (longest first), and the elided prefixes such as ``d'``.
-    """
-    entries = json.loads(STOP_WORDS_PATH.read_text())["stop-words"]
-    elided = tuple(entry for entry in entries if entry.endswith("'"))
-    singles = {entry for entry in entries if " " not in entry and entry not in elided}
-    runs = sorted(
-        (tuple(entry.split()) for entry in entries if " " in entry),
-        key=len,
-        reverse=True,
-    )
-    return singles, runs, elided
-
-
-def bare(word):
-    """Return a word lowercased, without the punctuation around it.
-
-    Args:
-        word: A word of a title.
-
-    Returns:
-        The word as it is matched against the stop words.
-    """
-    return str(word).strip(EDGE_MARKS).lower().replace("\u2019", "'")
-
-
-def elision(word):
-    """Return how many characters of *word* an elided prefix takes, or 0.
-
-    Args:
-        word: A word of the title, such as ``d'inverno``.
-
-    Returns:
-        The length of the leading punctuation plus the prefix, so that the rest of
-        the word starts there, or 0 when the word has no elided prefix.
-    """
-    text = bare(word)
-    for prefix in stop_words()[2]:
-        if text.startswith(prefix) and len(text) > len(prefix):
-            return len(str(word)) - len(str(word).lstrip(EDGE_MARKS)) + len(prefix)
-    return 0
-
-
-def stopped(parts):
-    """Return which of *parts*, the words of a title, are stop words.
-
-    Args:
-        parts: The words of the title, hyphenated words already split.
-
-    Returns:
-        A list of booleans, one for each part.
-    """
-    singles, runs, _ = stop_words()
-    lowered = [bare(part) for part in parts]
-    flags = [
-        word in singles or elision(part) > 0
-        for word, part in zip(lowered, parts, strict=True)
-    ]
-    for index in range(len(parts)):
-        for run in runs:
-            if tuple(lowered[index : index + len(run)]) == run:
-                flags[index : index + len(run)] = [True] * len(run)
-    return flags
-
-
-def title_case(text):
-    """Return *text* in title case as CSL 1.0.2 defines it for English.
+class TitleCase:
+    """Title case as CSL 1.0.2 defines it for English.
 
     The first letter of each lowercase word is capitalised, and a word in mixed or
     upper case is left as written. The specification also lowercases the rest of a
     string in capitals, which would turn a journal's acronym into a word, so a
-    string in capitals is left as the processor leaves it. Stop words are
-    lowercased unless they are the first or last word, follow a colon, or follow a
-    dash standing alone. The parts of a hyphenated word count as words of their
-    own, but a hyphenated word always begins with a capital, as in "In-Situ".
+    string in capitals is returned unchanged. Stop words are lowercased unless they
+    are the first or last word, follow a colon, or follow a hyphen or dash standing
+    alone. The parts of a hyphenated word count as words of their own, but a
+    hyphenated word always begins with a capital, as in "In-Situ", unless the whole
+    word is a stop word such as "vis-à-vis".
 
     Args:
-        text: The processor's string for the field, which may hold marked-up pieces.
-
-    Returns:
-        The string in title case.
+        entries: The stop words of the specification's list.
     """
-    words = [
-        [word.__class__(part) for part in str(word).split("-")] for word in text.words()
-    ]
-    parts = [part for word in words for part in word]
-    flags = stopped(parts)
-    output = []
-    index = 0
-    for word in words:
-        pieces = []
-        for position, part in enumerate(word):
-            capital = (
-                (position == 0 and len(word) > 1)
-                or index in (0, len(parts) - 1)
-                or str(parts[index - 1]).endswith(":")
-                or str(parts[index - 1]) in DASHES
-            )
-            cut = elision(part)
-            if flags[index] and not capital:
-                part = part.__class__(str(part)[:cut].lower() + str(part)[cut:])
-                part = part if cut else part.soft_lower()
-            else:
-                if part.islower():
+
+    def __init__(self, entries):
+        self.elided = tuple(entry for entry in entries if entry.endswith("'"))
+        self.singles = {
+            entry for entry in entries if " " not in entry and entry not in self.elided
+        }
+        self.runs = sorted(
+            (tuple(entry.split()) for entry in entries if " " in entry),
+            key=len,
+            reverse=True,
+        )
+
+    @classmethod
+    @functools.cache
+    def shipped(cls):
+        """Return the title case of the stop words shipped beside the styles."""
+        entries = json.loads(STOP_WORDS_PATH.read_text(encoding="utf-8"))
+        return cls(entries["stop-words"])
+
+    @staticmethod
+    def bare(word, keep=""):
+        """Return a word lowercased, without the punctuation around it.
+
+        Args:
+            word: A word of a title.
+            keep: Marks of the edge punctuation to leave in place.
+
+        Returns:
+            The word as it is matched against the stop words.
+        """
+        marks = "".join(mark for mark in EDGE_MARKS if mark not in keep)
+        return str(word).strip(marks).lower().replace("\u2019", "'")
+
+    def listed(self, word):
+        """Return whether a whole word is one stop word, as written.
+
+        Args:
+            word: A word of the title, hyphenated words not yet split.
+
+        Returns:
+            True when the word, with or without its full stop, is on the list.
+        """
+        return (
+            self.bare(word) in self.singles or self.bare(word, keep=".") in self.singles
+        )
+
+    def elision(self, word):
+        """Return how many characters of *word* an elided prefix takes, or 0.
+
+        Args:
+            word: A word of the title, such as ``d'inverno``.
+
+        Returns:
+            The length of the leading punctuation plus the prefix, so that the rest
+            of the word starts there, or 0 when the word has no elided prefix.
+        """
+        text = self.bare(word)
+        for prefix in self.elided:
+            if text.startswith(prefix) and len(text) > len(prefix):
+                return len(str(word)) - len(str(word).lstrip(EDGE_MARKS)) + len(prefix)
+        return 0
+
+    def stopped(self, parts):
+        """Return which of *parts*, the words of a title, are stop words.
+
+        Args:
+            parts: The words of the title, hyphenated words already split.
+
+        Returns:
+            A list of booleans, one for each part.
+        """
+        lowered = [self.bare(part) for part in parts]
+        flags = [self.listed(part) or self.elision(part) > 0 for part in parts]
+        for index in range(len(parts)):
+            for run in self.runs:
+                if tuple(lowered[index : index + len(run)]) == run:
+                    flags[index : index + len(run)] = [True] * len(run)
+        return flags
+
+    def split(self, word):
+        """Return the parts of a word that count as words of their own.
+
+        Args:
+            word: A word of the title.
+
+        Returns:
+            The word on its own when it is a dash or hyphen standing alone or a stop
+            word that holds hyphens, and otherwise one part for each hyphenated piece.
+        """
+        if str(word) in DASHES or self.listed(word):
+            return [word]
+        return [word.__class__(part) for part in str(word).split("-")]
+
+    def apply(self, text):
+        """Return *text* in title case.
+
+        Args:
+            text: The processor's string for the field, which may hold marked-up
+                pieces.
+
+        Returns:
+            The string in title case, or unchanged when it is written in capitals.
+        """
+        if str(text).isupper():
+            return text
+        words = [self.split(word) for word in text.words()]
+        parts = [part for word in words for part in word]
+        flags = self.stopped(parts)
+        output = []
+        index = 0
+        for word in words:
+            pieces = []
+            for position, part in enumerate(word):
+                capital = (
+                    (position == 0 and len(word) > 1)
+                    or index in (0, len(parts) - 1)
+                    or str(parts[index - 1]).endswith(":")
+                    or str(parts[index - 1]) in DASHES
+                )
+                cut = self.elision(part)
+                if flags[index] and not capital:
+                    part = part.__class__(str(part)[:cut].lower() + str(part)[cut:])
+                    part = part if cut else part.soft_lower()
+                elif part.islower():
                     part = part.capitalize_first()
-            pieces.append(str(part))
-            index += 1
-        output.append(word[0].__class__("-".join(pieces)))
-    return " ".join(output)
+                pieces.append(str(part))
+                index += 1
+            output.append(word[0].__class__("-".join(pieces)))
+        return " ".join(output)
 
 
 class StyleText(Text):
@@ -260,7 +290,7 @@ class StyleText(Text):
             The text in the case the element asks for.
         """
         if self.get("text-case") == "title" and language == "en":
-            return title_case(text)
+            return TitleCase.shipped().apply(text)
         return super().case(text, language)
 
     def process(self, item, context=None, **kwargs):

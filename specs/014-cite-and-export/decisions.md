@@ -265,6 +265,14 @@ citeproc-py or to the CSL JSON the converter gives.
   word, so Chicago and MLA wrote "Rocks Under In-situ Conditions" and "Notte D'inverno". The formatter's
   own `cs:text` applies the specification's stop words (`stop-words.json`, shipped beside the styles, with
   entries of several words and the elided `d'`) and capitalises each part of a hyphenated word.
+- a string written wholly in capitals is returned as written, where the specification would lowercase
+  its stop words. Journal names and acronyms arrive in capitals in imported metadata, and citeproc-py
+  has always left them alone. This departs from the specification on purpose;
+- a hyphen standing alone between spaces counts like a colon or a dash, so the next word is
+  capitalised ("PEP 20 - The Zen"). Plain text often writes a dash that way. This departs from the
+  specification on purpose;
+- a word that opens with a quotation mark is not capitalised (`"rocks"` stays as it is), as
+  citeproc-py does, and is left so.
 
 The elements are the formatter's own subclasses of the processor's, installed in the class lookup of
 the parse the formatter makes for itself. The installed package and the shipped `.csl` files are
