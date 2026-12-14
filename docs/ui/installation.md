@@ -169,7 +169,7 @@ uv run python manage.py runserver
 `seed_demo` loads a small catalogue of real references, and the site is served at
 `http://127.0.0.1:8000/catalogue/`. Browsing needs no account. To add, edit, remove or import
 references, sign in at `http://127.0.0.1:8000/account/login/` as `editor.user` with the password
-`password`. `regular.user` (no permissions), `staff.user` and `super.user` share that password. `demo/seed/import-sample.bib` is there to import.
+`password`. `regular.user` (no permissions), `staff.user` and `super.user` share that password. `demo/seed/import-sample.bib` is there to import, and `demo/seed/batch-import-sample.bib` holds a longer file with entries the demo catalogue already has.
 
 `seed_demo` clears the catalogue before loading, so running it again returns the demo to the same
 state. The demo is not a production configuration: `DEBUG` is on and its secret key is committed.
