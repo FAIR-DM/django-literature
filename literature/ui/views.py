@@ -37,16 +37,15 @@ from literature.choices import ItemType, NameRole
 from literature.converters import to_csl_json
 from literature.importers import get_format
 from literature.models import Item, ItemName, Name
+from literature.ui import kinds
 from literature.ui.citations import STYLES, CitationFormatter
 from literature.ui.contributors import (
-    contributor_groups,
     name_text,
     spelling_q,
     stored_contributor_names,
 )
 from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import TYPE_DATE_SLOTS, TYPE_ROLES, FieldGroups
-from literature.ui.fields import field_sections
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
 from literature.ui.formlayout import DATE_SLOTS, date_field_name
 from literature.ui.forms import (
@@ -62,19 +61,16 @@ from literature.ui.importing import (
     read_entries,
 )
 from literature.ui.inlines import CONTRIBUTOR_INLINES, IdentifierInline
-from literature.ui.links import web_url
 from literature.ui.picker import item_label
 from literature.ui.preferences import CitationPreferences
+from literature.ui.reference_page import ReferencePage
 from literature.ui.scopes import (
     JOURNAL,
-    JOURNAL_TYPES,
-    PUBLISHER,
     facet_url,
     scope_summary,
 )
 from literature.ui.staging import StagedUpload
 from literature.ui.tables import ItemTable
-from literature.utils import doi_url
 
 #: The most references one search answers with.
 SEARCH_LIMIT = 20
@@ -749,46 +745,16 @@ class ItemDetailView(MVPDetailView):
         return self.object.title or self.object.citation_key
 
     def get_context_data(self, **kwargs):
-        """Add field sections, grouped contributors and linkable identifiers."""
+        """Add the worked-out parts of the page and the citation the bar arrives with."""
         context = super().get_context_data(**kwargs)
         item = self.object
-        context["field_sections"] = field_sections(item)
+        user = self.request.user
+        context["reference"] = ReferencePage(item)
         context["year"] = item.year
-        from literature.ui import kinds
-
         context["type_variant"] = kinds.variant(item.type)
         context["type_icon"] = kinds.icon(item.type)
-
-        groups = contributor_groups(item)
-        context["byline"] = groups[0] if groups else None
-        context["other_contributors"] = groups[1:]
-
-        numbering = []
-        if item.volume:
-            numbering.append(_("vol. %(volume)s") % {"volume": item.volume})
-        if item.issue:
-            numbering.append(_("no. %(issue)s") % {"issue": item.issue})
-        if item.page:
-            numbering.append(_("pp. %(page)s") % {"page": item.page})
-        context["numbering"] = ", ".join(str(part) for part in numbering)
-        context["publisher"] = ", ".join(
-            value for value in (item.publisher, item.publisher_place) if value
-        )
-        # The journal and the publisher open the pages that list everything they hold.
-        if item.container_title and item.type in JOURNAL_TYPES:
-            context["journal_url"] = JOURNAL.url(item.container_title)
-        if item.publisher:
-            context["publisher_url"] = PUBLISHER.url(item.publisher)
-
-        # Decided here against a scheme allowlist: a template can only test that a value
-        # looks like a URL, and ``javascript://x`` passes.
-        identifiers = list(item.item_identifiers.all())
-        for identifier in identifiers:
-            identifier.href = web_url(identifier.value)
-            if identifier.href is None and identifier.type == "DOI":
-                identifier.href = doi_url(identifier.value)
-        context["identifiers"] = identifiers
-
+        context["can_edit"] = user.has_perm(CHANGE_PERMISSION)
+        context["can_delete"] = user.has_perm(DELETE_PERMISSION)
         style = CitationPreferences.style_for(self.request.user)
         context["style"] = style
         context["styles"] = STYLES

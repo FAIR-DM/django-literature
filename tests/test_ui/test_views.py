@@ -26,8 +26,9 @@ from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.converters import from_csl_json, to_csl_json
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
 from literature.ui.citations import STYLES, CitationFormatter
+from literature.ui.contributors import name_text
 from literature.ui.exports import ItemExport
-from literature.ui.fieldgroups import FieldGroups
+from literature.ui.fieldgroups import FieldGroups, FieldLabels
 from literature.ui.formlayout import SECTION_ORDER
 from literature.ui.staging import StagedUpload
 from literature.ui.views import SEARCH_LIMIT
@@ -2698,15 +2699,15 @@ class TestItemUpdateView:
 
 class TestItemDetailView:
     def test_carried_fields_appear_and_absent_fields_do_not(self, client, db):
-        item = ItemFactory(title="Full Record", volume="12", issue="")
+        item = ItemFactory(title="Full Record", edition="2nd", section="")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         rows = {
             str(label): value
-            for section in response.context["field_sections"]
+            for section in response.context["reference"].detail_sections
             for label, value in section["rows"]
         }
-        assert rows[str(item._meta.get_field("volume").verbose_name)] == "12"
-        assert str(item._meta.get_field("issue").verbose_name) not in rows
+        assert rows[str(FieldLabels.label(item.type, "edition"))] == "2nd"
+        assert str(FieldLabels.label(item.type, "section")) not in rows
 
     def test_the_page_is_titled_with_the_full_title(self, client, db):
         # str(item) cuts a title at 80 characters for lists; the page about
@@ -2727,7 +2728,7 @@ class TestItemDetailView:
             container_title="A Journal", volume="27", issue="3", page="379-423"
         )
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
-        assert response.context["numbering"] == "vol. 27, no. 3, pp. 379-423"
+        assert response.context["reference"].numbering == "Vol. 27, no. 3, pp. 379-423"
 
     def test_contributors_grouped_by_role_and_in_stored_order(self, client, db):
         item = ItemFactory()
@@ -2737,9 +2738,9 @@ class TestItemDetailView:
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         content = response.content.decode()
         assert (
-            content.index(str(first_author.name))
-            < content.index(str(second_author.name))
-            < content.index(str(editor.name))
+            content.index(name_text(first_author.name))
+            < content.index(name_text(second_author.name))
+            < content.index(name_text(editor.name))
         )
 
     def test_item_type_reads_as_its_label_not_its_stored_slug(self, client, db):
@@ -2858,6 +2859,34 @@ class TestItemDetailView:
         content = response.content.decode()
         delete_url = reverse("literature:item-delete", kwargs={"pk": item.pk})
         assert f'href="{delete_url}"' in content
+
+    def test_a_reader_is_offered_no_editing_and_no_completion_prompt(
+        self, reader_client, db
+    ):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        response = reader_client.get(item.get_absolute_url())
+        content = response.content.decode()
+        assert "data-literature-edit" not in content
+        assert "data-literature-delete" not in content
+        assert "data-literature-complete-record" not in content
+
+    def test_an_editor_is_offered_what_the_record_lacks_each_opening_the_editor(
+        self, client, db
+    ):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        content = client.get(item.get_absolute_url()).content.decode()
+        update_url = reverse("literature:item-update", kwargs={"pk": item.pk})
+        assert "data-literature-complete-record" in content
+        assert f'href="{update_url}#identifier-DOI"' in content
+
+    def test_read_online_opens_the_reference_where_its_identifier_leads(
+        self, client, db
+    ):
+        item = ItemFactory()
+        ItemIdentifierFactory(item=item, type="DOI", value="10.1000/xyz123")
+        content = client.get(item.get_absolute_url()).content.decode()
+        assert 'href="https://doi.org/10.1000/xyz123"' in content
+        assert "data-literature-read-online" in content
 
 
 class TestItemDeleteView:
@@ -4187,3 +4216,76 @@ class TestTheExportList:
             ItemExport.kinds()
         )
         assert all(element[1].get("data-downloaded") for element in links)
+
+
+def user_holding(*codenames):
+    """Return a client signed in as a user holding only the named item permissions."""
+    user = UserFactory()
+    user.user_permissions.set(
+        Permission.objects.filter(
+            content_type__app_label="literature", codename__in=codenames
+        )
+    )
+    user_client = Client()
+    user_client.force_login(user)
+    return user_client
+
+
+class TestItemNameSuggestionsView:
+    url = "literature:item-name-suggestions"
+
+    def suggest(self, client, text):
+        response = client.get(reverse(self.url), {"q": text})
+        assert response.status_code == 200
+        return response.json()["names"]
+
+    def test_answers_the_spellings_that_start_with_the_text_in_any_case(self, client):
+        NameFactory(family="Doe", given="Jane")
+        NameFactory(family="Dolan", given="")
+        NameFactory(family="Roe", given="Jan")
+        assert self.suggest(client, "DO") == ["Doe, Jane", "Dolan"]
+
+    def test_matches_the_start_of_the_name_and_not_the_middle(self, client):
+        NameFactory(family="Doe")
+        assert self.suggest(client, "oe") == []
+
+    def test_matches_an_organisation_by_its_name(self, client):
+        NameFactory(family="", given="", literal="UNESCO")
+        assert self.suggest(client, "une") == ["UNESCO"]
+
+    def test_answers_each_spelling_once_however_many_records_share_it(self, client):
+        NameFactory.create_batch(3, family="Doe", given="Jane")
+        assert self.suggest(client, "doe") == ["Doe, Jane"]
+
+    def test_answers_at_most_ten_in_order(self, client):
+        for number in range(12):
+            NameFactory(family=f"Smith{number:02}", given="")
+        names = self.suggest(client, "smith")
+        assert names == [f"Smith{number:02}" for number in range(10)]
+
+    def test_answers_nothing_for_no_text(self, client):
+        NameFactory()
+        assert self.suggest(client, "") == []
+
+    def test_reads_a_wildcard_as_text(self, client):
+        NameFactory(family="Doe")
+        assert self.suggest(client, "%") == []
+
+    def test_answers_spelling_only_and_never_a_record_id(self, client):
+        NameFactory(family="Doe", given="Jane")
+        body = client.get(reverse(self.url), {"q": "doe"}).json()
+        assert body == {"names": ["Doe, Jane"]}
+
+    @pytest.mark.parametrize("permission", ["add_item", "change_item"])
+    def test_answers_a_user_who_may_add_or_may_change(self, db, permission):
+        assert self.suggest(user_holding(permission), "x") == []
+
+    def test_sends_a_visitor_who_is_not_signed_in_to_sign_in(
+        self, anonymous_client, settings
+    ):
+        response = anonymous_client.get(reverse(self.url), {"q": "x"})
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    def test_refuses_a_user_who_may_neither_add_nor_change(self, reader_client):
+        assert reader_client.get(reverse(self.url), {"q": "x"}).status_code == 403
