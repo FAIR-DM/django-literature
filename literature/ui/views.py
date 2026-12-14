@@ -366,7 +366,7 @@ class EditorMixin:
             return None
         messages.success(
             self.request,
-            _("Reference updated.") if item else _("Reference added to the catalogue."),
+            _("Saved.") if item else _("Added to the catalogue."),
         )
         if sends_json:
             return JsonResponse(

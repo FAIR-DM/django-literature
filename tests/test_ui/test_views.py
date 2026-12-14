@@ -1522,6 +1522,16 @@ class TestItemCreateView:
         assert response.status_code == 302
         assert response.url == Item.objects.get().get_absolute_url()
 
+    def test_the_page_a_saved_reference_lands_on_carries_the_success_message(
+        self, client
+    ):
+        answer = post_state(client, self.url, editor_state()).json()
+        landed = client.get(answer["url"])
+        assert [message.level for message in landed.context["messages"]] == [
+            messages.SUCCESS
+        ]
+        assert 'id="mvp-messages"' in landed.content.decode()
+
     def test_either_way_of_posting_leaves_one_success_message(self, client):
         post_state_field(client, self.url, editor_state())
         post_state(client, self.url, editor_state() | {"citation_key": "Second"})
