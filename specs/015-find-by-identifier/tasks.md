@@ -214,3 +214,11 @@ the story that introduces each name.
   applied. Save to keep them." Tests for what a test can say (the dialog is named, opening leaves the window's scroll
   where it was, Close and Apply are inside the viewport at 390 and 1280 px, the rows carry no group headings);
   nothing about wording of the rows or widths.
+
+### Group 13 — The check button and the dialog's height
+
+- [ ] T024 [US2] — "Check against the DOI" sits in the heading row of the "Links and identifiers" section, beside its
+  heading, as on the approved edit page and as the specification says ("when the editor looks at the identifiers
+  section"); the empty slot in the page header is removed. The dialog is as tall as the approved one (695 px at 1400
+  wide, 715 px at 390). Tests: the button is in the identifiers section on the edit page and on neither the add page nor
+  a form without a DOI; the dialog's height is measured at the browser pass, not asserted.
