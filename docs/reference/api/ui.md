@@ -659,3 +659,14 @@ as text, naming when to try again.
 - The steps of `look_up`: `over_limit(user)` counts the lookup and returns the seconds until the
   count restarts when the limit is passed, `answer_key(item)` names the cache key, `ask(item)` answers
   from the cache or the source, and `read_entry(item)` reads a paste. `Outcome` is `Found | Missed`.
+
+## `literature.ui.refill`
+
+These names are not a public interface; they are listed so every name the package defines has a page.
+
+`differences(form_state, found_state)` compares the form as the editor holds it with the record the
+DOI registry holds and returns one `Row` for each place they differ: the type, a field, a date, an
+identifier type or a role's contributor list. Only a value the registry holds is compared, so no row
+offers to empty a field. A row is ticked when the form's value is empty. `Differences` is the list the
+function builds, and `RefillView` serves it as JSON to the editor's "Check against the DOI" action for
+a user who may change references. It stores nothing.
