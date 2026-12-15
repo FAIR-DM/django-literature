@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from literature.ui.lookup import fetch
+from tests.factories import UserFactory
 
 LOOKUP_DATA = Path(__file__).resolve().parents[2] / "data" / "lookup"
 
@@ -206,3 +207,9 @@ def registry(monkeypatch):
     fake = FakeRegistry()
     monkeypatch.setattr(fetch, "fetch", fake)
     return fake
+
+
+@pytest.fixture
+def other_user(db):
+    """Return a second saved user."""
+    return UserFactory(username="other.user")

@@ -617,3 +617,26 @@ and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds
   an entry that cannot be read is its `Reason` in that place, and a comment or header block is left
   out. A format removed from `LITERATURE["BIB_FORMATS"]` is `FORMAT_UNREAD`, and a paste in which
   nothing can be read is `ENTRY_UNREADABLE`.
+
+## `literature.ui.lookup`, `service`
+
+The package gives two entry points and is not a public interface: `look_up(line, user)` and
+`split_paste(text)`, which is the function in `recognise`.
+
+`look_up` answers one line for a signed-in user with a list of outcomes. A `Found` holds `source`, a
+short phrase naming what was asked (`DOI 10.1093/gji/ggz376`), and `csl`, the cleaned record. A
+`Missed` holds a `reason` and, for the limit, `retry_after` in seconds; its `sentence()` is the reason
+as text, naming when to try again.
+
+- A pasted entry is read locally, one outcome per entry, and is never counted.
+- A line that is not something to look up is `NOT_LOOKUPABLE`, asks nobody and is not counted.
+- Any other line is counted against the user in a fixed window of `LOOKUP_LIMIT_PERIOD` seconds,
+  kept in the cache under `literature-lookup-count:<user pk>:<window>` with `get` and `set`. Past
+  `LOOKUP_LIMIT` the outcome is `LIMIT_REACHED` and no source is asked. The dummy cache keeps no
+  count, so under it a lookup is never limited.
+- The count comes before the cache, so an answer taken from the cache still counts.
+- An answer is kept for a day under `literature-lookup:<kind>:<digest of the value>`, a DOI lower-cased
+  first, so two users and two spellings of a DOI share it. A record and a registry's "no such record"
+  are kept. A timeout, an unreachable service, a page that could not be opened and an answer with no
+  citation data are not, so the next ask goes out again.
+- `now` is the clock the window reads; `READERS` maps each kind to its function in `sources`.
