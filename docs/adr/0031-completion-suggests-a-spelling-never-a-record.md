@@ -1,6 +1,6 @@
 # ADR 0031 — Completion suggests a spelling, never a record
 
-**Status:** accepted
+**Status:** accepted; the mechanism, a `<datalist>`, is superseded by [ADR 0041](0041-the-editor-posts-the-whole-reference-as-one-value.md), which suggests spellings from a request and keeps this rule
 
 ## Decision
 

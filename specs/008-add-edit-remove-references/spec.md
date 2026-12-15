@@ -8,7 +8,7 @@
 
 **Serves**: G4 (a full front end as an opt-in app built on django-mvp) · Roadmap R6 · Issue #47
 
-**Input**: Browsing is only half of what a reference catalogue is for. Someone using the interface should be able to enter a new reference, correct one that is wrong, and remove one that does not belong, without dropping into a shell or writing code against the models. This covers the reference itself. Its contributors, dates and identifiers are a separate piece of work.
+**Input**: Browsing is only half of what a reference catalogue is for. Someone using the interface should be able to enter a new reference, correct one that is wrong, and remove one that does not belong, without dropping into a shell or writing code against the models. The reference is entered and corrected on one page that also carries its contributors, dates and identifiers, so one save writes the whole record; the rules for those three are in FS-012.
 
 ## Clarifications
 
@@ -24,18 +24,18 @@ Resolved from the intake session's context rather than escalated. Fuller rationa
 
 - Q: An item carries two JSON fields, `categories` and `custom`, which exist to round-trip data the conversion boundary owns. Do they appear on the form? → A: No, and editing a reference must leave them exactly as they were. They hold content whose shape the person editing has no way to reason about, and a text box containing raw JSON is a way to lose data rather than a way to edit it. Preserving them untouched is a requirement, not a side effect of leaving them off the form.
 - Q: What happens when someone edits a reference and changes its item type, and fields already holding values no longer apply to the new type? → A: The values stay and remain visible. Type scoping decides what is offered on a blank form, never what is kept. A change of type that silently discarded stored bibliographic content would be exactly the failure Article XI exists to prevent, and the person is better placed than the software to decide whether a now-off-type value is wrong.
-- Q: Is a reference valid with nothing but an item type and a citation key? → A: Yes. Contributors, dates and identifiers belong to #48, so a reference created here necessarily has none until that lands, and the catalogue and reference pages already render an item whose related collections are empty. Requiring more would make the feature undeliverable on its own.
+- Q: Is a reference valid with nothing but an item type and a citation key? → A: Yes. Contributors, dates and identifiers are optional, and the catalogue and reference pages render an item whose related collections are empty. Requiring more would make a reference with only its type and key impossible to record.
 - Q: Where does each flow start, and where does it end? → A: Adding starts from the catalogue page and ends on the new reference's own page. Correcting and removing start from the reference's page; correcting ends there too, and removing ends back at the catalogue.
 - Q: Can several references be removed at once? → A: No. Removal acts on one reference, behind a confirmation that names it. Selecting many rows and acting on them together is a different interaction with a different failure mode, and no issue in R6 asks for it.
 - Q: Removing a reference cascades to its contributor links, dates and identifiers. What happens to the contributor records themselves? → A: They survive. A `Name` is shared across items and role-neutral, so deleting the reference removes that item's claim on the contributor and never the contributor. A contributor left credited on nothing keeps their own page, which then lists nothing.
 - Q: Where does the mapping from item type to applicable fields come from? → A: The package authors and owns it, because nothing publishes one. CSL 1.0.2 treats item type and variable set as orthogonal: `csl-data.json` declares all 103 properties flat with no conditional on `type`, so any variable validates on any type; the specification lists variables by data category rather than by type, and uses type only to drive conditionals inside citation styles; neither reference processor carries a table. The nearest published mapping is Zotero's schema, which is machine-readable and maintained but covers 32 of the 45 types, omits 29 CSL variables, reverses ambiguously in eleven places, and — decisively — carries no licence at all, so vendoring it would mean redistributing unlicensed material. What makes authoring our own defensible rather than reckless is that the mapping is presentation only: it decides which fields are offered first, never which can be stored, so a debatable entry is a form that asks in a slightly odd order rather than a reference that cannot be recorded. The specification's Appendix III carries advisory prose about types and variables that gives the editorial work a starting point.
-- Q: Does this feature build any form widget or styling of its own? → A: No. FS-006 settled the standing rule that this app writes no custom components and no custom CSS and composes django-mvp's set only. A gap in that set is raised upstream rather than solved locally, and a local bridge, if one is unavoidable, is temporary and comes out when a django-mvp release carries the component.
+- Q: Does this feature build any form widget or styling of its own? → A: The editor is built from components of this package, each self-contained so that swapping one for a django-mvp-forms component later is a small change. A gap in django-mvp's own set is still raised upstream rather than solved locally, and a local bridge is temporary and comes out when a django-mvp release carries the component.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Enter a reference by hand (Priority: P1)
 
-Someone has a reference that no file gave them — a report they were sent, a dataset they are citing, a chapter they read — and wants it in the catalogue. From the catalogue page they start a new reference, choose what kind of thing it is, and get a form carrying the fields that kind of thing actually has rather than every field the model can store. They fill in what they know, save, and land on the new reference's page with what they entered shown back to them. Nothing else in the catalogue changed.
+Someone has a reference that no file gave them — a report they were sent, a dataset they are citing, a chapter they read — and wants it in the catalogue. From the catalogue page they start a new reference, choose what kind of thing it is from tiles for the common types, and get a page carrying the fields that kind of thing actually has rather than every field the model can store. They fill in what they know, save, and land on the new reference's page with what they entered shown back to them. Nothing else in the catalogue changed.
 
 **Why this priority**: It is the first thing the catalogue cannot do at all today. Every reference in a store now arrives through an import file or a shell session, so a person with a single reference in front of them has no way in. Delivered alone it makes the interface a place where a library can start rather than only be looked at.
 
@@ -48,7 +48,10 @@ Someone has a reference that no file gave them — a report they were sent, a da
 3. **Given** a completed form with an item type and a citation key, **When** it is saved, **Then** a reference is stored with exactly the values entered and the reader arrives on its page.
 4. **Given** a form submitted without an item type or without a citation key, **When** it is saved, **Then** the reference is not stored and the form is returned stating which field needs a value.
 5. **Given** a citation key that another stored reference already uses, **When** the form is saved, **Then** the reference is stored with that key unchanged and nothing warns, refuses, or alters it.
-6. **Given** a newly created reference, **When** its page is opened, **Then** it shows no contributors, dates or identifiers, and the page renders without error.
+6. **Given** a newly created reference with no contributors, dates or identifiers filled in, **When** its page is opened, **Then** it shows none of them, and the page renders without error.
+7. **Given** the add page opened with no type, **When** it is shown, **Then** tiles for the common types are offered, and choosing one opens the editor with that type chosen and one empty contributor row.
+8. **Given** the add page opened with a type in its address, **When** it is shown, **Then** the editor opens with that type chosen, and an address naming a type the package does not know shows the tiles instead.
+9. **Given** a reference saved with its citation key left alone, **When** it is saved, **Then** the key is the first author's family name followed by the year of the issued date, such as `Vaswani2017`, until the person types a key of their own, which is then stored exactly as typed.
 
 ---
 
@@ -68,6 +71,7 @@ A reference in the catalogue has a typo in its title, a missing page range, or t
 4. **Given** a reference carrying content in the fields this feature does not put on the form, **When** it is saved through the form, **Then** that content is unchanged.
 5. **Given** a reference with contributors, dates and identifiers, **When** it is corrected and saved, **Then** those related records are unchanged in value, role and order.
 6. **Given** a correction that changes the item type, **When** it is saved, **Then** values already held by fields that do not apply to the new type are retained.
+7. **Given** a reference saved with nothing changed, **When** its stored values are compared before and after, **Then** every value is byte-identical, including text with leading or trailing whitespace.
 
 ---
 
@@ -107,12 +111,34 @@ Someone evaluating the package starts the demo with the documented command and c
 
 ---
 
+### User Story 5 - Work on the whole reference on one page (Priority: P2)
+
+Someone adding or correcting a reference sees all of it at once: what it is, who made it, where and when it appeared, its links and identifiers, its abstract and keywords, and the remaining details folded away. They type, see problems listed above the form with each one taking them to its field, and nothing they typed is lost when something is refused. Leaving with unsaved changes asks first, and Save is one keypress away.
+
+**Why this priority**: The reference is one thing to the person entering it. Splitting it across tabs hid problems on a tab they were not looking at and made a save feel like several.
+
+**Independent Test**: Open the editor on a stored reference, change a field in one section and add a contributor in another, save once, and confirm the reference holds both; then submit it with a field refused and confirm nothing was written and nothing typed was lost.
+
+**Acceptance Scenarios**:
+
+1. **Given** the add or edit page, **When** it is shown, **Then** it has six sections, in this order and with no tabs: what it is, who made it, where and when it appeared, links and identifiers, abstract and keywords, and more details, the last folded and showing a count of the fields filled in.
+2. **Given** a wide screen, **When** the page is shown, **Then** a rail beside the form lists the sections with a tick on each one that has something in it, and holds Save with a marker for unsaved changes, Cancel, and Delete where the person may delete.
+3. **Given** a form with one or more problems, **When** it is saved, **Then** nothing is stored, every problem is listed above the form and each links to its field, and everything typed is still on the page.
+4. **Given** unsaved changes, **When** the person tries to leave the page, **Then** they are asked first; **Given** none, **Then** they leave without being asked.
+5. **Given** the editor, **When** the person presses Ctrl+S, **Then** the reference is saved as if Save had been pressed.
+6. **Given** a reference being typed, **When** the person pauses, **Then** a live citation of it as typed, in their citation style, appears in the preview bar along the foot of the window, or in the rail where the view is set to put it there.
+7. **Given** a view set not to show help text, **When** the page is shown, **Then** the line of help under each field is left out.
+8. **Given** the page, **When** it posts, **Then** the whole reference goes as one value as JSON, and a refused post answers with each problem keyed by the part of the reference it belongs to.
+9. **Given** several parts changed at once, **When** one is refused, **Then** none of the parts is written, and **When** none is refused, **Then** the reference, its contributors, its identifiers and its dates are written together.
+
+---
+
 ### Edge Cases
 
 - A reference is requested for correction or removal by an identifier that matches nothing stored: the interface answers not found rather than erring.
 - A citation key is submitted that duplicates one already stored: stored as given, silently, per the intake session.
 - An item type is changed on correction such that populated fields no longer apply: those values are retained and stay visible, per the clarification scan.
-- A form is submitted with every optional field blank: stored, since an item type and a citation key are the only values a reference requires.
+- A form is submitted with every optional field blank: stored, since an item type and a citation key are the only values a reference requires. An empty contributor row or identifier row is left out rather than refused.
 - The catalogue is emptied by removing its last reference: the catalogue page renders its empty state.
 - A contributor is left credited on nothing after a removal: the contributor record and its page survive.
 - A value is entered that exceeds a field's stored length: the form is returned stating the limit rather than truncating.
@@ -139,7 +165,7 @@ Someone evaluating the package starts the demo with the documented command and c
 - **FR-009**: The interface MUST offer a way to correct a stored reference, reachable from that reference's page.
 - **FR-010**: The correction form MUST be scoped by item type exactly as the creation form is, and MUST additionally show every field the reference already holds a value in, whatever its item type.
 - **FR-011**: Saving a correction MUST change only the fields submitted, and MUST leave every other stored value on the reference unchanged.
-- **FR-012**: Saving a correction MUST leave the reference's contributors, dates and identifiers unchanged in value, role and order.
+- **FR-012**: Saving a correction MUST leave the reference's contributors, dates and identifiers the person did not change unchanged in value, role and order.
 - **FR-013**: Saving a correction MUST preserve the reference's `categories` and `custom` content exactly, and neither MUST appear on the form.
 - **FR-014**: Changing a reference's item type MUST retain values already held by fields that do not apply to the new type.
 - **FR-015**: On successful correction the reader MUST arrive back at the reference's own page.
@@ -156,14 +182,14 @@ Someone evaluating the package starts the demo with the documented command and c
 
 **Scope and posture**
 
-- **FR-023**: This feature MUST cover only the reference's own scalar record. Creating, changing, ordering or removing contributors, dates and identifiers belongs to #48 and MUST NOT be delivered here.
+- **FR-023**: The page MUST carry the reference's contributors, dates and identifiers beside its own scalar record and save them with it in one transaction. What those three accept and how they are written is FS-012's.
 - **FR-024**: Each page this feature adds MUST require the matching model permission: `literature.add_item` to add, `literature.change_item` to edit and `literature.delete_item` to delete. A visitor who is not signed in MUST be sent to sign in, and a signed-in user without the permission MUST be refused. The Add, Edit and Delete actions MUST be offered only to a user holding the permission behind them (ADR-0036).
 - **FR-025**: The core MUST NOT acquire any front-end dependency. Everything here lives in the opt-in front-end app.
-- **FR-026**: This feature MUST NOT introduce custom UI components or custom CSS. Its forms and pages compose django-mvp's existing set, and a gap in that set is raised upstream rather than filled locally.
+- **FR-026**: The editor's parts MUST be self-contained components of this package, so that replacing one with a component from django-mvp-forms is a small change. A gap in django-mvp's own set is raised upstream rather than filled locally.
 - **FR-027**: This feature MUST NOT change the stored data model. No field is added, removed, widened or constrained, and no migration is introduced.
 - **FR-028**: Text search, filtering, choice of ordering, and importing a file through the interface MUST NOT be delivered here. They belong to #49 and #50.
 - **FR-029**: No admin-based management ships with the package, and this feature MUST NOT add any.
-- **FR-030**: Every user-facing string this feature introduces, in Python and in templates, MUST be translatable per Article VIII.
+- **FR-030**: Every user-facing string this feature introduces, in Python and in templates, MUST be translatable per Article VIII. The editor's own wording MUST live in templates or Python and reach its script through the page, never only in the script.
 
 **Demo and guard**
 
@@ -171,11 +197,24 @@ Someone evaluating the package starts the demo with the documented command and c
 - **FR-032**: The check that runs on every change MUST walk each of the three flows against the demo project and assert the catalogue changed as the flow claims.
 - **FR-033**: The demo MUST continue to require no sign-in at any point on its documented path.
 
+**One page**
+
+- **FR-034**: Adding and correcting a reference MUST be one page of six sections, with no tabs, in this order: what it is, who made it, where and when it appeared, links and identifiers, abstract and keywords, and more details. More details is folded and shows a count of the fields filled in.
+- **FR-035**: The page MUST post the whole reference as one value, as JSON, and the view MUST also read the same value from the single form field `state` for a script or a test that posts a form, and MUST check and write all of it or none of it, in one transaction. A refusal MUST answer with each problem keyed by the part of the reference it belongs to.
+- **FR-036**: Problems MUST be listed above the form, each linking to its field, and everything typed MUST stay on the page.
+- **FR-037**: Leaving the page with unsaved changes MUST ask first, and Ctrl+S MUST save.
+- **FR-038**: On a wide screen a rail beside the form MUST list the sections with a tick on each one that has something in it, and hold Save with a marker for unsaved changes, Cancel, and Delete where the person may delete.
+- **FR-039**: Adding MUST start from tiles for the common types: a journal article, a book, a chapter, a conference paper, a report, a thesis, a dataset, software and a web page. A type named in the address (`?type=`) MUST open the editor with that type chosen and one empty contributor row, and any other value MUST show the tiles.
+- **FR-040**: Labels and fields MUST follow the reference type, with a control to show the fields other reference types use. Labels MUST say "type", never "kind".
+- **FR-041**: The citation key MUST be made from the first author's family name and the year of the issued date until the person types one, and one the person types MUST be stored exactly as typed. Keywords MUST be entered as tags and stored as the one string CSL JSON keeps.
+- **FR-042**: A live citation of the reference as it stands MUST be drawn as the person types, in their citation style, in a bar along the foot of the window or in the rail. The view MUST take a `show_help_text` setting for the line of help under each field and a `preview_position` setting for where the citation sits.
+- **FR-043**: A reference that is not saved yet MUST be formattable for the live citation without being stored, by a request that needs the add or the change permission.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Item**: the reference itself. This feature creates, changes and removes it, and touches only its own scalar fields.
-- **ItemName**, **ItemDate**, **ItemIdentifier**: the reference's related records. This feature never creates or changes them; removing a reference removes them with it.
-- **Name**: a contributor, shared across references and role-neutral. This feature never creates, changes or removes one.
+- **ItemName**, **ItemDate**, **ItemIdentifier**: the reference's related records. The editor saves them with the reference; removing a reference removes them with it.
+- **Name**: a contributor, shared across references and role-neutral. The editor creates one for each contributor row and never links a row to a stored one, and never removes one.
 - **Item type**: which of CSL JSON's forty-five kinds a reference is. It selects the fields the form offers and can be changed on correction.
 
 ## Success Criteria *(mandatory)*
@@ -192,10 +231,10 @@ Someone evaluating the package starts the demo with the documented command and c
 ## Assumptions
 
 - **The write pages ask for Django's model permissions** (ADR-0036). A host grants them to users or groups in the usual way, and a host wanting a different rule subclasses the view.
-- **Contributors, dates and identifiers are absent from a reference created here.** They are #48's, so between this feature and that one the interface can create a reference nobody is credited on. The existing pages already render such a reference.
+- **Contributors, dates and identifiers are optional on a reference created here.** A reference nobody is credited on is saved, and the existing pages render it.
 - **Citation-key uniqueness is nobody's problem.** Nothing here checks, warns or rewrites. The import path currently does de-duplicate against the whole store, which contradicts this posture; that is issue #69 and is not a dependency of this work.
 - **The store's existing limits are inherited and not widened.** One identifier per type per item, one date per slot, and partial-date fallbacks apply as they do today.
 - **Type scoping is a presentation decision, never a storage one.** No stored value is ever discarded because the item type says it does not apply.
 - **The type-to-field mapping becomes something the package maintains.** Nothing publishes one that can be used, so this feature authors it and it joins the package's public surface: people will disagree with individual entries and file issues about them. That is the accepted cost of asking a person about the fields their reference actually has, and it is bounded by the mapping having no say over what can be stored.
 - **The demo is extended, not replaced.** FS-007's seeded catalogue, documented command and guard stay as they are and gain these flows, and the guard remains an addition to the test suite rather than a substitute for part of it.
-- **No new runtime dependency is expected.** The form stack the interface already relies on ships with django-mvp, which the front end already requires.
+- **No new runtime dependency is needed.** The editor's script and styles ship with the front end, which already requires django-mvp.

@@ -1,6 +1,6 @@
 # ADR 0032 — A related row is kept by being rendered
 
-**Status:** accepted
+**Status:** superseded by [ADR 0041](0041-the-editor-posts-the-whole-reference-as-one-value.md)
 
 ## Decision
 

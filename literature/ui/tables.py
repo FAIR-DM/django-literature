@@ -43,8 +43,8 @@ class IssuedColumn(tables.TemplateColumn):
     """The issued-date cell.
 
     Picks the ``issued`` slot off the record's prefetched ``item_dates`` and hands
-    it to ``date_value.html``, so the precision-and-range rule lives in that one
-    partial.
+    it to the ``plain_date`` filter, so the precision-and-range rule lives in
+    ``literature.ui.dates``.
     """
 
     def get_context_data(self, record, **kwargs):

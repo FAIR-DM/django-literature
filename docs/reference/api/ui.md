@@ -213,6 +213,31 @@ anyone else it stores nothing. Either way it answers 204. A style outside the se
 400, and a request without a CSRF token is refused. `ItemDetailView` puts the reader's style
 in its context as `style`, with the list of choices as `styles`.
 
+`ItemCreateView` and `ItemUpdateView` serve the editor, one page for adding a reference and for
+correcting one, as described in [Add and edit form](../../ui/add-and-edit-form.md). They share
+`EditorMixin`, which holds the two settings a project changes, `show_help_text` and
+`preview_position`, the context the page reads, and `submit()`, which reads the posted value,
+checks it with `EditorState` and saves it. A post of `application/json` is answered with JSON; a
+post of the form field `state`, which is for scripts and tests since the page's own form has no
+such field, redirects to the saved reference, or draws the page again with the problems. `ItemCreateView` starts from the type tiles, or from the type in `?type=`. Both need
+the permission [below](#permissions).
+
+`ItemCitationDraftView` answers `POST citation/`, route name `literature:item-citation-draft`,
+with the JSON `ItemCitationView` answers for a stored reference, for a reference that is not saved
+yet: the body is `{"style": ..., "csl": {...}}`. It saves nothing, and a style outside the seven or
+a `csl` that is not an object answers 400. `ItemCitationView` and `ItemCitationDraftView` share
+`CitationAnswerView.answer()`, which builds the answer, so the two cannot drift apart.
+
+`ItemNameSuggestionsView` answers `GET names/?q=<text>`, route name
+`literature:item-name-suggestions`, with `{"names": [...]}`: up to `ItemNameSuggestionsView.LIMIT`
+spellings, "Family, Given" or an organisation's name, of the stored names whose family name or name
+starts with the text, ignoring case, each spelling once and in order. An answer is spelling only and
+never carries a record's identifier ([ADR 0031](../../adr/0031-completion-suggests-a-spelling-never-a-record.md)).
+Fewer than `ItemNameSuggestionsView.MIN_CHARACTERS` characters answer an empty list.
+
+`ItemCitationDraftView` and `ItemNameSuggestionsView` use `AddOrChangePermissionMixin`, which admits
+anyone holding the add or the change permission.
+
 `ItemTableView` serves the catalogue as a table and `ItemListView` serves it as cards.
 Either can back the catalogue route, chosen through the
 [`CATALOGUE_VIEW` setting](../settings.md) — see [ADR 0033](../../adr/0033-the-catalogue-view-is-chosen-by-a-setting.md)
@@ -283,6 +308,7 @@ Every view that changes the catalogue uses Django's `PermissionRequiredMixin`, w
 |---|---|---|
 | `ItemCreateView`, and the four import views | `ADD_PERMISSION` | `literature.add_item` |
 | `ItemUpdateView` | `CHANGE_PERMISSION` | `literature.change_item` |
+| `ItemCitationDraftView`, `ItemNameSuggestionsView` | `ADD_PERMISSION` or `CHANGE_PERMISSION` | `literature.add_item` or `literature.change_item` |
 | `ItemDeleteView` | `DELETE_PERMISSION` | `literature.delete_item` |
 
 The list, detail and contributor views check nothing. Their Add, Import, Edit and Delete
@@ -308,31 +334,86 @@ class StaffOnlyDeleteView(ItemDeleteView):
 ```
 
 
-The write pages hand their template `form_problems()`: every error on the form and its sets, in
-page order, each with the id of the field to fix, for the summary drawn above the tabs.
+## `literature.ui.reference_page`, `literature.ui.dates` and `literature.ui.links`
 
-## `literature.ui.fields` and `literature.ui.links`
+The reference page, `ItemDetailView`, puts one `ReferencePage` in its context as `reference`.
+It works out what the page draws from the stored reference, reading what the view already
+prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
 
-The reference page, `ItemDetailView`, reads its content from two small modules, and from
-`Item.year` and `Item.doi_url` on the model.
+- `credits` is a `Credits`: `shown` the first eight authors, `hidden_count` how many more there
+  are, `authors` all of them, and `others` one group per other role, editors first, each
+  headed the way a title page says it ("Edited by", "Translated by"; see
+  `ContributorGroups.TITLE_LABELS`, which a host project may override).
+- `venue` says where it appeared as segments in the order a citation reads, each with a `kind`,
+  its `text` and the `url` of the journal or publisher page where there is one.
+- `identifiers` lists the identifiers DOI first, each with the `href` it leads to or `None`.
+  `open_link` is the one "Read online" opens: the DOI, else a web address, else the first that
+  links. A value is linked only when it is an `http` or `https` address, or a DOI, PubMed id,
+  PubMed Central id or ISBN, which are linked through their resolvers; a value such as
+  `javascript:` is shown as text and never followed.
+- `timeline` lists the dates in the order a work happens, each said by `PlainDate`;
+  `shows_timeline` is true only when there is more than one date to line up.
+- `detail_sections` is the rest of the record under the headings of `DETAIL_SECTIONS`
+  (Publication, Other titles, Original publication, Archive and holding, Legal and Physical),
+  leaving out every section with nothing in it. A value of `None`, an empty string or `False`
+  is not held.
+- `completion` lists what a reference of its type usually holds and this one lacks, each with the
+  `anchor` of the editor control that adds it, and `by_same_authors` and `in_same_journal` list
+  related references. `by_same_authors` matches the first sixty authors (`RELATED_AUTHORS`),
+  which keeps the query small for a reference with hundreds of them.
 
-`field_sections` returns the fields a reference carries, grouped under the same headings
-the edit form uses (see [Add and edit form](../../ui/add-and-edit-form.md#why-the-form-shows-different-fields-for-each-type)), in the same order. Each
-section is a dict of `label` and `rows`, a row being a label and value pair. A field
-holding nothing is left out, and so is a group left with no rows. The four fields the
-page shows in its header, the type, citation key, title and abstract, are never repeated
-in a section.
+`PlainDate(item_date).text()` says one stored date the way a reader does: `4–9 Dec 2017`,
+`Dec 2017`, `2017`, or the text a date was imported as. The `plain_date` template filter of
+`literature_ui` calls it, and the catalogue table's issued column uses it.
 
-`web_url` returns a stored identifier as a link target only when it is an `http` or
-`https` address, so a value such as `javascript:` is shown as text and never followed. A
-DOI stored without its resolver is linked through `literature.utils.doi_url` instead.
+`FieldLabels` in `literature.ui.fieldgroups` gives the label a field carries on a reference of a
+type (a journal article's container is its "Journal", a chapter's its "Book title"), its line of
+help, its placeholder, and the roles the type usually credits, the first being the one a new
+contributor row starts with. A subclass changes the tables it reads.
 
 ```{eval-rst}
-.. automodule:: literature.ui.fields
+.. automodule:: literature.ui.reference_page
    :members:
    :undoc-members: False
 
+.. automodule:: literature.ui.dates
+   :members:
+   :undoc-members: False
+
+.. autoclass:: literature.ui.fieldgroups.FieldLabels
+   :members:
+
 .. automodule:: literature.ui.links
+   :members:
+   :undoc-members: False
+```
+
+## `literature.ui.editor`
+
+A reference as the editor holds it is a `State`, a plain dict.
+
+`EditorState` reads, checks and writes the reference the editor holds, as the plain dict
+[Add and edit form](../../ui/add-and-edit-form.md#how-the-page-saves) describes. `EditorState.empty()`
+is a reference nothing has been written into, `from_item()` a stored one, `from_csl()` a CSL JSON
+record read with the package's own converter and stored nowhere, `from_post()` and `from_value()` a
+posted value, read forgivingly. `validate()` answers every problem keyed by the path the page draws
+it at, and `save()` writes a state `validate()` accepted, in one transaction. `blank_contributor()`
+is an empty contributor row, `make_key()` makes the citation key from the first author and the year,
+and `SCALAR_FIELDS` names the columns the editor sets. `csl_state()` is `EditorState.from_csl()` under
+the name other code imports.
+
+`EditorConfig.build()` returns what the page's script lays any type out by, as data `json_script`
+can draw: the type groups for the type select, each column's label and help, the labels a type reads
+differently, the fields each type leads with, the roles and date slots each type credits, the
+common types, the identifier types (in `IDENTIFIER_ORDER`), the CSL JSON key each column is sent under, `limits` (how many
+characters each text box takes, read from the model's columns) and `identifierPatterns` (the patterns a DOI,
+PMID and PMCID must match, the validators' own, for the page's check as a value is typed). It reads the
+labels and tables of `literature.ui.fieldgroups`; the words the script adds around them come from
+the page's template. `literature.converters.django_field_to_csl_key()` gives a column's CSL JSON
+key.
+
+```{eval-rst}
+.. automodule:: literature.ui.editor
    :members:
    :undoc-members: False
 ```
@@ -344,33 +425,7 @@ DOI stored without its resolver is linked through `literature.utils.doi_url` ins
 resolves the file into entries and the entries into items, never this form. Its format choices are
 read from `available_formats()` when the form is instantiated, not when the class is defined, so a
 format configured after import time still appears. The skip-preview checkbox is unticked by
-default, so a plain submission previews rather than imports. `ItemForm` is the
-one write form every create and update page shares — see the README's "Adding, editing and
-removing a reference" section for what it does. Besides every scalar field of `Item`, it declares one date field per CSL date slot, named by
-`date_field_name()` in the order `DATE_SLOTS` gives, and writes each slot's `ItemDate` when it
-saves. `StoredPartialDateField` shows a stored partial date as the text it saves as.
-`KeywordsField` takes keywords as tags and stores them as the one comma-separated string CSL JSON
-keeps, offering every keyword the catalogue already uses through `keyword_choices()`.
-`ItemIdentifierForm` takes its identifier type through an `OpenChoiceField`, which accepts a type
-outside its choices. `CreatableSelect` and `CreatableSelectMultiple` are the Tom Select controls
-that let a person type a value in beside the choices offered.
-
-## `literature.ui.formlayout`
-
-`ItemFormLayout` builds the write form's crispy layout: the four tabs, the type-scoped sections in
-`SECTION_ORDER`, the dates and the contributor sets. Each section, date slot and role set is shown
-or hidden in the browser by the condition `shown_when()`, `date_shown_when()` or
-`role_shown_when()` writes for it, and `rows_of()` lays a run of fields out in equal columns. `TYPE_CHOICE_GROUPS` sorts the 45 item types
-into the groups the type control offers them in, and `FIELD_LABELS` and `FIELD_HELP` hold the copy
-a person reads in place of the model's own CSL notes. The contributor sets themselves are
-`CONTRIBUTOR_INLINES` in `literature.ui.inlines`, one per role in `ROLE_ORDER`, and which roles each
-type leads with is `TYPE_ROLES` in `literature.ui.fieldgroups`.
-
-```{eval-rst}
-.. automodule:: literature.ui.formlayout
-   :members:
-   :undoc-members: False
-```
+default, so a plain submission previews rather than imports.
 
 `ConfirmImportForm` names nothing the staged file can be found by. The file and the format it
 was staged as are read from the session, never posted back. Its one hidden field names which

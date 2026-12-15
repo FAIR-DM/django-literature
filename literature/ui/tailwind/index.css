@@ -18,7 +18,12 @@
 
 .literature-preview-inner {
   @apply container mx-auto px-4 pt-2;
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* On the editor the content keeps to the form's column: the form and its rail. */
+.literature-preview-editor-column {
+  @apply lg:max-w-[calc(46rem+20rem+2rem)];
 }
 
 .literature-preview-header {
@@ -53,7 +58,7 @@
 }
 
 .literature-preview-citation {
-  @apply text-sm leading-relaxed break-words max-h-36 overflow-y-auto md:text-[0.95rem];
+  @apply text-sm leading-relaxed break-words max-h-36 overflow-y-auto;
 }
 
 .literature-preview-citation i {
@@ -79,4 +84,104 @@
 
 .literature-toast-alert {
   @apply shadow-lg py-2 px-4 text-sm pointer-events-auto;
+}
+
+/* editor */
+
+[x-cloak] {
+  display: none !important;
+}
+
+.literature-editor-card {
+  @apply rounded-box border border-base-300 bg-base-100 p-4 scroll-mt-20 md:p-6;
+}
+
+/* A type tile takes its colour family from --literature-tile, set on the tile. */
+.literature-editor-tile {
+  @apply rounded-box transition-colors;
+}
+
+.literature-editor-tile:hover {
+  border-color: var(--literature-tile);
+  background-color: color-mix(in oklab, var(--literature-tile) 10%, transparent);
+}
+
+.literature-editor-tile:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+.literature-editor-tile-icon {
+  color: var(--literature-tile);
+}
+
+.literature-editor-card-folded {
+  @apply p-0 md:p-0;
+}
+
+.literature-editor-muted {
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+/* Help text a little stronger than the muted hint: a dialog's explanation and the
+   start screen's secondary controls. */
+.literature-editor-quiet {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+/* The contributor drag handle, which stays out of the way until it is wanted. */
+.literature-editor-faint {
+  color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+/* A message that lines up under an identifier's value box, past its kind box. */
+.literature-editor-indent {
+  @apply ps-30;
+}
+
+/* Field widths, in twelfths of the row. The editor's script and templates name the
+   width; the full class names are written here so the stylesheet build finds them. */
+.literature-editor-span-3 {
+  @apply col-span-6 sm:col-span-3;
+}
+
+.literature-editor-span-4 {
+  @apply col-span-12 sm:col-span-4;
+}
+
+.literature-editor-span-5 {
+  @apply col-span-12 sm:col-span-5;
+}
+
+.literature-editor-span-6 {
+  @apply col-span-12 sm:col-span-6;
+}
+
+.literature-editor-span-7 {
+  @apply col-span-12 sm:col-span-7;
+}
+
+.literature-editor-span-8 {
+  @apply col-span-12 sm:col-span-8;
+}
+
+.literature-editor-span-12 {
+  @apply col-span-12;
+}
+
+/* A field the person has just been taken to. */
+.literature-editor-flash {
+  outline: 3px solid var(--color-warning);
+  outline-offset: 2px;
+  transition: outline-color 1.5s;
+}
+
+.literature-editor-savebar-fixed {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  background-color: color-mix(in oklab, var(--color-base-100) 95%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+/* The preview as a card in the editor's rail rather than a bar on the window's foot. */
+.literature-preview-card {
+  @apply flex flex-col gap-2;
 }

@@ -102,7 +102,7 @@ directory. Django finds yours first.
 
 ## Show the citation bar on your own page
 
-Two components draw the bar the catalogue's reference page ends with. Use them on a page of your own
+Three components draw the bar the catalogue's reference pages and its editor end with. Use them on a page of your own
 that shows one reference.
 
 ```html
@@ -130,9 +130,12 @@ that shows one reference.
 | `styles` | The styles to offer, as `(identifier, label)` pairs. |
 | `citation_url` | The address that answers the reference in a style, as JSON, when asked with `?style=`. |
 | `style_url` | The address a chosen style is posted to, to be remembered for a signed-in reader. |
+| `draft` | Set it for a form that draws a reference not yet saved: the bar then waits until the form shows, and draws what the form sends. |
+| `draft_url` | With `draft`, the address the unsaved reference is posted to as `{"style", "csl"}`; it answers as `citation_url` does. The catalogue's is `literature:item-citation-draft`. |
+| `cancel_url`, `save_label` | With `draft`, draw Cancel and Save under the preview on a phone. |
 
-Put it in the page's `app.footer` block so it rests on the bottom edge. `c-literature.toasts` takes no
-attributes and draws the confirmations that copying sends; keep it beside the bar. Both need
+Put it in the page's `app.footer` block so it rests on the bottom edge. Whether it is folded is remembered in the browser. `c-literature.toasts` takes no
+attributes and draws the confirmations that copying sends; keep it beside the bar. `c-literature.preview-card` draws the same preview as a card instead of a bar, for a page that wants it in a side column; the editor does so when its view sets `preview_position = "rail"`, and it takes the same attributes plus `rail`. Both need
 `literature/citation.js` on the page.
 
 To fill the attributes, use the catalogue's own two addresses, `literature:item-citation` and

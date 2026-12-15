@@ -104,9 +104,9 @@ def populated_item(db):
     return item
 
 
-#: The four fields that are on ``Item`` but never on ``ItemForm``, shared
-#: by ``test_fieldgroups.py`` (which checks the field-group partition against
-#: it) and ``test_forms.py`` (which checks ``ItemForm`` itself against it).
+#: The four fields that are on ``Item`` but never in a field group, shared by
+#: ``test_fieldgroups.py`` (which checks the field-group partition against it) and
+#: ``test_editor.py`` (which checks the editor's columns against it).
 #: ``categories`` and ``custom`` are excluded because the form never carries
 #: them; ``created`` and ``modified`` because they are auto-managed
 #: timestamps, not CSL variables.

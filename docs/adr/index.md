@@ -51,4 +51,5 @@ rest of this documentation covers the how.
 0038-an-import-flags-entries-the-catalogue-already-holds
 0039-the-import-page-suggests-the-format-from-the-files-name
 0040-citations-are-formatted-on-the-server-by-citeproc-py
+0041-the-editor-posts-the-whole-reference-as-one-value
 ```

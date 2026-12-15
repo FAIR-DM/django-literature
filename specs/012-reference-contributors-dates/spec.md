@@ -15,7 +15,7 @@
 ### Session 2026-08-25 — intake
 
 - Q: When someone adds a contributor, do they pick from the contributors the catalogue already holds, or does a fresh record get created every time? → A: The field completes from the stored names, and a new record is created every time regardless. Accepting a completion asserts how the name is spelled, never who the person is. A field that bound the reference to a stored record would put an identity judgement in front of someone who is reading a name off a PDF, at the one moment they are least equipped to make it, and they would take the first plausible match without knowing they had decided anything. Nothing in the record can tell two same-named people apart — CSL JSON carries no author identifier — so the interface must not act as though something can. This extends ADR-0009 and ADR-0017 from reading to entry rather than carving an exception out of them. Joining records that do name the same person is a feature in its own right, filed as #112.
-- Q: Are these three edited as part of the reference form, or as their own actions on the reference's page? → A: As part of the form, so one save covers the whole reference and backing out discards the whole edit. Someone entering a book from the copy in front of them has the authors, the year and the ISBN to hand, and a form that takes the title but sends them back for the authors has split one act into two for no reason they can see. Established reference managers often divide a form like this across tabs, which may suit this one later; a single form is the straightforward starting point.
+- Q: Are these three edited as part of the reference form, or as their own actions on the reference's page? → A: As part of one page, so one save covers the whole reference and backing out discards the whole edit. Someone entering a book from the copy in front of them has the authors, the year and the ISBN to hand, and a page that takes the title but sends them back for the authors has split one act into two for no reason they can see. The page is six sections read top to bottom, with no tabs, so a problem is never on a part of the page the person is not looking at.
 - Q: Does the person meet all six CSL date slots, or just the reference's date? → A: Just the reference's date. `issued` is presented plainly, and the other five slots are reachable rather than laid out — the shape FS-008 settled for the scalar fields. Which slots lead is decided by extending the package's existing item-type-to-field mapping to cover them, so a webpage offers `accessed` up front and a book does not. Six labelled boxes would be the model leaking onto the page, which is what this issue objects to.
 - Q: How far does "an identifier that gets rejected should say what is wrong with it" go? → A: As far as there is something to say. ISBN and ISSN carry a check digit, so a value of the right shape with one character mistyped can be told apart from a value of the wrong shape, and that is the commonest real error — a transcription slip, and the case where being shown a well-formed example helps least. DOI, URL, PMID and PMCID carry no check digit and have nothing further to diagnose, so their messages stay as they are. Nothing about what is accepted or rejected changes.
 
@@ -55,7 +55,7 @@ its own decision rather than arriving inside a feature about form messages.
 
 ### User Story 1 - Credit the people behind a reference (Priority: P1)
 
-Someone entering a chapter by hand types its authors and its editors, in the order they appear on the title page. Someone repairing an imported reference finds its author list mangled — two authors merged into one, or the wrong person credited — and fixes it: correcting a name, adding the one that was missed, dropping the one that does not belong, and putting them back in the right order. As they type a name, the field offers names the catalogue already holds so they can accept the spelling rather than key it out again, and what gets stored is this reference's own record of that contributor either way.
+Someone entering a chapter by hand types its authors and its editors, in the order they appear on the title page. Someone repairing an imported reference finds its author list mangled — two authors merged into one, or the wrong person credited — and fixes it: correcting a name, adding the one that was missed, dropping the one that does not belong, and putting them back in the right order. As they type a name, the field offers names the catalogue already holds so they can accept the spelling rather than key it out again, and what gets stored is this reference's own record of that contributor either way. A button for each role the reference's type usually credits adds a row in that role, and pasting a whole author list fills the rows in one go.
 
 **Why this priority**: A reference with no contributors is the most obviously incomplete thing the catalogue can hold, and today it is the only thing a person can create by hand. Author lists are also what imports most often get wrong, so this is the repair people reach for first. Delivered alone it turns a catalogue of titles into a catalogue of work by people.
 
@@ -71,6 +71,9 @@ Someone entering a chapter by hand types its authors and its editors, in the ord
 6. **Given** a contributor whose name is an organization rather than a person, **When** it is entered, **Then** it can be recorded as a single unparsed name rather than being forced into family and given parts.
 7. **Given** a contributor record carrying content the form does not offer, **When** the reference is saved, **Then** that content is unchanged.
 8. **Given** a form submitted with contributors and a validation failure elsewhere on it, **When** the save is rejected, **Then** no contributor record has been created and the form is returned with what was entered still in it.
+9. **Given** a reference of a type that usually credits some roles, **When** the contributors section is shown, **Then** a button for each of those roles adds a row in that role, the first of them being the role an empty add page starts with, and "Other" reaches every remaining role.
+10. **Given** a pasted list of names, **When** it is pasted into a contributor row, **Then** it splits into one row per name, in the order pasted, and replaces a row that was empty.
+11. **Given** a contributor row, **When** it is shown, **Then** its own controls (move up and down, organisation, name details and remove) are on the row, and on a wide screen it can be dragged within its role.
 
 ---
 
@@ -93,6 +96,8 @@ Someone records when a reference came out. Often that is a year and nothing more
 7. **Given** a stored date holding content the form does not offer, **When** the reference is saved, **Then** that content is unchanged.
 8. **Given** a stored date an import could not read, and which therefore holds only unparsed content, **When** the form is shown, **Then** that content is visible and can be replaced with a date the catalogue can read.
 9. **Given** a date on a reference, **When** it is cleared and the form is saved, **Then** the reference no longer holds a date in that slot.
+10. **Given** a date typed into a slot, **When** it is readable, **Then** it is said back in plain words beside the field, such as "March 2019" for `2019-03`.
+11. **Given** a date with an end, **When** the end date is removed, **Then** the reference holds the start alone.
 
 ---
 
@@ -115,6 +120,7 @@ Someone adds the DOI from the article's first page, or the ISBN from the back of
 7. **Given** a reference that already holds an identifier of some kind, **When** a second of the same kind is submitted, **Then** it is not stored and the form says the reference already holds one of that kind.
 8. **Given** an identifier on a reference, **When** it is removed and the form is saved, **Then** the reference no longer holds it.
 9. **Given** a value that is accepted by the catalogue today, **When** it is submitted after this feature, **Then** it is still accepted, and a value rejected today is still rejected.
+10. **Given** identifier rows, **When** a value is typed, **Then** it is checked as it is typed with the message beside its row, and a row left empty is ignored when the reference is saved.
 
 ---
 
@@ -153,11 +159,11 @@ Someone evaluating the package starts the demo with the documented command and c
 
 **Contributors**
 
-- **FR-001**: The reference form MUST carry the reference's contributors as one list per role, each list in the order its contributors hold within that role. Which roles' lists are shown directly MUST be decided by the item type, together with every role that already holds a contributor, and every other role MUST be reachable without leaving the form.
+- **FR-001**: The reference form MUST carry the reference's contributors as one list in credited order, grouped by role, each group in the order its contributors hold within that role. Which roles have a button to add a row MUST be decided by the item type, together with every role that already holds a contributor, and every other role MUST be reachable through "Other" without leaving the form.
 - **FR-002**: A contributor MUST be addable to a reference in a chosen role, by adding it to that role's list.
 - **FR-003**: A contributor MUST be removable from a reference, and removing it MUST NOT delete the contributor record, whether or not it is credited elsewhere.
-- **FR-004**: Contributors MUST be reorderable within a role, by moving a contributor up or down its role's list, without dragging. Reordering one role MUST NOT change the order of any other role, and the interface MUST NOT offer an ordering across roles.
-- **FR-005**: The contributor name field MUST offer completions drawn from the names the catalogue already holds.
+- **FR-004**: Contributors MUST be reorderable within a role, by moving a contributor up or down its role's group, and by dragging within the group on a wide screen. Reordering one role MUST NOT change the order of any other role, and the interface MUST NOT offer an ordering across roles.
+- **FR-005**: The contributor name field MUST offer completions drawn from the names the catalogue already holds, asked of the server as the person types: at most ten spellings, each once, as text only, and never the identifier of a stored record.
 - **FR-006**: Accepting a completion MUST NOT link the reference to the record the completion came from. Saving MUST create a new contributor record carrying the entered text, whether or not an identical one is already stored.
 - **FR-007**: The interface MUST NOT warn about, refuse, or merge a contributor whose name matches one already stored, on entry or afterwards.
 - **FR-008**: A contributor MUST be recordable as a single unparsed name, for organizations and names that do not divide.
@@ -170,7 +176,7 @@ Someone evaluating the package starts the demo with the documented command and c
 - **FR-012**: The reference form MUST give each of the six date slots a field of its own. The publication date MUST be presented directly, and the remaining slots MUST be reachable without leaving the form.
 - **FR-013**: Which date slots are presented directly MUST be decided by the package's item-type-to-field mapping, extended to cover date slots. As with the scalar fields, the mapping MUST NOT restrict what can be stored.
 - **FR-014**: A date MUST be enterable as a year alone, a year and month, or a full date, without the person declaring the precision beforehand, and MUST be stored at the precision given.
-- **FR-015**: A date MUST be enterable as a span by giving a second end, and each end MUST keep its own precision.
+- **FR-015**: A date MUST be enterable as a span by giving a second end, which can be removed again, and each end MUST keep its own precision.
 - **FR-016**: Submitting an end with no beginning, or an end that falls before its beginning, MUST NOT store anything and MUST return the form saying so.
 - **FR-017**: Saving MUST preserve exactly the parts of a stored date the form does not offer.
 - **FR-018**: A stored date holding content the form does not otherwise present MUST be shown, so an unreadable imported date can be repaired.
@@ -202,7 +208,7 @@ Someone evaluating the package starts the demo with the documented command and c
 - **FR-035**: Every page this feature touches MUST keep the access its page already has: the reference page open, the add and edit pages behind their model permissions (ADR-0036).
 - **FR-036**: The core MUST NOT acquire any front-end dependency. Everything except the identifier message change lives in the opt-in front-end app.
 - **FR-037**: The identifier message change MUST stay at the model layer where the existing validators live, so a caller that never installs the front end gets the same diagnosis.
-- **FR-038**: This feature MUST NOT introduce custom CSS. Its forms compose django-mvp's and daisy-cotton's components. The one local composition is the contributor row, which holds a name-details dialog and move buttons the packaged formset row cannot, and reuses django-mvp's own behaviour for adding and removing rows.
+- **FR-038**: The contributor row, the date field and the identifier row MUST each be a self-contained component of this package, so that replacing one with a component from django-mvp-forms is a small change. The contributor row holds a name-details dialog and the move buttons.
 - **FR-039**: This feature MUST NOT change the stored data model. No field is added, removed, widened or constrained, and no migration is introduced.
 - **FR-040**: Joining contributor records that name the same person MUST NOT be delivered here. It belongs to #112.
 - **FR-041**: Every user-facing string this feature introduces, in Python and in templates, MUST be translatable per Article VIII.
@@ -212,6 +218,13 @@ Someone evaluating the package starts the demo with the documented command and c
 - **FR-042**: The demo project MUST expose these flows over its seeded catalogue, reachable by following links from the pages it already serves.
 - **FR-043**: The check that runs on every change MUST walk the contributor, date and identifier flows against the demo project and assert the catalogue changed as each claims.
 - **FR-044**: The demo MUST continue to require no sign-in at any point on its documented path.
+
+**The page's controls**
+
+- **FR-045**: Contributors MUST have a button for each role the reference's type usually credits, and "Other" for the rest. A new empty add page MUST start with one empty row in the first role its type credits.
+- **FR-046**: Pasting a list of names into a contributor row MUST split it into one row per name, in the order pasted.
+- **FR-047**: A date MUST be typed and said back in plain words, and an end date MUST be addable and removable.
+- **FR-048**: An identifier MUST be one row, checked as it is typed, and a row left empty MUST be ignored on save.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -238,7 +251,7 @@ Someone evaluating the package starts the demo with the documented command and c
 
 - **Duplicate contributor records accumulate, and that is the accepted cost.** Entry never reuses a stored record, so a person crediting the same collaborator across twenty references holds twenty records. This is already true of any imported library, so it is not a new condition, but it does mean the interface never offers a way down. Joining them is #112, where the evidence for a merge can be weighed and a person decides it — which is what ADR-0017 said should happen.
 - **Completion is a spelling aid and nothing more.** It saves keystrokes. It buys nothing for integrity, because nothing in the model requires reuse, and it must never be mistaken for — or evolve into — a way of saying two references credit the same person.
-- **The single form is the starting point, not a settled interaction.** Established reference managers commonly divide a form of this size across tabs. That may suit this one once it is in use; nothing here forecloses it.
+- **One page of six sections is the interaction.** Contributors, dates and identifiers are sections of the reference's page, read top to bottom, rather than tabs of a form.
 - **The store's existing limits are inherited and not widened.** One identifier per kind, one date per slot, and the partial-date fallbacks apply as they do today. Widening either is a feature, not a fix.
 - **Type scoping stays a presentation decision.** Extending the mapping to date slots decides which are offered first, never which can be stored — the same bound ADR-0021 already places on it for the scalar fields.
 - **The identifier message change is diagnosis only, and covers ISBN.** Nothing about which values pass becomes looser or stricter. The existing validator tests are the guard on that, and they are expected to pass unchanged — which is exactly why ISSN is excluded, since verifying its check digit would move values out of the accepted set. That gap is #118.

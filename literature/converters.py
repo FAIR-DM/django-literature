@@ -92,7 +92,7 @@ def _csl_key_to_django_field(csl_key: str) -> str | None:
     return candidate
 
 
-def _django_field_to_csl_key(field_name: str) -> str:
+def django_field_to_csl_key(field_name: str) -> str:
     """Convert a Django model field name to its CSL JSON key.
 
     Args:
@@ -190,7 +190,7 @@ def to_csl_json(item: Any) -> dict[str, Any]:
         value = getattr(item, fname, None)
         if value is None or value == "" or value is False:
             continue
-        csl_key = _django_field_to_csl_key(fname)
+        csl_key = django_field_to_csl_key(fname)
         result[csl_key] = value
 
     if item.categories:

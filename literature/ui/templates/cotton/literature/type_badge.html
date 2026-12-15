@@ -2,5 +2,6 @@
 {# @description A reference's type as a small coloured badge with its icon. #}
 {# @prop type:text | description:"The stored item type, which picks the colour and icon." #}
 {# @prop label:text | description:"The words on the badge, usually the type's display name." #}
-<c-vars type label />
-{% with colour=type|type_variant %}<c-badge :variant="colour" soft size="sm" class="gap-1"><c-icon name="{{ type|type_icon }}" aria-hidden="true" /> {{ label }}</c-badge>{% endwith %}
+{# @prop prominent:boolean | default:False | description:"Draw the badge as the head of a reference page does, in medium weight and with the wider gap between icon and words. Left off, it is the compact badge of a list." #}
+<c-vars type label prominent=False />
+{% with colour=type|type_variant %}{% if prominent %}<c-badge :variant="colour" soft size="sm" class="font-medium"><c-icon name="{{ type|type_icon }}" aria-hidden="true" /> {{ label }}</c-badge>{% else %}<c-badge :variant="colour" soft size="sm" class="gap-1"><c-icon name="{{ type|type_icon }}" aria-hidden="true" /> {{ label }}</c-badge>{% endif %}{% endwith %}

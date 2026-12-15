@@ -46,6 +46,9 @@ AUTH_USER_MODEL = "accounts.User"
 # documents this setup.
 MIDDLEWARE = [
     *MIDDLEWARE,  # noqa: F405
+    # A browser sends the cookie this sets back with every post; the editor's browser
+    # tests need the draft citation's post to carry it.
+    "django.middleware.csrf.CsrfViewMiddleware",
     "django_tomselect.middleware.TomSelectMiddleware",
     "mvp.middleware.PreferencesMiddleware",
 ]

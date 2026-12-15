@@ -4,10 +4,10 @@ from itertools import groupby
 from operator import attrgetter
 
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext_lazy
 
 from literature.choices import NameRole
-from literature.models import Name
 
 
 class ContributorGroups:
@@ -69,8 +69,37 @@ class ContributorGroups:
         NameRole.TRANSLATOR: ngettext_lazy("Translator", "Translators", "count"),
     }
 
+    #: How the reference page's title block introduces the names of a role it does
+    #: not set in the byline, as a title page would ("Edited by ..."). A role not
+    #: listed here falls back to :meth:`role_label`.
+    TITLE_LABELS = {
+        NameRole.EDITOR: _("Edited by"),
+        NameRole.TRANSLATOR: _("Translated by"),
+        NameRole.CONTAINER_AUTHOR: _("Book by"),
+        NameRole.COLLECTION_EDITOR: _("Series edited by"),
+        NameRole.DIRECTOR: _("Directed by"),
+        NameRole.ILLUSTRATOR: _("Illustrated by"),
+        NameRole.COMPILER: _("Compiled by"),
+        NameRole.CURATOR: _("Curated by"),
+        NameRole.REVIEWED_AUTHOR: _("Reviewed work by"),
+        NameRole.CONTRIBUTOR: _("With contributions by"),
+    }
+
     def __init__(self, item):
         self.item = item
+
+    @classmethod
+    def title_label(cls, role, count):
+        """Return the words the title block puts before the names of ``role``.
+
+        Args:
+            role: The stored role value.
+            count: How many names follow.
+
+        Returns:
+            The title-page phrase for the role, else the role's plural heading.
+        """
+        return cls.TITLE_LABELS.get(role) or cls.role_label(role, count)
 
     @classmethod
     def role_label(cls, role, count):
@@ -128,24 +157,6 @@ def contributor_groups(item):
         One ``{"label", "names"}`` group per role.
     """
     return ContributorGroups(item).groups()
-
-
-def stored_contributor_names():
-    """Return the distinct, non-empty family names the catalogue already holds.
-
-    Offered as ``<datalist>`` suggestions on every contributor row's family-name
-    input, a spelling aid only: accepting one links the reference to nothing.
-    An unparsed organizational name has no family part, so it is excluded.
-
-    Returns:
-        The family names, sorted.
-    """
-    return list(
-        Name.objects.exclude(family="")
-        .order_by("family")
-        .values_list("family", flat=True)
-        .distinct()
-    )
 
 
 def name_text(name):

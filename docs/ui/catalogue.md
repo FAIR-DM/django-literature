@@ -55,21 +55,62 @@ catalogue reopens exactly as it was.
 ## Add, edit and delete references
 
 The catalogue carries an **Add** action, and a reference's page carries **Edit** and **Delete**.
-The form is laid out in four tabs:
+Adding and editing are one page with six sections, top to bottom:
 
-- **Reference**: the type, citation key and title, the sections the chosen type uses, the dates,
-  and the abstract and keywords.
-- **Contributors**: one list per role.
-- **Identifiers**: a DOI, an ISBN, a URL and any other identifier.
-- **More**: notes, an annotation, alternate titles and where the reference was catalogued.
+- **What it is**: the type, the title and the citation key.
+- **Who made it**: the contributors, grouped by role, in credited order.
+- **Where and when it appeared**: the fields the type reads first, and the dates.
+- **Links and identifiers**: a DOI, an ISBN, a URL and any other identifier.
+- **Abstract and keywords**.
+- **More details**: every other field, folded.
 
-Choosing a type shows only the sections, dates and roles that kind of reference usually carries,
-with toggles to show the rest. Nothing is dropped by choosing a narrower type. Why the form works
-this way is explained in [Add and edit form](add-and-edit-form.md#why-the-form-shows-different-fields-for-each-type), and every field is listed in
-[Add and edit form](add-and-edit-form.md).
+Adding starts from tiles for the common types. Choosing a type shows the fields, dates and roles
+that kind of reference usually carries, with a control to show the rest. Nothing is dropped by
+choosing a narrower type. Why the page works this way is explained in
+[Add and edit form](add-and-edit-form.md#why-the-page-shows-different-fields-for-each-type), and
+every part of it is described in [Add and edit form](add-and-edit-form.md).
 
 To import references from a file instead, see
 [Importing a file](import-pages.md).
+
+## Read a reference
+
+A reference's page opens on a title block: the reference's type and year, its title, every author
+(the first eight, then "and 33 more" with a control that shows the rest), the other roles under
+them ("Edited by", "Translated by" and so on), and where it appeared on one line. The journal and the publisher link to their pages.
+
+On a wide screen the sidebar starts level with the title and stays in view as the page scrolls:
+
+- **Find it** lists each identifier with a copy button, linked where it leads somewhere (a DOI,
+  a PubMed or PubMed Central id, an ISBN through Open Library, any web address), and the citation
+  key. **Read online** is its main button and opens the DOI, else a web address, else the first
+  identifier that links; it is absent when none does. An identifier that is not a web address is
+  never made a link.
+- **Export** downloads the reference ([Export a reference](#export-a-reference)).
+- **Edit**, **Copy link** and **Delete** are a row of small buttons. Edit and Delete appear only
+  to someone holding the permission ([Control who can change the catalogue](#control-who-can-change-the-catalogue)).
+  On a phone the same buttons are a row under the title.
+
+Under the title come, in this order on a phone: for an editor, **Complete this record**; the
+abstract, folded after about fifteen lines; the keywords as tags; a timeline of the dates the
+reference holds in plain words, such as "4–9 Dec 2017"; the rest of the record under headings;
+and lists of more by the same authors and of what else appeared in the same journal, drawn with
+the [reference card](displaying.md#show-a-reference-as-a-card). The timeline is drawn only when
+the reference holds more than one date. A date held only as text, such as "circa 1922", is not
+drawn on the page; it appears in the citation.
+
+**Complete this record** tells an editor what a reference of its type usually holds and this one
+lacks: a journal article without a DOI or pages, a book without a publisher or an ISBN. Each is a
+button that opens the editor on that field. Readers never see it.
+
+The related lists match authors on how their name is spelled, ignoring case: names are never
+merged, so two records spelled alike count as one author here and two people nowhere else.
+
+Four components draw the page's own pieces, and a project's own page can use them:
+`<c-literature.copy-button>` (a button that copies a value, or the page's address, and confirms in
+the toast list), `<c-literature.detail-actions>` (Read online, Edit, Copy link and Delete),
+`<c-literature.complete-record>` (the prompt) and `<c-literature.abstract-fold>` (an abstract
+folded after about fifteen lines). Load `literature/reference-page.js` for the copy buttons.
 
 ## Cite a reference
 
@@ -94,7 +135,7 @@ site. A reference a style cannot draw shows a short message in place of the cita
 
 ## Export a reference
 
-The top of the reference page's sidebar has an Export list with three buttons: BibTeX, RIS and
+The reference page's sidebar, under Find it, has an Export list with three buttons: BibTeX, RIS and
 CSL JSON. Each is an ordinary link that downloads the reference as a file, so it works without
 JavaScript, and it is the only place the page offers a download. Where JavaScript runs, a click
 also shows a short message at the foot of the window, such as "RIS downloaded".

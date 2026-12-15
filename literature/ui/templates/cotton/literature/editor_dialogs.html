@@ -1,0 +1,50 @@
+{% load i18n %}
+{# @description The editor's two dialogs: one to paste a whole list of names (shown as it will be split before anything is added) and one for a name's particles and suffix. Must sit inside the editor's Alpine component, which opens them. #}
+<dialog x-ref="pasteDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="paste-dialog-h" data-editor-paste-dialog>
+  <div class="modal-box flex flex-col gap-4">
+    <h3 id="paste-dialog-h" class="font-semibold text-lg">{% translate "Paste a list of names" %}</h3>
+    <p class="text-sm literature-editor-quiet">{% translate "One per line, or separated by semicolons or “and”. “Family, Given” and “Given Family” both work." %}</p>
+    <label class="sr-only" for="paste-area">{% translate "Names" %}</label>
+    <textarea id="paste-area" x-ref="pasteArea" class="textarea w-full h-32 font-mono text-sm" x-model="pasteText" placeholder="{% translate 'Vaswani, Ashish; Shazeer, Noam; Parmar, Niki' %}" data-editor-paste-area></textarea>
+    <div class="flex items-center gap-2 text-sm">
+      <label for="paste-role">{% translate "Add them as" %}</label>
+      <select id="paste-role" class="select select-sm w-40" x-model="pasteRole">
+        <template x-for="r in config.roles" :key="r.value"><option :value="r.value" x-effect="$el.textContent = r.label" :selected="r.value === pasteRole"></option></template>
+      </select>
+    </div>
+    <div x-show="pastePreview.length" class="flex flex-col gap-1">
+      <div class="text-xs literature-editor-muted" x-effect="$el.textContent = plural('paste.count', pastePreview.length)" aria-live="polite"></div>
+      <ol class="flex flex-wrap gap-1.5 max-h-40 overflow-auto" data-editor-paste-preview>
+        <template x-for="(n, i) in pastePreview" :key="i">
+          <li class="badge badge-soft gap-1 h-auto py-1">
+            <template x-if="!n.org"><span><strong x-effect="$el.textContent = n.family"></strong><span x-show="n.given" x-effect="$el.textContent = ', ' + n.given"></span></span></template>
+            <template x-if="n.org"><span class="italic" x-effect="$el.textContent = n.literal"></span></template>
+          </li>
+        </template>
+      </ol>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" x-on:click="$refs.pasteDialog.close()">{% translate "Cancel" %}</button>
+      <button type="button" class="btn btn-primary" x-on:click="applyPaste()" :disabled="!pastePreview.length" data-editor-paste-apply
+              x-effect="$el.textContent = pastePreview.length ? t('paste.add.n', { n: pastePreview.length }) : t('paste.add')"></button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+</dialog>
+
+<dialog x-ref="nameDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="name-dialog-h" data-editor-name-dialog>
+  <div class="modal-box flex flex-col gap-4">
+    <h3 id="name-dialog-h" class="font-semibold text-lg">{% translate "Parts of the name" %}</h3>
+    <template x-if="detailsRow">
+      <div class="flex flex-col gap-3">
+        <p class="text-sm literature-editor-quiet">{% translate "Only for names that need them. Styles place and sort these parts differently." %}</p>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle kept with the family name" %}</span><input class="input input-sm w-full" x-model="detailsRow.non_dropping_particle" :maxlength="config.limits.name.non_dropping_particle" placeholder="{% translate 'van, de, von' %}"></label>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Particle dropped when sorting" %}</span><input class="input input-sm w-full" x-model="detailsRow.dropping_particle" :maxlength="config.limits.name.dropping_particle" placeholder="{% translate 'de (in Charles de Gaulle)' %}"></label>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{% translate "Suffix" %}</span><input class="input input-sm w-full" x-model="detailsRow.suffix" :maxlength="config.limits.name.suffix" placeholder="{% translate 'Jr., III' %}"></label>
+        <div class="rounded-field bg-base-200 p-3 text-sm"><span class="literature-editor-muted">{% translate "Reads as" %}</span> <strong x-effect="$el.textContent = displayName(detailsRow)"></strong></div>
+      </div>
+    </template>
+    <div class="modal-action"><button type="button" class="btn btn-primary" x-on:click="$refs.nameDialog.close()">{% translate "Done" %}</button></div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+</dialog>

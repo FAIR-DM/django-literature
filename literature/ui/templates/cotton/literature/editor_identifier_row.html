@@ -1,0 +1,35 @@
+{% load i18n %}
+{# @description One identifier of a reference in the editor: its kind (a list, or a box for a kind of your own), the value checked as it is typed (check digits for DOI, ISBN and ISSN), a link that opens it where it is one, and a button to remove it. Must sit inside the editor's Alpine component, in a loop over its identifiers that binds the row as row and its position as i. #}
+<li class="flex flex-col gap-1" data-editor-identifier>
+  <div class="flex gap-2 items-start">
+    <div class="w-28 shrink-0">
+      <template x-if="!row.custom">
+        <select class="select select-sm w-full font-medium" x-model="row.type"
+                aria-label="{% translate 'Identifier type' %}" :id="'identifier-' + row.key + '-type'">
+          <template x-for="t in config.identifierTypes" :key="t"><option :value="t" x-effect="$el.textContent = t" :selected="t === row.type"></option></template>
+        </select>
+      </template>
+      <template x-if="row.custom">
+        <input type="text" class="input input-sm w-full" x-model="row.type" :maxlength="config.limits.identifier.type" placeholder="{% translate 'arXiv, Handle…' %}"
+               aria-label="{% translate 'Identifier type' %}" :id="'identifier-' + row.key + '-type'">
+      </template>
+    </div>
+    <div class="flex-1 min-w-0">
+      <input type="text" class="input input-sm w-full font-mono" :id="'identifier-' + row.key"
+             x-model="row.value" :maxlength="config.limits.identifier.value" x-on:blur="tidyIdentifier(row)"
+
+             :aria-invalid="!!(err('identifiers.' + i + '.value') || (row.value && identifierProblem(row)))"
+             :aria-describedby="'identifier-' + row.key + '-note'"
+             autocomplete="off" spellcheck="false" :class="identifierState(row, i)" data-editor-identifier-value x-effect="$el.placeholder = identifierPlaceholder(row.type); $el.setAttribute('aria-label', row.type || '{% translate 'Identifier' %}')">
+    </div>
+    <template x-if="linkFor(row)">
+      <a :href="linkFor(row)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-square" x-effect="$el.setAttribute('aria-label', row.type === 'DOI' ? t('open.doi') : t('open.link'))"><c-icon name="external-link" aria-hidden="true" /></a>
+    </template>
+    <button type="button" class="btn btn-ghost btn-sm btn-square text-error" x-on:click="removeIdentifier(i)"
+            :id="'identifier-' + row.key + '-remove'" data-editor-remove-identifier
+            x-effect="$el.setAttribute('aria-label', t('remove.name', { name: row.type || t('error.identifier') }))"><c-icon name="trash" aria-hidden="true" /></button>
+  </div>
+  <p :id="'identifier-' + row.key + '-note'" class="text-xs text-error literature-editor-indent"
+     x-show="err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || (row.value && identifierProblem(row))"
+     x-effect="$el.textContent = err('identifiers.' + i + '.value') || err('identifiers.' + i + '.type') || identifierProblem(row)" data-editor-identifier-problem></p>
+</li>
