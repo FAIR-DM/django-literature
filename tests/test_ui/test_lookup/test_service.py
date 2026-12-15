@@ -133,6 +133,7 @@ class TestCache:
 
         assert isinstance(outcome, service.Found)
         assert outcome.csl["title"] == "First"
+        assert outcome.source == "BibTeX entry"
         assert registry.calls == []
 
 

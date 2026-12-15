@@ -116,8 +116,19 @@ class TestRecognise:
         assert recognise("12345678").label.endswith("12345678")
         assert recognise("nonsense").label == ""
 
+    def test_an_isbn_label_names_the_registry_that_answers(self):
+        assert (
+            recognise("9780262033848").label == "ISBN 9780262033848, from Open Library"
+        )
+
 
 class TestSplitPaste:
+    @pytest.mark.parametrize(
+        ("paste", "label"), [(BIBTEX, "BibTeX entry"), (RIS, "RIS entry")]
+    )
+    def test_an_entry_item_is_labelled_with_its_format(self, paste, label):
+        assert split_paste(paste)[0].label == label
+
     @pytest.mark.parametrize("paste", [BIBTEX, f"\n  {BIBTEX}", RIS])
     def test_a_bibtex_or_ris_paste_is_one_entry_item(self, paste):
         items = split_paste(paste)

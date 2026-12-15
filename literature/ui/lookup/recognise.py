@@ -108,7 +108,9 @@ def isbn(line: str) -> Recognised | None:
     if not ISBN_BODY_RE.match(body) or not is_valid(validate_isbn, body):
         return None
     digits = re.sub(r"[- ]", "", body).upper()
-    return Recognised("isbn", digits, f"ISBN {digits}")
+    return Recognised(
+        "isbn", digits, _("ISBN {digits}, from Open Library").format(digits=digits)
+    )
 
 
 def pubmed(line: str) -> Recognised | None:
@@ -175,6 +177,19 @@ def is_entry(text: str) -> bool:
     return text.startswith("@") or RIS_START_RE.match(text) is not None
 
 
+def entry_label(text: str) -> str:
+    """Name the format of a pasted entry.
+
+    Args:
+        text: A paste with its outer whitespace removed, for which
+            :func:`is_entry` is true.
+
+    Returns:
+        ``BibTeX entry`` for a paste that starts with ``@``, else ``RIS entry``.
+    """
+    return _("BibTeX entry") if text.startswith("@") else _("RIS entry")
+
+
 def split_paste(text: str) -> list[Recognised]:
     """Split a paste into the items to look up.
 
@@ -190,7 +205,7 @@ def split_paste(text: str) -> list[Recognised]:
     """
     stripped = text.strip()
     if is_entry(stripped):
-        return [Recognised("entry", stripped, _("Pasted entry"))]
+        return [Recognised("entry", stripped, entry_label(stripped))]
     items: list[Recognised] = []
     for line in stripped.splitlines():
         if line.strip():

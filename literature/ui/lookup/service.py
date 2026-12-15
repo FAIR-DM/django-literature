@@ -174,7 +174,9 @@ def look_up(line: str, user) -> list[Outcome]:
     """
     text = line.strip()
     if recognise.is_entry(text):
-        return read_entry(recognise.Recognised("entry", text, _("Pasted entry")))
+        return read_entry(
+            recognise.Recognised("entry", text, recognise.entry_label(text))
+        )
     item = recognise.recognise(text)
     if not item.kind:
         return [Missed(reasons.NOT_LOOKUPABLE)]
