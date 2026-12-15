@@ -596,7 +596,8 @@ becomes `article-journal`, `book-chapter` becomes `chapter`, `proceedings-articl
 `paper-conference` and `posted-content` becomes `article`. A type the catalogue does not hold
 becomes `document`. `plain_text` reduces markup in the title, abstract and container title to
 text, and `first_entry` reduces a list-valued ISSN, ISBN, title or container title to its first
-entry. A record with unknown keys or no title does not raise.
+entry, and `literal_name` keeps an organisation a registry gives as `{"name": …}` as a literal name. A
+record with unknown keys or no title does not raise.
 
 ## `literature.ui.lookup.sources`
 

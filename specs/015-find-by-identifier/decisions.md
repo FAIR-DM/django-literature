@@ -184,3 +184,12 @@ tests committed for the script's behaviour; the checks' messages come from `conf
 each add queues a flash message (Add all of ten shows ten), and each lookup's state is built by `from_csl`, which writes
 and rolls back rows (one line in the lookup's docstring); the registry answer cap is 1 MiB, like a page's.
 **ADR:** none — corrections to a plan.
+
+## D22 — An organisation a registry names is stored as a literal name
+
+Crossref gives an organisation author as `{"name": …}`; the catalogue's converter reads only `literal`, so a
+result with such an author could not be added (the add answered 400 against the contributor's family name). The
+cleaner now turns a name object that names an organisation and no person into `{"literal": …}`. The test that
+said names are kept as they came (added with the cleaner earlier in this feature) now excludes that case, and a
+test of its own covers it.
+**ADR:** none — local to the cleaner.
