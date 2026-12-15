@@ -222,3 +222,7 @@ the story that introduces each name.
   section"); the empty slot in the page header is removed. The dialog is as tall as the approved one (695 px at 1400
   wide, 715 px at 390). Tests: the button is in the identifiers section on the edit page and on neither the add page nor
   a form without a DOI; the dialog's height is measured at the browser pass, not asserted.
+
+- [ ] T025 [US1] — A server that answers with `Connection: close`, as the registries do, is read to the end: the
+  fetch keeps the socket it opened instead of reading it from a connection that has already let it go. Test: an
+  answer with that header comes back whole.
