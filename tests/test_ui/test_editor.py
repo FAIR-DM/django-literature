@@ -706,18 +706,20 @@ class TestEditorStateFromValue:
         state = EditorState.from_value(
             {
                 "type": "book",
-                "fields": {"title": 12, "volume": None},
-                "contributors": [{"id": "7", "role": "author", "family": 5, "org": 1}],
-                "identifiers": [{"type": "DOI", "value": 10}],
-                "dates": {"issued": {"begin": 2017}},
+                "fields": {"title": "Whales", "volume": None},
+                "contributors": [
+                    {"id": "7", "role": "author", "family": "Doe", "org": True}
+                ],
+                "identifiers": [{"type": "DOI", "value": "10.1000/xyz"}],
+                "dates": {"issued": {"begin": "2017"}},
             }
         )
-        assert state["fields"]["title"] == "12"
+        assert state["fields"]["title"] == "Whales"
         assert state["fields"]["volume"] == ""
         assert state["contributors"][0]["id"] == 7
-        assert state["contributors"][0]["family"] == "5"
+        assert state["contributors"][0]["family"] == "Doe"
         assert state["contributors"][0]["org"] is True
-        assert state["identifiers"] == [{"type": "DOI", "value": "10"}]
+        assert state["identifiers"] == [{"type": "DOI", "value": "10.1000/xyz"}]
         assert state["dates"] == {"issued": {"begin": "2017", "end": "", "text": ""}}
 
     @pytest.mark.parametrize("posted_id", [[1], "x", True, 1.5, {}, "9" * 5000])
@@ -742,11 +744,46 @@ class TestEditorStateFromValue:
             {"fields": ["title"]},
             {"type": ["book"]},
             {"citation_key": {"a": 1}},
+            {"fields": {"title": float("nan")}},
+            {"fields": {"title": 12}},
+            {"citation_key_auto": "maybe"},
+            {"contributors": [{"role": "author", "literal": "Acme", "org": 2}]},
         ],
     )
     def test_a_value_of_the_wrong_shape_is_reported_and_never_raises(self, posted):
         state = EditorState.from_value({"type": "book", "citation_key": "k", **posted})
         assert EditorState.validate(state)
+
+    @pytest.mark.parametrize("posted", ["false", "False", "0", False])
+    def test_a_flag_posted_as_false_reads_false(self, posted):
+        state = EditorState.from_value(
+            {
+                "citation_key_auto": posted,
+                "contributors": [{"role": "author", "family": "Doe", "org": posted}],
+            }
+        )
+        assert state["citation_key_auto"] is False
+        assert state["contributors"][0]["org"] is False
+
+    @pytest.mark.parametrize("stored", ["\ud800", "a\x00b"])
+    def test_text_the_database_cannot_store_is_refused_at_its_own_path(self, stored):
+        state = EditorState.from_value(
+            {
+                "type": "book",
+                "citation_key": stored,
+                "fields": {"title": stored},
+                "contributors": [{"role": "author", "family": stored}],
+                "identifiers": [{"type": "DOI", "value": stored}],
+                "dates": {"issued": {"begin": "2017", "text": stored}},
+            }
+        )
+        assert set(EditorState.validate(state)) == {
+            "citation_key",
+            "fields.title",
+            "contributors.0.family",
+            "identifiers.0.value",
+            "dates.issued.text",
+        }
 
 
 # Playwright's sync API runs an event loop in the test's thread, and Django refuses the

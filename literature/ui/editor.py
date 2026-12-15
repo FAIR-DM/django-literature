@@ -243,8 +243,9 @@ class EditorState:
             The state. A value that is not an object reads as an empty state, any column
             the post leaves out is empty, and anything the editor does not hold is
             dropped. Every column is text, every row a dict of text, every contributor
-            id a whole number or ``None``. A part of the wrong shape reads as empty and
-            is listed under ``malformed``, which :meth:`validate` reports. The citation
+            id a whole number or ``None``, and the two flags are ``True`` or ``False``.
+            A part of the wrong shape (a number where text belongs, text the database
+            cannot store) reads as empty and is listed under ``malformed``, which :meth:`validate` reports. The citation
             key is made from the first contributor and the year when the person has not
             written one.
         """
@@ -254,7 +255,9 @@ class EditorState:
         state = cls.empty()
         for name in ("type", "citation_key"):
             state[name] = cls.text(posted.get(name), name, problems)
-        state["citation_key_auto"] = bool(posted.get("citation_key_auto", True))
+        state["citation_key_auto"] = cls.flag(
+            posted.get("citation_key_auto"), True, "citation_key_auto", problems
+        )
         fields = cls.mapping(posted.get("fields"), "fields", problems)
         for name in cls.SCALAR_FIELDS:
             state["fields"][name] = cls.text(
@@ -268,7 +271,7 @@ class EditorState:
             state["contributors"].append(
                 {
                     "id": cls.row_id(row.get("id")),
-                    "org": bool(row.get("org")),
+                    "org": cls.flag(row.get("org"), False, f"{path}.org", problems),
                     **{
                         part: cls.text(row.get(part), f"{path}.{part}", problems)
                         for part in ("role", *cls.NAME_TEXT)
@@ -305,22 +308,57 @@ class EditorState:
         """Read one posted value as text.
 
         Args:
-            value: What was posted: text, a number, or nothing.
+            value: What was posted: text or nothing.
+            path: Where the page draws a problem with it.
+            problems: Collects the paths of values that cannot be read, with a message.
+
+        Returns:
+            The text, or an empty string for nothing, for a value of another kind
+            (a number, a flag, a list) and for text the database cannot store: one
+            holding a NUL character or a lone surrogate.
+        """
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            problems[path] = str(_("This is not in the form the editor sends."))
+            return ""
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            storable = False
+        else:
+            storable = "\0" not in value
+        if storable:
+            return value
+        problems[path] = str(_("This contains a character that cannot be stored."))
+        return ""
+
+    @classmethod
+    def flag(
+        cls, value: Any, default: bool, path: str, problems: dict[str, str]
+    ) -> bool:
+        """Read one posted value as a yes or no.
+
+        Args:
+            value: What was posted: ``True``, ``False``, the text ``"true"``,
+                ``"false"``, ``"1"`` or ``"0"``, or nothing.
+            default: What nothing reads as.
             path: Where the page draws a problem with it.
             problems: Collects the paths of values of another kind, with a message.
 
         Returns:
-            The text, a number written out, or an empty string for nothing or for a
-            value of another kind.
+            The flag, *default* for nothing or for a value of another kind.
         """
         if value is None:
-            return ""
-        if isinstance(value, str):
+            return default
+        if isinstance(value, bool):
             return value
-        if isinstance(value, int | float) and not isinstance(value, bool):
-            return str(value)
+        if isinstance(value, str) and value.strip().lower() in ("true", "1"):
+            return True
+        if isinstance(value, str) and value.strip().lower() in ("false", "0"):
+            return False
         problems[path] = str(_("This is not in the form the editor sends."))
-        return ""
+        return default
 
     @classmethod
     def mapping(cls, value: Any, path: str, problems: dict[str, str]) -> dict:

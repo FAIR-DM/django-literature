@@ -1507,6 +1507,16 @@ class TestItemCreateView:
         )
         assert response.status_code == 400
 
+    def test_posting_text_the_database_cannot_store_is_a_bad_request(self, client):
+        state = editor_state(title="\ud800")
+        response = client.post(
+            self.url,
+            data=json.dumps({"state": state}, ensure_ascii=True),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert "fields.title" in response.json()["errors"]
+
     @pytest.mark.parametrize("body", ["not json", "[1]", "null", '{"state": 3}'])
     def test_posting_json_that_holds_no_state_is_a_set_of_problems_not_an_error(
         self, client, body
