@@ -130,13 +130,14 @@ path.
 `<c-literature.refill-button>` draws the "Check against the DOI" button, and
 `<c-literature.refill-dialog>` draws the dialog that lists what the DOI registry holds that the form
 does not. Neither takes an attribute: both read the state of the Alpine component `literatureEditor`,
-so they work only inside it. The edit page draws the button in the header's refill seam and the
-dialog after the editor's other dialogs, only when it edits a stored reference:
+so they work only inside it. The edit page draws the button as the aside of the "Links and identifiers"
+section and the dialog after the editor's other dialogs, only when it edits a stored reference:
 
 ```html
-<div class="empty:hidden" data-editor-seam="refill">
-  {% if item %}<c-literature.refill-button />{% endif %}
-</div>
+<c-literature.editor-section id="sec-find" title="Links and identifiers" centered>
+  {% if item %}<c-slot name="aside"><c-literature.refill-button /></c-slot>{% endif %}
+  ...
+</c-literature.editor-section>
 ...
 {% if item %}<c-literature.refill-dialog />{% endif %}
 ```
@@ -145,8 +146,7 @@ The button shows while `refillDoi` is true: the form holds a DOI row that the ed
 check accepts, so it appears and disappears as a person types. Pressing it calls `refillFromDoi()`,
 which posts the form's state to the `refill_url` key of the page's `editor_config` (the route
 `literature:item-lookup-refill`) and opens the dialog. The dialog's polite live region shows a busy
-note, the failure sentence the server gave, "Everything matches", or the rows grouped under
-`refillGroups`. Each row is ticked as the server gave it: a field the form leaves empty is ticked and a
+note, the failure sentence the server gave, "Everything matches", or the rows as one list. Each row is ticked as the server gave it: a field the form leaves empty is ticked and a
 value that conflicts is not. Apply calls `applyRefill()`, which puts only the ticked rows into the
 form, replaces a role's contributor rows with the registry's for that role, leaves the other roles
 alone and marks the form unsaved. It stores nothing: the person saves as usual.

@@ -113,8 +113,7 @@ is not on the add page, and it is offered only to someone who may change referen
 1. Press **Check against the DOI**. The dialog asks the registry about the DOI the form holds as it
    stands, so unsaved changes count, and so does a DOI typed but not yet saved.
 2. Read the list. Every difference between the form and the registry's record has a tick, the
-   form's current value struck through beside the registry's, and sits under its heading: type and
-   title, a group of fields, dates, identifiers or people. Differences are found in the reference
+   form's current value struck through beside the registry's. Differences are found in the reference
    type, in each field, in each date, in each identifier and in each role's list of contributors.
 3. Tick the ones to take and press **Apply**. The dialog says how many were applied and closes.
 4. Save the form as usual.

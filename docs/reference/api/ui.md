@@ -571,7 +571,7 @@ The names in the module, in the order a request uses them:
   checked addresses through `connect_checked(port, addresses, deadline)`, and open TLS for the
   host's name. `remaining(deadline)` raises `FetchFailed` once the deadline has passed.
 - `hop(url, accept, max_bytes, deadline)` — one request without a redirect, reading the body with
-  `read_body(response, connection, max_bytes, deadline)`; `user_agent()` gives the header.
+  `read_body(response, max_bytes, deadline)`; `user_agent()` gives the header.
 - `start_timer(delay, action)` — runs `action` once after `delay` seconds on its own thread and
   returns the timer. `hop` uses it to shut the connection down at the deadline, and cancels it when
   the request ends. Tests replace it with a timer the fake clock runs.
