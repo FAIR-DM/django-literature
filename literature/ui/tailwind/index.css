@@ -211,8 +211,16 @@
 }
 
 .literature-refill-rows {
-  @apply flex flex-col divide-y divide-base-300 rounded-box border border-base-300 overflow-auto;
+  @apply flex flex-col rounded-box border border-base-300 overflow-auto;
   max-height: 55vh;
+}
+
+.literature-refill-row {
+  @apply border-b border-base-300;
+}
+
+.literature-refill-row:last-child {
+  @apply border-b-0;
 }
 
 .literature-refill-was {

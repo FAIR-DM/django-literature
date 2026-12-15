@@ -797,6 +797,7 @@ OWN_CLASSES = frozenset(
         "literature-find-failed",
         "literature-find-added",
         "literature-find-citation",
+        "literature-refill-row",
         "literature-refill-rows",
         "literature-refill-was",
     }

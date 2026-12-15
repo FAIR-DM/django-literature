@@ -367,6 +367,7 @@
         finding: false,
         addingAll: false,
         refill: { busy: false, done: false, rows: [], message: "" },
+        refillOpener: null,
 
         init() {
           const data = this.$root.dataset;
@@ -608,29 +609,16 @@
         get refillChosen() {
           return this.refill.rows.filter((row) => row.ticked).length;
         },
-        // The differences gathered under their group, in the order the server listed them.
-        get refillGroups() {
-          const groups = [];
-          for (const row of this.refill.rows) {
-            let group = groups.find((other) => other.group === row.group);
-            if (!group) {
-              group = { group: row.group, label: this.refillGroupLabel(row.group), rows: [] };
-              groups.push(group);
-            }
-            group.rows.push(row);
-          }
-          return groups;
-        },
-        refillGroupLabel(group) {
-          return ["core", "dates", "identifiers", "contributors"].includes(group) ? this.t("refill.group." + group) : this.groupLabel(group);
-        },
         refillShort(text) {
           return text.length > 220 ? text.slice(0, 220) + "…" : text;
         },
         async refillFromDoi() {
           if (!this.refillDoi) return;
           this.refill = { busy: true, done: false, rows: [], message: "" };
-          this.$refs.refillDialog.showModal();
+          this.refillOpener = document.activeElement;
+          const dialog = this.$refs.refillDialog;
+          dialog.showModal();
+          dialog.querySelector("button").focus({ preventScroll: true });
           try {
             const answer = await this.postJson(this.config.refill_url, { state: this.payload() });
             this.refill = answer.ok
@@ -639,6 +627,11 @@
           } catch {
             this.refill = { busy: false, done: true, rows: [], message: this.t("refill.unreachable") };
           }
+        },
+        // Hands focus back to the button that opened the dialog, leaving the page where it is.
+        refillClosed() {
+          if (this.refillOpener) this.refillOpener.focus({ preventScroll: true });
+          this.refillOpener = null;
         },
         // Puts one ticked difference into the form's state.
         applyRefillRow(row) {

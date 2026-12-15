@@ -1883,6 +1883,73 @@ class TestBrowserRefill:
         edit_page.keyboard.press("Escape")
         expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
 
+    def test_the_dialog_is_named_after_the_check(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(
+            edit_page.get_by_role("dialog", name="Check against the DOI")
+        ).to_be_visible()
+
+    def test_the_rows_are_one_list_without_group_headings(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        expect(edit_page.locator(f"{REFILL_DIALOG} h4")).to_have_count(0)
+        expect(edit_page.locator(f"{REFILL_DIALOG} ul")).to_have_count(1)
+
+    @pytest.mark.parametrize("size", [(390, 844), (1280, 800)])
+    def test_close_and_apply_stay_outside_the_list_that_scrolls(
+        self, edit_page, refill_item, size
+    ):
+        edit_page.set_viewport_size({"width": size[0], "height": size[1]})
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        outside = edit_page.evaluate(
+            """() => {
+                const list = document.querySelector('[data-editor-refill-rows]');
+                const buttons = document.querySelectorAll(
+                    '[data-editor-refill-dialog] .modal-action button');
+                return buttons.length === 2 &&
+                    [...buttons].every(button => !list.contains(button));
+            }"""
+        )
+        assert outside
+
+    def test_opening_and_closing_leave_the_window_where_it_was(
+        self, edit_page, refill_item
+    ):
+        edit_page.set_viewport_size({"width": 1280, "height": 500})
+        edit_page.evaluate("window.scrollTo(0, 120)")
+        before = edit_page.evaluate("window.scrollY")
+        assert before > 0
+        RefillRoute(edit_page, "differences", ())
+        edit_page.evaluate(
+            """() => {
+                const button = document.querySelector('[data-editor-refill]');
+                button.focus({ preventScroll: true });
+                button.click();
+            }"""
+        )
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        assert edit_page.evaluate("window.scrollY") == before
+        edit_page.keyboard.press("Escape")
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+        assert edit_page.evaluate("window.scrollY") == before
+        assert edit_page.evaluate(
+            "document.activeElement.matches('[data-editor-refill]')"
+        )
+
+    @pytest.mark.parametrize(
+        ("answer", "line"),
+        [
+            ("differences", "3 changes applied. Save to keep them."),
+        ],
+    )
+    def test_the_line_after_applying_has_the_count(
+        self, edit_page, refill_item, answer, line
+    ):
+        refill(edit_page, answer, refill_item)
+        edit_page.click(REFILL_APPLY)
+        expect(edit_page.get_by_text(line)).to_be_visible()
+
     def test_focus_moves_into_the_dialog(self, edit_page, refill_item):
         refill(edit_page, "differences", refill_item)
         expect(edit_page.locator(REFILL_DIALOG)).to_have_attribute("open", "")
