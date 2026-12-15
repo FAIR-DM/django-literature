@@ -366,6 +366,7 @@
         entries: [],
         finding: false,
         addingAll: false,
+        refill: { busy: false, done: false, rows: [], message: "" },
 
         init() {
           const data = this.$root.dataset;
@@ -593,6 +594,79 @@
         },
         remove(entry) {
           this.entries = this.entries.filter((other) => other.key !== entry.key);
+        },
+
+        // ----- checking a stored reference against its DOI -----
+        // The DOI row the check can ask about: one the form's own check accepts.
+        get refillDoi() {
+          return this.state.identifiers.some((row) => row.type === "DOI" && row.value.trim() && !this.identifierProblem(row));
+        },
+        get refillChosen() {
+          return this.refill.rows.filter((row) => row.ticked).length;
+        },
+        // The differences gathered under their group, in the order the server listed them.
+        get refillGroups() {
+          const groups = [];
+          for (const row of this.refill.rows) {
+            let group = groups.find((other) => other.group === row.group);
+            if (!group) {
+              group = { group: row.group, label: this.refillGroupLabel(row.group), rows: [] };
+              groups.push(group);
+            }
+            group.rows.push(row);
+          }
+          return groups;
+        },
+        refillGroupLabel(group) {
+          return ["core", "dates", "identifiers", "contributors"].includes(group) ? this.t("refill.group." + group) : this.groupLabel(group);
+        },
+        refillShort(text) {
+          return text.length > 220 ? text.slice(0, 220) + "…" : text;
+        },
+        async refillFromDoi() {
+          if (!this.refillDoi) return;
+          this.refill = { busy: true, done: false, rows: [], message: "" };
+          this.$refs.refillDialog.showModal();
+          try {
+            const answer = await this.postJson(this.config.refill_url, { state: this.payload() });
+            this.refill = answer.ok
+              ? { busy: false, done: true, rows: answer.rows, message: "" }
+              : { busy: false, done: true, rows: [], message: answer.message };
+          } catch {
+            this.refill = { busy: false, done: true, rows: [], message: this.t("refill.unreachable") };
+          }
+        },
+        // Puts one ticked difference into the form's state.
+        applyRefillRow(row) {
+          if (row.kind === "type") this.state.type = row.value;
+          if (row.kind === "field") this.state.fields[row.name] = row.value;
+          if (row.kind === "date") {
+            this.state.dates[row.name] = { begin: row.value.begin || "", end: row.value.end || "", text: row.value.text || "" };
+            this.dateInputs[row.name] = { begin: row.value.begin || "", end: row.value.end || "" };
+            if (row.value.end) this.endShown[row.name] = true;
+          }
+          if (row.kind === "identifier") {
+            const held = this.state.identifiers.find((other) => other.type === row.name);
+            if (held) held.value = row.value;
+            else this.state.identifiers.push({ key: newKey(), type: row.name, value: row.value, custom: !this.config.identifierTypes.includes(row.name) });
+          }
+          if (row.kind === "contributors") {
+            const incoming = row.value.map((c) => Object.assign(NameParser.blank(row.name), c, { id: null, key: newKey() }));
+            const at = this.state.contributors.findIndex((c) => c.role === row.name);
+            const others = this.state.contributors.filter((c) => c.role !== row.name);
+            const place = at < 0 ? (row.name === "author" ? 0 : others.length) : at;
+            others.splice(place, 0, ...incoming);
+            this.state.contributors = others;
+          }
+        },
+        // Fills the form with the ticked differences. Nothing is stored: saving does that.
+        applyRefill() {
+          const chosen = this.refill.rows.filter((row) => row.ticked);
+          if (!chosen.length) return;
+          for (const row of chosen) this.applyRefillRow(row);
+          this.dirty = true;
+          this.$refs.refillDialog.close();
+          this.toast(this.plural("refill.applied", chosen.length));
         },
 
         // ----- what the bar and rail follow -----

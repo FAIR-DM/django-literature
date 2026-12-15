@@ -637,6 +637,9 @@ class TestEditorConfig:
         assert config["lookup_split_url"] == reverse("literature:item-lookup-split")
         assert config["lookup_url"] == reverse("literature:item-lookup")
 
+    def test_names_the_route_the_refill_dialog_posts_to(self, config):
+        assert config["refill_url"] == reverse("literature:item-lookup-refill")
+
     def test_describes_every_column_the_editor_sets(self, config):
         assert set(config["fields"]) == set(EditorState.SCALAR_FIELDS)
         assert set(config["cslKeys"]) == set(EditorState.SCALAR_FIELDS)
@@ -1611,3 +1614,174 @@ class TestBrowserFindBox:
         add_page.wait_for_selector("[data-editor-form]", state="visible")
         assert browser_state(add_page)["fields"]["title"] == "Alpha waves"
         expect(add_page.locator("[data-editor-source]")).to_be_visible()
+
+
+REFILL_ANSWERS = json.loads(
+    (Path(__file__).parents[1] / "data/lookup/refill_answers.json").read_text()
+)
+REFILL_BUTTON = "[data-editor-refill]"
+REFILL_DIALOG = "[data-editor-refill-dialog]"
+REFILL_ROW = "[data-editor-refill-row]"
+REFILL_APPLY = "[data-editor-refill-apply]"
+
+
+class RefillRoute:
+    """Answers the refill route from a recorded answer and notes every post made.
+
+    Attributes:
+        asked: The state each refill request carried, in order.
+        saved: The address of each post to the add or edit page.
+    """
+
+    def __init__(self, page, answer, saving):
+        self.asked = []
+        self.saved = []
+        self.saving = saving
+        self.answer = REFILL_ANSWERS[answer]
+        page.route(f"**{reverse('literature:item-lookup-refill')}", self.respond)
+        page.on("request", self.note_save)
+
+    def respond(self, route):
+        self.asked.append(route.request.post_data_json["state"])
+        route.fulfill(json=self.answer)
+
+    def note_save(self, request):
+        if request.method == "POST" and request.url.endswith(self.saving):
+            self.saved.append(request.url)
+
+
+@pytest.fixture
+def refill_item():
+    """Return a saved book with a DOI, an author and an editor."""
+    item = ItemFactory(type=ItemType.BOOK, title="Old title", volume="")
+    ItemIdentifierFactory(item=item, type="DOI", value="10.1234/test")
+    ItemNameFactory(
+        item=item,
+        role=NameRole.AUTHOR,
+        name=NameFactory(family="Doe", given="Jane"),
+    )
+    ItemNameFactory(
+        item=item,
+        role=NameRole.EDITOR,
+        name=NameFactory(family="Roe", given="Rick"),
+    )
+    return item
+
+
+def refill(page, answer, item):
+    """Route the refill answer for *item*'s page and press the button."""
+    saving = (reverse(ADD), reverse("literature:item-update", args=[item.pk]))
+    route = RefillRoute(page, answer, saving)
+    page.click(REFILL_BUTTON)
+    return route
+
+
+@in_browser
+class TestBrowserRefill:
+    @pytest.fixture
+    def edit_page(self, signed_in, live_server, refill_item):
+        open_editor(signed_in, live_server, refill_item)
+        return signed_in
+
+    def test_the_button_shows_and_hides_as_the_doi_becomes_valid_and_invalid(
+        self, edit_page, refill_item
+    ):
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_visible()
+        edit_page.fill('[data-editor-identifiers] input[type="text"]', "not a doi")
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_hidden()
+        edit_page.fill('[data-editor-identifiers] input[type="text"]', "10.5555/ok")
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_visible()
+
+    def test_the_button_is_not_offered_while_the_form_holds_no_doi(
+        self, signed_in, live_server
+    ):
+        open_editor(signed_in, live_server, ItemFactory(title="No DOI"))
+        expect(signed_in.locator(REFILL_BUTTON)).to_be_hidden()
+
+    def test_the_form_is_sent_as_it_stands_to_the_refill_route(
+        self, edit_page, refill_item
+    ):
+        edit_page.fill("#field-title", "Typed here")
+        route = refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        assert route.asked[0]["fields"]["title"] == "Typed here"
+
+    def test_rows_come_ticked_as_the_server_gave_them(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        ticked = edit_page.locator(f"{REFILL_ROW} input[type=checkbox]:checked")
+        expect(ticked).to_have_count(3)
+        expect(edit_page.locator(REFILL_APPLY)).to_be_enabled()
+
+    def test_applying_fills_the_ticked_rows_only_and_posts_nothing(
+        self, edit_page, refill_item
+    ):
+        route = refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        edit_page.click(REFILL_APPLY)
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+        state = browser_state(edit_page)
+        assert state["fields"]["volume"] == "12"
+        assert state["dates"]["issued"]["begin"] == "2020-05"
+        assert [(i["type"], i["value"]) for i in state["identifiers"]] == [
+            ("DOI", "10.1234/test"),
+            ("ISSN", "0028-0836"),
+        ]
+        assert (state["type"], state["fields"]["title"]) == ("book", "Old title")
+        assert families(edit_page) == ["Doe", "Roe"]
+        assert route.saved == []
+        assert edit_page.evaluate(
+            "Alpine.$data(document.querySelector('[data-literature-editor]')).dirty"
+        )
+
+    def test_applying_a_role_replaces_that_roles_rows_and_keeps_the_others(
+        self, edit_page, refill_item
+    ):
+        route = refill(edit_page, "differences", refill_item)
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(5).check()
+        edit_page.click(REFILL_APPLY)
+        assert families(edit_page) == ["Smith", "Lee", "Roe"]
+        rows = browser_state(edit_page)["contributors"]
+        assert [row["id"] for row in rows[:2]] == [None, None]
+        assert route.saved == []
+
+    def test_a_ticked_conflict_replaces_the_forms_value(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(0).check()
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(1).check()
+        edit_page.click(REFILL_APPLY)
+        state = browser_state(edit_page)
+        assert (state["type"], state["fields"]["title"]) == (
+            "article-journal",
+            "New title",
+        )
+
+    def test_everything_matching_shows_no_apply(self, edit_page, refill_item):
+        refill(edit_page, "matches", refill_item)
+        expect(edit_page.locator("[data-editor-refill-matches]")).to_be_visible()
+        expect(edit_page.locator(REFILL_APPLY)).to_be_hidden()
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(0)
+
+    def test_a_failure_says_why_and_leaves_the_form_unchanged(
+        self, edit_page, refill_item
+    ):
+        before = browser_state(edit_page)
+        refill(edit_page, "failure", refill_item)
+        expect(edit_page.locator("[data-editor-refill-message]")).to_have_text(
+            REFILL_ANSWERS["failure"]["message"]
+        )
+        expect(edit_page.locator(REFILL_APPLY)).to_be_hidden()
+        assert browser_state(edit_page) == before
+
+    def test_escape_closes_the_dialog(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_DIALOG)).to_have_attribute("open", "")
+        edit_page.keyboard.press("Escape")
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+
+    def test_focus_moves_into_the_dialog(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_DIALOG)).to_have_attribute("open", "")
+        assert edit_page.evaluate(
+            "document.activeElement.closest('[data-editor-refill-dialog]') !== null"
+        )

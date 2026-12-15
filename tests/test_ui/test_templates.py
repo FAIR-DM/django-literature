@@ -558,6 +558,34 @@ APPROVED_LOOK_ALLOWED = {
         "loading-spinner",
         "loading-xs",
     },
+    "refill_button.html": {
+        "btn",
+        "btn-primary",
+        "btn-sm",
+        "btn-soft",
+    },
+    "refill_dialog.html": {
+        "alert",
+        "alert-soft",
+        "alert-success",
+        "btn",
+        "btn-ghost",
+        "btn-primary",
+        "checkbox",
+        "checkbox-sm",
+        "loading",
+        "loading-sm",
+        "loading-spinner",
+        "modal",
+        "modal-action",
+        "modal-backdrop",
+        "modal-bottom",
+        "modal-box",
+        "mt-0.5",
+        "sm:max-w-2xl",
+        "sm:modal-middle",
+        "tracking-wide",
+    },
     "editor_dialogs.html": {
         "badge",
         "badge-soft",
@@ -761,6 +789,8 @@ OWN_CLASSES = frozenset(
         "literature-find-failed",
         "literature-find-added",
         "literature-find-citation",
+        "literature-refill-rows",
+        "literature-refill-was",
     }
 )
 STYLESHEET = APP_TEMPLATES_DIR.parent / "tailwind" / "index.css"

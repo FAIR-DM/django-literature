@@ -669,4 +669,5 @@ DOI registry holds and returns one `Row` for each place they differ: the type, a
 identifier type or a role's contributor list. Only a value the registry holds is compared, so no row
 offers to empty a field. A row is ticked when the form's value is empty. `Differences` is the list the
 function builds, and `RefillView` serves it as JSON to the editor's "Check against the DOI" action for
-a user who may change references. It stores nothing.
+a user who may change references. It stores nothing. The editor's dialog fills the form with the rows a
+person leaves ticked; see "Put the DOI check on your own page" in the displaying guide.

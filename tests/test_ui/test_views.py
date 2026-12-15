@@ -3932,6 +3932,35 @@ class FindBoxPage(HTMLParser):
         )
 
 
+class RefillPage(FindBoxPage):
+    """The refill button and dialog, read the way ``FindBoxPage`` reads the find box.
+
+    Text an ``x-effect`` sets counts as the control's name, and
+    so does the label a box sits inside.
+    """
+
+    ROOTS = ("data-editor-refill", "data-editor-refill-dialog")
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if any(root in attrs for root in self.ROOTS):
+            self.depth = 1
+        elif self.depth and tag not in self.VOID:
+            self.depth += 1
+        if not self.depth:
+            return
+        if tag == "label" and "for" in attrs:
+            self.labels.add(attrs["for"])
+        element = [tag, attrs, ""]
+        self.elements.append(element)
+        if tag not in self.VOID:
+            self.stack.append(element)
+        if "textContent" in attrs.get("x-effect", ""):
+            self.handle_data("text set by the script")
+        if tag == "input" and any(held[0] == "label" for held in self.stack):
+            element[2] = "named by the label around it"
+
+
 class TestEditorPageStartScreen:
     def test_adding_opens_on_the_start_screen_with_a_tile_per_common_type(
         self, editor_add_page
@@ -3968,15 +3997,39 @@ class TestEditorPageStartScreen:
     def test_editing_has_no_start_screen(self, editor_edit_page):
         assert "data-editor-start" not in editor_edit_page.content.decode()
 
+    def test_the_refill_button_and_dialog_are_not_on_the_add_page(
+        self, editor_add_page
+    ):
+        html = editor_add_page.content.decode()
+        assert "data-editor-refill" not in html
+
 
 class TestEditorPageEditPage:
     def test_the_find_box_is_not_on_the_edit_page(self, editor_edit_page):
         assert "data-find-box" not in editor_edit_page.content.decode()
 
-    def test_the_seam_for_checking_a_reference_is_there_and_empty(
+    def test_the_refill_button_sits_in_the_refill_seam(self, editor_edit_page):
+        html = editor_edit_page.content.decode()
+        seam = html.index('data-editor-seam="refill"')
+        assert seam < html.index("data-editor-refill>") < html.index("</header>", seam)
+
+    def test_the_refill_dialog_is_on_the_edit_page(self, editor_edit_page):
+        assert "data-editor-refill-dialog" in editor_edit_page.content.decode()
+
+    def test_the_refill_results_region_is_a_polite_live_region(self, editor_edit_page):
+        page = RefillPage(editor_edit_page.content.decode())
+        region = page.find("data-editor-refill-results")
+        assert len(region) == 1
+        assert region[0][1]["aria-live"] == "polite"
+
+    def test_every_control_in_the_refill_button_and_dialog_has_an_accessible_name(
         self, editor_edit_page
     ):
-        assert 'data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
+        page = RefillPage(editor_edit_page.content.decode())
+        controls = page.controls()
+        assert controls
+        unnamed = [tag for tag, attrs, text in controls if not page.named(attrs, text)]
+        assert not unnamed
 
     def test_the_page_opens_on_the_form(self, editor_edit_page):
         assert page_attribute(editor_edit_page, "data-mode") == "edit"

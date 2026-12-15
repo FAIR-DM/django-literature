@@ -93,6 +93,27 @@ public address, and only after every address its host names has been checked
 of the page, the box needs JavaScript. The settings are on the
 [settings page](../reference/settings.md).
 
+### Checking a reference against its DOI
+
+On a stored reference's edit page, a "Check against the DOI" button appears beside the heading while
+the form holds a valid DOI, and goes again if the DOI is edited into something that is not one. It
+is not on the add page. To fill in what a registry knows:
+
+1. Press **Check against the DOI**. The dialog asks the registry about the DOI in the form as it
+   stands, unsaved changes included.
+2. Read the list. Each difference has a tick, the form's current value struck through beside the
+   registry's, and sits under its heading (type and title, a group of fields, dates, identifiers,
+   people). A field the form leaves empty comes ticked; a value that conflicts with the form's does
+   not.
+3. Tick the ones to take and press **Apply**. The dialog says how many were applied and closes.
+4. Save the form as usual.
+
+Applying puts only the ticked values into the form and marks it unsaved: nothing is stored until you
+save, and a registry never empties a field. Ticking a role's people replaces that role's rows with
+the registry's, in the registry's order, and leaves the other roles alone. When nothing differs the
+dialog says everything matches and offers no Apply. When the registry cannot be reached or has no
+record, it says why and the form is left as it was.
+
 ### Fields follow the type
 
 Labels and fields follow the reference's type: a journal article's container is its "Journal", a

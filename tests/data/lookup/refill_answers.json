@@ -1,0 +1,110 @@
+{
+  "differences": {
+    "ok": true,
+    "source": "Crossref",
+    "rows": [
+      {
+        "name": "type",
+        "label": "Type",
+        "group": "core",
+        "kind": "type",
+        "current": "Book",
+        "found": "Journal Article",
+        "value": "article-journal",
+        "empty": false,
+        "ticked": false
+      },
+      {
+        "name": "title",
+        "label": "Title",
+        "group": "core",
+        "kind": "field",
+        "current": "Old title",
+        "found": "New title",
+        "value": "New title",
+        "empty": false,
+        "ticked": false
+      },
+      {
+        "name": "volume",
+        "label": "Volume",
+        "group": "numbering",
+        "kind": "field",
+        "current": "",
+        "found": "12",
+        "value": "12",
+        "empty": true,
+        "ticked": true
+      },
+      {
+        "name": "issued",
+        "label": "Published",
+        "group": "dates",
+        "kind": "date",
+        "current": "",
+        "found": "2020-05",
+        "value": {
+          "begin": "2020-05",
+          "end": "",
+          "text": ""
+        },
+        "empty": true,
+        "ticked": true
+      },
+      {
+        "name": "ISSN",
+        "label": "ISSN",
+        "group": "identifiers",
+        "kind": "identifier",
+        "current": "",
+        "found": "0028-0836",
+        "value": "0028-0836",
+        "empty": true,
+        "ticked": true
+      },
+      {
+        "name": "author",
+        "label": "Authors",
+        "group": "contributors",
+        "kind": "contributors",
+        "current": "Jane Doe",
+        "found": "Ann Smith, Bo Lee",
+        "value": [
+          {
+            "id": null,
+            "role": "author",
+            "family": "Smith",
+            "given": "Ann",
+            "literal": "",
+            "org": false,
+            "non_dropping_particle": "",
+            "dropping_particle": "",
+            "suffix": ""
+          },
+          {
+            "id": null,
+            "role": "author",
+            "family": "Lee",
+            "given": "Bo",
+            "literal": "",
+            "org": false,
+            "non_dropping_particle": "",
+            "dropping_particle": "",
+            "suffix": ""
+          }
+        ],
+        "empty": false,
+        "ticked": false
+      }
+    ]
+  },
+  "matches": {
+    "ok": true,
+    "source": "Crossref",
+    "rows": []
+  },
+  "failure": {
+    "ok": false,
+    "message": "The DOI registry has no record of that DOI."
+  }
+}

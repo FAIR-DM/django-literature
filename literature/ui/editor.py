@@ -928,6 +928,7 @@ class EditorConfig:
             "limits": cls.limits(),
             "lookup_split_url": reverse("literature:item-lookup-split"),
             "lookup_url": reverse("literature:item-lookup"),
+            "refill_url": reverse("literature:item-lookup-refill"),
         }
 
     @classmethod

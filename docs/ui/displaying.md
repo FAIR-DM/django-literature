@@ -125,6 +125,32 @@ catalogue's views supply, and the routes `literature:item-lookup-split` and `lit
 behind them. To change the look, provide a template of the same name earlier on the template search
 path.
 
+## Put the DOI check on your own page
+
+`<c-literature.refill-button>` draws the "Check against the DOI" button, and
+`<c-literature.refill-dialog>` draws the dialog that lists what the DOI registry holds that the form
+does not. Neither takes an attribute: both read the state of the Alpine component `literatureEditor`,
+so they work only inside it. The edit page draws the button in the header's refill seam and the
+dialog after the editor's other dialogs, only when it edits a stored reference:
+
+```html
+<div class="empty:hidden" data-editor-seam="refill">
+  {% if item %}<c-literature.refill-button />{% endif %}
+</div>
+...
+{% if item %}<c-literature.refill-dialog />{% endif %}
+```
+
+The button shows while `refillDoi` is true: the form holds a DOI row that the editor's own identifier
+check accepts, so it appears and disappears as a person types. Pressing it calls `refillFromDoi()`,
+which posts the form's state to the `refill_url` key of the page's `editor_config` (the route
+`literature:item-lookup-refill`) and opens the dialog. The dialog's polite live region shows a busy
+note, the failure sentence the server gave, "Everything matches", or the rows grouped under
+`refillGroups`. Each row is ticked as the server gave it: a field the form leaves empty is ticked and a
+value that conflicts is not. Apply calls `applyRefill()`, which puts only the ticked rows into the
+form, replaces a role's contributor rows with the registry's for that role, leaves the other roles
+alone and marks the form unsaved. It stores nothing: the person saves as usual.
+
 ## Show the citation bar on your own page
 
 Three components draw the bar the catalogue's reference pages and its editor end with. Use them on a page of your own

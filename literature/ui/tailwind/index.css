@@ -209,3 +209,13 @@
 .literature-find-citation i {
   @apply italic;
 }
+
+.literature-refill-rows {
+  @apply flex flex-col divide-y divide-base-300 rounded-box border border-base-300 overflow-auto;
+  max-height: 55vh;
+}
+
+.literature-refill-was {
+  @apply line-through;
+  text-decoration-color: color-mix(in oklab, var(--color-error) 50%, transparent);
+}
