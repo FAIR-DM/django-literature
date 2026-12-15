@@ -96,8 +96,8 @@ abstract, folded after about fifteen lines; the keywords as tags; a timeline of 
 reference holds in plain words, such as "4–9 Dec 2017"; the rest of the record under headings;
 and lists of more by the same authors and of what else appeared in the same journal, drawn with
 the [reference card](displaying.md#show-a-reference-as-a-card). The timeline is drawn only when
-the reference holds more than one date. A date held only as text, such as "in press", is read
-under **Details**, in **Status**, when the reference has one.
+the reference holds more than one date. A date held only as text, such as "circa 1922", is not
+drawn on the page; it appears in the citation.
 
 **Complete this record** tells an editor what a reference of its type usually holds and this one
 lacks: a journal article without a DOI or pages, a book without a publisher or an ISBN. Each is a
