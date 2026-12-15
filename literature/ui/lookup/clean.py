@@ -127,7 +127,9 @@ def repeats_doi_link(url: Any, doi: Any) -> bool:
     if not isinstance(url, str) or not isinstance(doi, str) or not doi:
         return False
     match = DOI_LINK_RE.match(url.strip())
-    return bool(match) and unquote(match["doi"]).casefold() == doi.strip().casefold()
+    if match is None:
+        return False
+    return unquote(match.group("doi")).casefold() == doi.strip().casefold()
 
 
 def csl_type(record_type: Any, source: str) -> str | None:

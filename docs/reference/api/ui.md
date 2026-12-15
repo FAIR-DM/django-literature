@@ -585,7 +585,9 @@ recognised. The helpers `doi`, `arxiv`, `isbn`, `pubmed` and `url` each read one
 
 `split_paste(text)` turns a paste into the items to look up. A paste that starts with `@` or
 `TY  -` is one `entry` item (`is_entry` decides); otherwise each non-blank line is an item, in
-order, and a line repeating an earlier kind and value is left out.
+order, and a line repeating an earlier kind and value is left out. Each item also holds `typed`,
+the line as it was written. `entry_label(text)` names the format of an entry paste, `BibTeX entry`
+or `RIS entry`.
 
 `reasons` holds the fixed reasons a line finds nothing. Each `Reason` has a stable `code` and a
 translatable `message`; `Reason.sentence()` returns it as text. `LIMIT_REACHED` carries a `{when}`
@@ -598,8 +600,10 @@ becomes `article-journal`, `book-chapter` becomes `chapter`, `proceedings-articl
 `paper-conference` and `posted-content` becomes `article`. A type the catalogue does not hold
 becomes `document`. `plain_text` reduces markup in the title, abstract and container title to
 text, and `first_entry` reduces a list-valued ISSN, ISBN, title or container title to its first
-entry, and `literal_name` keeps an organisation a registry gives as `{"name": …}` as a literal name. A
-record with unknown keys or no title does not raise.
+entry, and `literal_name` keeps an organisation a registry gives as `{"name": …}` as a literal name.
+`plain_text` also leaves out a JATS section title such as `SUMMARY`, and `repeats_doi_link(url, doi)`
+says whether a `URL` is only the `doi.org` or `dx.doi.org` address of the record's own DOI; `clean_csl`
+drops such a `URL`. A record with unknown keys or no title does not raise.
 
 ## `literature.ui.lookup.sources`
 

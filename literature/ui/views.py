@@ -116,8 +116,6 @@ ADD_PERMISSION = "literature.add_item"
 CHANGE_PERMISSION = "literature.change_item"
 DELETE_PERMISSION = "literature.delete_item"
 
-logger = logging.getLogger(__name__)
-
 
 class HasPermission:
     """A ``show_<action>_action`` flag that draws a link only for users holding *permission*.
@@ -1024,14 +1022,18 @@ class LookupView(LookupTextView):
             if not held:
                 return None
         except Exception:
-            logger.exception("A found record could not be read into editor state")
+            logging.getLogger(__name__).exception(
+                "A found record could not be read into editor state"
+            )
             return None
         try:
             state = csl_state({k: v for k, v in csl.items() if k not in held})
         except ValidationError:
             return None
         except Exception:
-            logger.exception("A found record could not be read into editor state")
+            logging.getLogger(__name__).exception(
+                "A found record could not be read into editor state"
+            )
             return None
         state["identifiers"] = [
             {"type": kind, "value": str(csl[kind])} for kind in held
