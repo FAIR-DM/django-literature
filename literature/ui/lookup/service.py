@@ -65,10 +65,13 @@ class Missed:
 
         Returns:
             The sentence, naming what was asked for when a registry has no such
-            record, and when to try again for the limit.
+            record, naming the service that did not answer, and when to try again
+            for the limit.
         """
         if self.reason is reasons.NO_RECORD and self.kind in reasons.NO_RECORD_FOR:
             return str(reasons.NO_RECORD_FOR[self.kind]).format(value=self.value)
+        if self.reason is reasons.UNREACHABLE and self.kind in reasons.UNREACHABLE_FOR:
+            return str(reasons.UNREACHABLE_FOR[self.kind])
         if self.reason is not reasons.LIMIT_REACHED:
             return self.reason.sentence()
         moment = timezone.now()

@@ -50,6 +50,15 @@ NO_RECORD_FOR = {
 UNREACHABLE = Reason(
     "unreachable", _("The service could not be reached or did not answer.")
 )
+#: What "the service could not be reached or did not answer" reads as for each kind
+#: of line, naming the service asked. Any other kind reads as :data:`UNREACHABLE` does.
+UNREACHABLE_FOR = {
+    "doi": _("The DOI service did not answer. Try again in a moment."),
+    "arxiv": _("arXiv did not answer. Try again in a moment."),
+    "isbn": _("Open Library did not answer. Try again in a moment."),
+    "pubmed": _("PubMed did not answer. Try again in a moment."),
+    "url": _("The page did not answer. Try again in a moment."),
+}
 PAGE_UNOPENED = Reason("page_unopened", _("The page could not be opened."))
 NO_TITLE = Reason("no_title", _("The page has no title to cite."))
 HOST_REFUSED = Reason(

@@ -164,6 +164,39 @@ class TestMissedSentence:
 
         assert missed.sentence() == reasons.NO_RECORD.sentence()
 
+    @pytest.mark.parametrize(
+        ("kind", "name"),
+        [
+            ("doi", "DOI"),
+            ("isbn", "Open Library"),
+            ("pubmed", "PubMed"),
+            ("arxiv", "arXiv"),
+            ("url", "page"),
+        ],
+    )
+    def test_a_service_that_did_not_answer_is_named_by_the_kind_of_line(
+        self, kind, name
+    ):
+        missed = service.Missed(reasons.UNREACHABLE, kind=kind)
+
+        assert name in missed.sentence()
+        assert missed.sentence() != reasons.UNREACHABLE.sentence()
+
+    def test_a_service_that_did_not_answer_for_an_unknown_kind_reads_generally(self):
+        missed = service.Missed(reasons.UNREACHABLE)
+
+        assert missed.sentence() == reasons.UNREACHABLE.sentence()
+
+    def test_an_unreachable_registry_is_named_when_asked_again_and_again(
+        self, registry, editor
+    ):
+        registry.fail(DOI_URL, fetch.COULD_NOT_REACH)
+
+        (outcome,) = service.look_up(DOI, editor)
+
+        assert outcome.kind == "doi"
+        assert "DOI" in outcome.sentence()
+
 
 class TestLimit:
     def test_at_the_limit_the_source_is_not_asked_and_the_time_left_is_given(

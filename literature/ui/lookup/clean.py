@@ -102,7 +102,7 @@ def first_entry(value: Any) -> Any:
 def plain_text(value: Any) -> str | None:
     """Return ``value`` as text without markup, entities or runs of whitespace.
 
-    A break between two JATS paragraphs stays, as a blank line.
+    Two JATS paragraphs are joined with one space.
 
     Args:
         value: The title, abstract or container title as the registry gave it.
@@ -113,11 +113,8 @@ def plain_text(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     paragraphs = PARAGRAPH_BREAK_RE.split(SECTION_TITLE_RE.sub("", value))
-    cleaned = (
-        SPACES_RE.sub(" ", html.unescape(strip_tags(paragraph))).strip()
-        for paragraph in paragraphs
-    )
-    return "\n\n".join(paragraph for paragraph in cleaned if paragraph) or None
+    text = " ".join(html.unescape(strip_tags(paragraph)) for paragraph in paragraphs)
+    return SPACES_RE.sub(" ", text).strip() or None
 
 
 def repeats_doi_link(url: Any, doi: Any) -> bool:

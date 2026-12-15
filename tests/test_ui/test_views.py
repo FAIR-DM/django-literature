@@ -4408,6 +4408,24 @@ class TestLookupView:
             "message": reasons.NO_RECORD.sentence(),
         }
 
+    @pytest.mark.parametrize(
+        ("line", "url", "name"),
+        [
+            (LOOKUP_DOI, LOOKUP_DOI_URL, "DOI"),
+            (LOOKUP_ISBN, LOOKUP_ISBN_URL, "Open Library"),
+        ],
+    )
+    def test_a_registry_that_did_not_answer_is_named_in_the_sentence(
+        self, client, registry, line, url, name
+    ):
+        from literature.ui.lookup import fetch
+
+        registry.fail(url, fetch.COULD_NOT_REACH)
+        response = lookup_post(client, "literature:item-lookup", {"text": line})
+        (result,) = response.json()["results"]
+        assert result["reason"] == "unreachable"
+        assert name in result["message"]
+
     def test_a_pasted_block_of_three_entries_gives_three_results(
         self, client, answer_with, found_record
     ):

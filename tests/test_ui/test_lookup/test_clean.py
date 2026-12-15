@@ -127,10 +127,10 @@ class TestPlainText:
         assert "Heat flow in the upper crust & mantle." in cleaned["abstract"]
         assert "A second paragraph." in cleaned["abstract"]
 
-    def test_a_jats_abstract_keeps_a_blank_line_between_paragraphs(self, recorded):
+    def test_a_jats_abstract_joins_its_paragraphs_with_one_space(self, recorded):
         cleaned = clean_csl(recorded("crossref_article"), "crossref")
 
-        assert "mantle.\n\nA second paragraph." in cleaned["abstract"]
+        assert "mantle. A second paragraph." in cleaned["abstract"]
 
     def test_a_jats_abstract_does_not_keep_its_section_title(self, recorded):
         cleaned = clean_csl(recorded("crossref_article"), "crossref")

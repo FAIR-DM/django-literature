@@ -34,6 +34,18 @@ class TestReasons:
         assert isinstance(message, Promise)
         assert str(message).strip()
 
+    def test_each_kind_of_line_has_a_sentence_for_a_service_that_did_not_answer(self):
+        assert sorted(reasons.UNREACHABLE_FOR) == [
+            "arxiv",
+            "doi",
+            "isbn",
+            "pubmed",
+            "url",
+        ]
+        for message in reasons.UNREACHABLE_FOR.values():
+            assert isinstance(message, Promise)
+            assert str(message).strip()
+
     def test_the_limit_sentence_carries_when_to_try_again(self):
         sentence = reasons.LIMIT_REACHED.sentence(when="in 12 minutes")
 
