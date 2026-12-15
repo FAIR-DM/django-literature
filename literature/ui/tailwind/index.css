@@ -65,6 +65,24 @@
   @apply italic;
 }
 
+.literature-import-bar-wrap {
+  margin-inline: calc(var(--spacing) * -4);
+}
+
+.literature-import-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 40rem) {
+  .literature-import-bar-wrap {
+    margin-inline: 0;
+  }
+
+  .literature-import-bar {
+    @apply border rounded-t-box;
+  }
+}
+
 .literature-preview-line {
   @apply h-3;
 }
