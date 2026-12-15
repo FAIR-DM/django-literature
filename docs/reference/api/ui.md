@@ -638,7 +638,9 @@ and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds
   report or conference paper when the `citation_*` tags say so) with the address and the day it was
   read as `accessed`. A page with no title is `NO_TITLE`. A page over the cap, one that is not
   HTML, and one that answers 404, 410 or an error status are `PAGE_UNOPENED`. `PageTags` is the
-  parser.
+  parser. A page's `citation_author` tags give at most `MAX_PAGE_NAMES` (100) authors, the first
+  hundred in page order, so a page cannot make a lookup write thousands of names. A registry's
+  record is not cut: it is stored exactly as it is shown.
 - `entry(text)` reads a paste that starts with `@` through the configured format named `bibtex`, and
   any other through the one named `ris`, making no outside request. It returns one record per entry;
   an entry that cannot be read is its `Reason` in that place, and a comment or header block is left

@@ -31,6 +31,17 @@ class TestDoi:
         assert "reference" not in found
         assert registry.calls == [(DOI_URL, CSL_ACCEPT)]
 
+    def test_a_registry_record_keeps_every_author(self, registry, recorded):
+        count = sources.MAX_PAGE_NAMES + 50
+        record = recorded("crossref_article") | {
+            "author": [{"family": f"Name{n}", "given": "G"} for n in range(count)]
+        }
+        registry.answer(DOI_URL, record)
+
+        found = sources.doi(DOI)
+
+        assert len(found["author"]) == count
+
     def test_a_list_valued_issn_and_container_title_come_out_as_one_value(
         self, registry, recorded
     ):
@@ -267,6 +278,20 @@ class TestUrl:
         assert found["issued"] == {"date-parts": [[2021, 5, 14]]}
         assert found["URL"] == PAGE
         assert registry.calls[0][1].startswith("text/html")
+
+    def test_a_page_with_many_author_tags_keeps_only_the_first_hundred(self, registry):
+        tags = "".join(
+            f'<meta name="citation_author" content="Name{number}, Given">'
+            for number in range(sources.MAX_PAGE_NAMES + 50)
+        )
+        title = '<meta name="citation_title" content="A title">'
+        page = f"<html><head>{title}{tags}</head></html>"
+        registry.answer(PAGE, page, HTML)
+
+        found = sources.url(PAGE)
+
+        assert len(found["author"]) == sources.MAX_PAGE_NAMES == 100
+        assert found["author"][0] == {"family": "Name0", "given": "Given"}
 
     def test_open_graph_alone_gives_a_webpage(self, registry, recorded_text):
         registry.answer(PAGE, recorded_text("page_opengraph.html"), HTML)

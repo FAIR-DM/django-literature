@@ -97,7 +97,9 @@ sets `LOOKUP_LIMIT` and `LOOKUP_LIMIT_PERIOD`). A pasted BibTeX or RIS entry is 
 and never counted. An answer from a service is kept for a day, so finding the same DOI again, by
 anyone, asks nobody; it still counts against the limit. A web address is fetched only from a
 public address, and only after every address its host names has been checked
-([ADR 0043](../adr/0043-lookups-contact-only-public-addresses-they-have-checked.md)). Like the rest
+([ADR 0043](../adr/0043-lookups-contact-only-public-addresses-they-have-checked.md)). A page's
+author tags give its first 100 authors and no more; a registry's record keeps all of its
+authors. Like the rest
 of the page, the box needs JavaScript. The settings are on the
 [settings page](../reference/settings.md).
 

@@ -29,6 +29,7 @@ PAGE_ACCEPT = "text/html,application/xhtml+xml"
 PAGE_TYPES = ("text/html", "application/xhtml+xml")
 CHARSET_RE = re.compile(r"charset=([\w.:-]+)", re.IGNORECASE)
 NUMBER_RE = re.compile(r"\d+")
+MAX_PAGE_NAMES = 100
 DOI_TAGS = ("citation_doi", "dc.identifier", "prism.doi")
 
 
@@ -351,7 +352,8 @@ class PageTags(HTMLParser):
         record: dict[str, Any] = {
             "title": self.first("citation_title"),
             "author": [
-                split_name(name) for name in self.meta.get("citation_author", [])
+                split_name(name)
+                for name in self.meta.get("citation_author", [])[:MAX_PAGE_NAMES]
             ],
             "container-title": self.first(
                 "citation_journal_title",
