@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 00:42+0000\n"
+"POT-Creation-Date: 2026-12-15 01:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -235,7 +235,7 @@ msgid_plural "Container Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:81 ui/contributors.py:38 ui/views.py:1107
+#: choices.py:81 ui/contributors.py:38 ui/views.py:1121
 msgid "Contributor"
 msgid_plural "Contributors"
 msgstr[0] ""
@@ -1305,50 +1305,54 @@ msgstr ""
 msgid "The record is not shaped as CSL JSON is."
 msgstr ""
 
-#: ui/editor.py:322 ui/editor.py:340 ui/editor.py:358
+#: ui/editor.py:323 ui/editor.py:360 ui/editor.py:378 ui/editor.py:396
 msgid "This is not in the form the editor sends."
 msgstr ""
 
-#: ui/editor.py:483
+#: ui/editor.py:333
+msgid "This contains a character that cannot be stored."
+msgstr ""
+
+#: ui/editor.py:524
 #, python-format
 msgid "A reference can hold at most %(limit)d contributors."
 msgstr ""
 
-#: ui/editor.py:496
+#: ui/editor.py:537
 msgid "Enter the organisation's name, or remove this row."
 msgstr ""
 
-#: ui/editor.py:500
+#: ui/editor.py:541
 msgid "Enter a family name, or remove this row."
 msgstr ""
 
-#: ui/editor.py:503
+#: ui/editor.py:544
 msgid "Choose a role."
 msgstr ""
 
-#: ui/editor.py:572
+#: ui/editor.py:613
 #, python-format
 msgid "A reference can hold at most %(limit)d identifiers."
 msgstr ""
 
-#: ui/editor.py:585
+#: ui/editor.py:626
 msgid "Choose the identifier type."
 msgstr ""
 
-#: ui/editor.py:588
+#: ui/editor.py:629
 #, python-format
 msgid "This reference already has a %(kind)s identifier."
 msgstr ""
 
-#: ui/editor.py:635 ui/templates/cotton/literature/editor_text.html:12
+#: ui/editor.py:676 ui/templates/cotton/literature/editor_text.html:12
 msgid "Write the date as a year, a year and month, or a full date."
 msgstr ""
 
-#: ui/editor.py:653
+#: ui/editor.py:694
 msgid "An end date needs a start date."
 msgstr ""
 
-#: ui/editor.py:655
+#: ui/editor.py:696
 msgid "The end date is before the start date."
 msgstr ""
 
@@ -1901,17 +1905,17 @@ msgstr ""
 msgid "Legal and standards"
 msgstr ""
 
-#: ui/mounted.py:34 ui/views.py:78
+#: ui/mounted.py:34 ui/views.py:89
 msgid "Publications"
 msgstr ""
 
 #: ui/mounted.py:40 ui/templates/literature/ui/item_form.html:29
-#: ui/templates/literature/ui/item_form.html:65 ui/views.py:393
+#: ui/templates/literature/ui/item_form.html:65 ui/views.py:404
 msgid "Add a reference"
 msgstr ""
 
 #: ui/mounted.py:46 ui/templates/literature/ui/import_start.html:21
-#: ui/views.py:457
+#: ui/views.py:468
 msgid "Import references"
 msgstr ""
 
@@ -1951,27 +1955,27 @@ msgstr ""
 msgid "Physical"
 msgstr ""
 
-#: ui/reference_page.py:217
+#: ui/reference_page.py:220
 #, python-format
 msgid "Vol. %(volume)s"
 msgstr ""
 
-#: ui/reference_page.py:219 ui/templates/cotton/literature/item.html:32
+#: ui/reference_page.py:222 ui/templates/cotton/literature/item.html:32
 #, python-format
 msgid "no. %(issue)s"
 msgstr ""
 
-#: ui/reference_page.py:222 ui/templates/cotton/literature/item.html:32
+#: ui/reference_page.py:225 ui/templates/cotton/literature/item.html:32
 #, python-format
 msgid "pp. %(page)s"
 msgstr ""
 
-#: ui/reference_page.py:222
+#: ui/reference_page.py:225
 #, python-format
 msgid "p. %(page)s"
 msgstr ""
 
-#: ui/reference_page.py:410
+#: ui/reference_page.py:420
 #, python-format
 msgid "%(date)s date"
 msgstr ""
@@ -2067,7 +2071,7 @@ msgid "Given names"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_contributor_row.html:44
-#: ui/views.py:1105
+#: ui/views.py:1119
 msgid "Organisation"
 msgstr ""
 
@@ -2612,7 +2616,7 @@ msgstr ""
 msgid "Include their references"
 msgstr ""
 
-#: ui/templates/literature/ui/import_preview.html:6 ui/views.py:544
+#: ui/templates/literature/ui/import_preview.html:6 ui/views.py:555
 msgid "Review import"
 msgstr ""
 
@@ -2976,7 +2980,7 @@ msgstr ""
 msgid "Start over"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:65 ui/views.py:677
+#: ui/templates/literature/ui/item_form.html:65 ui/views.py:688
 msgid "Edit reference"
 msgstr ""
 
@@ -3092,96 +3096,96 @@ msgstr ""
 msgid "Search contributors"
 msgstr ""
 
-#: ui/views.py:82
+#: ui/views.py:93
 msgid "publications"
 msgstr ""
 
-#: ui/views.py:178 ui/views.py:224
+#: ui/views.py:189 ui/views.py:235
 msgid "Nothing in the catalogue yet"
 msgstr ""
 
-#: ui/views.py:179 ui/views.py:225
+#: ui/views.py:190 ui/views.py:236
 msgid "References imported or created will appear here."
 msgstr ""
 
-#: ui/views.py:369
+#: ui/views.py:380
 msgid "Saved."
 msgstr ""
 
-#: ui/views.py:369
+#: ui/views.py:380
 msgid "Added to the catalogue."
 msgstr ""
 
-#: ui/views.py:432
+#: ui/views.py:443
 msgid "Zotero"
 msgstr ""
 
-#: ui/views.py:432
+#: ui/views.py:443
 msgid "File → Export Library…, then BibTeX or RIS"
 msgstr ""
 
-#: ui/views.py:433
+#: ui/views.py:444
 msgid "Mendeley"
 msgstr ""
 
-#: ui/views.py:433
+#: ui/views.py:444
 msgid "Select references → File → Export…, then BibTeX"
 msgstr ""
 
-#: ui/views.py:434
+#: ui/views.py:445
 msgid "EndNote"
 msgstr ""
 
-#: ui/views.py:434
+#: ui/views.py:445
 msgid "File → Export…, Output style: RefMan (RIS)"
 msgstr ""
 
-#: ui/views.py:436
+#: ui/views.py:447
 msgid "Google Scholar"
 msgstr ""
 
-#: ui/views.py:437
+#: ui/views.py:448
 msgid "Settings → Bibliography manager → Show links to import into BibTeX"
 msgstr ""
 
-#: ui/views.py:617 ui/views.py:634
+#: ui/views.py:628 ui/views.py:645
 msgid "There was nothing to confirm. The staged file is no longer available."
 msgstr ""
 
-#: ui/views.py:644
+#: ui/views.py:655
 msgid "Skipped: already in the catalogue."
 msgstr ""
 
-#: ui/views.py:654
+#: ui/views.py:665
 #, python-format
 msgid "%(count)d reference added"
 msgid_plural "%(count)d references added"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/views.py:662
+#: ui/views.py:673
 #, python-format
 msgid "%(count)d skipped as possible duplicates"
 msgstr ""
 
-#: ui/views.py:666
+#: ui/views.py:677
 #, python-format
 msgid "%(count)d couldn't be read"
 msgstr ""
 
-#: ui/views.py:978
+#: ui/views.py:992
 msgid "Delete reference"
 msgstr ""
 
-#: ui/views.py:979
+#: ui/views.py:993
 msgid "Reference deleted."
 msgstr ""
 
-#: ui/views.py:1012
+#: ui/views.py:1026
 msgid "Not credited on anything yet"
 msgstr ""
 
-#: ui/views.py:1014
+#: ui/views.py:1028
 msgid "This contributor has no credited references in the catalogue."
 msgstr ""
 
