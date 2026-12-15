@@ -5,10 +5,12 @@ must be public, and the connection is made to those addresses, never to the
 name again. Redirects are followed by hand and each hop is checked afresh.
 """
 
+import contextlib
 import http.client
 import ipaddress
 import socket
 import ssl
+import threading
 import time
 from dataclasses import dataclass
 from importlib import metadata
@@ -110,6 +112,22 @@ def open_socket(address: tuple[str, int], timeout: float) -> socket.socket:
 
 
 monotonic = time.monotonic
+
+
+def start_timer(delay: float, action):
+    """Run ``action`` once, ``delay`` seconds from now, on a thread of its own.
+
+    Args:
+        delay: Seconds to wait.
+        action: The function to call with no arguments.
+
+    Returns:
+        The running timer; its ``cancel()`` stops it.
+    """
+    timer = threading.Timer(delay, action)
+    timer.daemon = True
+    timer.start()
+    return timer
 
 
 def is_public(address: str) -> bool:
@@ -309,35 +327,95 @@ def hop(url: str, accept: str, max_bytes: int, deadline: float):
         CheckedHTTPSConnection if parts.scheme == "https" else CheckedHTTPConnection
     )
     connection = connection_class(host, port, addresses, deadline)
+    expired = threading.Event()
+    timer = None
     try:
-        target = parts.path or "/"
-        if parts.query:
-            target = f"{target}?{parts.query}"
-        connection.request(
-            "GET",
-            target,
-            headers={
-                "Accept": accept,
-                "User-Agent": user_agent(),
-                "Accept-Encoding": "identity",
-                "Connection": "close",
-            },
-        )
-        response = connection.getresponse()
-        status = response.status
-        if status in REDIRECTS:
-            location = response.getheader("Location")
-            if not location:
-                raise FetchFailed(NOT_ANSWERED)
-            return urljoin(url, location)
-        if status in (404, 410):
-            raise FetchFailed(NOT_FOUND)
-        if not 200 <= status < 300:
-            raise FetchFailed(NOT_ANSWERED)
-        body = read_body(response, max_bytes, deadline)
-        return Fetched(body, response.getheader("Content-Type") or "", url)
+        connection.connect()
+        timer = start_timer(remaining(deadline), cut_connection(connection, expired))
+        try:
+            outcome = answer_from(connection, url, accept, max_bytes, deadline)
+        except (FetchFailed, OSError, http.client.HTTPException) as error:
+            if expired.is_set():
+                raise FetchFailed(TIMED_OUT) from error
+            raise
+        if expired.is_set():
+            raise FetchFailed(TIMED_OUT)
+        return outcome
     finally:
+        if timer is not None:
+            timer.cancel()
         connection.close()
+
+
+def cut_connection(connection: http.client.HTTPConnection, expired: threading.Event):
+    """Return the action that cuts a connection when its deadline passes.
+
+    Args:
+        connection: The connected connection.
+        expired: The event the action sets before it cuts.
+
+    Returns:
+        A function taking no arguments.
+    """
+    sock = connection.sock
+
+    def cut():
+        expired.set()
+        with contextlib.suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
+
+    return cut
+
+
+def answer_from(
+    connection: http.client.HTTPConnection,
+    url: str,
+    accept: str,
+    max_bytes: int,
+    deadline: float,
+):
+    """Send the request on a connected connection and read what comes back.
+
+    Args:
+        connection: The connected connection.
+        url: The address requested.
+        accept: The ``Accept`` header to send.
+        max_bytes: The longest body accepted.
+        deadline: The clock reading after which reading stops.
+
+    Returns:
+        A ``Fetched`` for an answer, or the absolute address to go to next.
+
+    Raises:
+        FetchFailed: The request did not give an answer.
+    """
+    parts = urlsplit(url)
+    target = parts.path or "/"
+    if parts.query:
+        target = f"{target}?{parts.query}"
+    connection.request(
+        "GET",
+        target,
+        headers={
+            "Accept": accept,
+            "User-Agent": user_agent(),
+            "Accept-Encoding": "identity",
+            "Connection": "close",
+        },
+    )
+    response = connection.getresponse()
+    status = response.status
+    if status in REDIRECTS:
+        location = response.getheader("Location")
+        if not location:
+            raise FetchFailed(NOT_ANSWERED)
+        return urljoin(url, location)
+    if status in (404, 410):
+        raise FetchFailed(NOT_FOUND)
+    if not 200 <= status < 300:
+        raise FetchFailed(NOT_ANSWERED)
+    body = read_body(response, max_bytes, deadline)
+    return Fetched(body, response.getheader("Content-Type") or "", url)
 
 
 def fetch(url: str, accept: str, max_bytes: int = MAX_BYTES) -> Fetched:

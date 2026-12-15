@@ -25,7 +25,8 @@ should. Each redirect is checked in the same way before it is followed.
 
 The request is bounded. Only `http` and `https` on ports 80 and 443 are used, at most five redirects
 are followed, a connect or a read waits at most 10 seconds and the whole request at most 20, and a
-body over 1 MiB is refused.
+body over 1 MiB is refused. A timer shuts the connection down when the 20 seconds are up, so a
+server that sends a byte at a time cannot hold the request past them.
 
 The request uses the standard library's HTTP client and no third-party one. A client library
 resolves the name itself, so to make the connection go to the checked address the package would

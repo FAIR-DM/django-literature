@@ -37,6 +37,7 @@ class FakeSocket:
         self.reply = reply
         self.sent = b""
         self.timeouts = []
+        self.shut = False
 
     def settimeout(self, value):
         self.timeouts.append(value)
@@ -44,7 +45,12 @@ class FakeSocket:
     def sendall(self, data):
         self.sent += data
 
+    def shutdown(self, how):
+        self.shut = True
+
     def makefile(self, mode="rb", *args, **kwargs):
+        if self.network.trickle:
+            return io.BufferedReader(TrickleReader(self))
         return SlowReader(self.network, self.reply)
 
     def close(self):
@@ -75,6 +81,42 @@ class SlowReader(io.BytesIO):
         return super().readline(*args)
 
 
+class TrickleReader(io.RawIOBase):
+    """A reader that hands over one byte per read, as a slow server does.
+
+    Every byte takes a step of the fake clock, and a socket shut down meanwhile
+    reads as closed.
+    """
+
+    def __init__(self, fake):
+        self.fake = fake
+        self.rest = io.BytesIO(fake.reply)
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        self.fake.network.pass_time(self.fake.network.step)
+        if self.fake.shut:
+            return 0
+        data = self.rest.read(1)
+        buffer[: len(data)] = data
+        return len(data)
+
+
+class FakeTimer:
+    """A timer the fake clock runs when it passes the delay."""
+
+    def __init__(self, due, action):
+        self.due = due
+        self.action = action
+        self.cancelled = False
+        self.ran = False
+
+    def cancel(self):
+        self.cancelled = True
+
+
 class FakeContext:
     """A TLS context that records the server name and wraps nothing."""
 
@@ -103,6 +145,21 @@ class FakeNetwork:
         self.clock = 0.0
         self.step = 0.0
         self.connect_cost = 0.0
+        self.trickle = False
+        self.timers = []
+
+    def start_timer(self, delay, action):
+        timer = FakeTimer(self.clock + delay, action)
+        self.timers.append(timer)
+        return timer
+
+    def pass_time(self, seconds):
+        """Move the clock on and run every timer that has come due."""
+        self.clock += seconds
+        for timer in self.timers:
+            if timer.due <= self.clock and not (timer.cancelled or timer.ran):
+                timer.ran = True
+                timer.action()
 
     def resolve(self, host, port):
         self.resolved.append(host)
@@ -144,6 +201,7 @@ def network(monkeypatch):
     monkeypatch.setattr(fetch, "resolve", fake.resolve)
     monkeypatch.setattr(fetch, "open_socket", fake.open_socket)
     monkeypatch.setattr(fetch, "monotonic", fake.monotonic)
+    monkeypatch.setattr(fetch, "start_timer", fake.start_timer)
     monkeypatch.setattr(
         fetch.ssl, "create_default_context", lambda *args, **kwargs: FakeContext(fake)
     )

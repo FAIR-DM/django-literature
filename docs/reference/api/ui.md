@@ -551,7 +551,9 @@ the standard library only. `fetch(url, accept, max_bytes)` returns a `Fetched` w
   connected.
 - The connection goes to the checked address, never to the name a second time. The `Host` header
   and the TLS server name stay the host's.
-- Each connect and read waits at most 10 seconds and the whole call at most 20. A body larger than
+- Each connect and read waits at most 10 seconds and the whole call at most 20, however slowly
+  the server sends: a timer shuts the connection's socket down when the 20 seconds are up, so a
+  status line, a header or a body sent a byte at a time stops there with `timed_out`. A body larger than
   `max_bytes` (1 MiB unless the caller gives less) is refused.
 - `FetchFailed.cause` is one of `could_not_reach`, `could_not_open`, `timed_out`, `too_large`,
   `too_many_redirects`, `not_found` (a 404 or 410), `not_answered` (any other status) and
@@ -570,6 +572,9 @@ The names in the module, in the order a request uses them:
   host's name. `remaining(deadline)` raises `FetchFailed` once the deadline has passed.
 - `hop(url, accept, max_bytes, deadline)` — one request without a redirect, reading the body with
   `read_body(response, connection, max_bytes, deadline)`; `user_agent()` gives the header.
+- `start_timer(delay, action)` — runs `action` once after `delay` seconds on its own thread and
+  returns the timer. `hop` uses it to shut the connection down at the deadline, and cancels it when
+  the request ends. Tests replace it with a timer the fake clock runs.
 
 ## `literature.ui.lookup.recognise`, `reasons` and `clean`
 

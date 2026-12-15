@@ -228,15 +228,41 @@ class TestLimits:
 
         assert len(fetched.body) == 4096
 
-    def test_a_body_that_trickles_in_past_the_deadline_times_out(self, network, answer):
+    def test_a_body_sent_a_byte_at_a_time_times_out_at_the_deadline(
+        self, network, answer
+    ):
         network.dns["example.org"] = [PUBLIC]
-        network.replies = [answer(200, b"x" * fetch.CHUNK * 8)]
-        network.step = 4.0
+        network.replies = [answer(200, b"x" * 1000)]
+        network.trickle = True
+        network.step = 1.0
 
         with pytest.raises(fetch.FetchFailed) as raised:
             fetch.fetch("http://example.org/", "text/html")
 
         assert raised.value.cause == fetch.TIMED_OUT
+        assert network.sockets[0].shut
+
+    def test_headers_sent_a_byte_at_a_time_time_out_at_the_deadline(
+        self, network, answer
+    ):
+        network.dns["example.org"] = [PUBLIC]
+        network.replies = [answer(404, b"", {"X-Slow": "y" * 100})]
+        network.trickle = True
+        network.step = 1.0
+
+        with pytest.raises(fetch.FetchFailed) as raised:
+            fetch.fetch("http://example.org/", "text/html")
+
+        assert raised.value.cause == fetch.TIMED_OUT
+
+    def test_an_answer_in_time_leaves_no_timer_running(self, network, answer):
+        network.dns["example.org"] = [PUBLIC]
+        network.replies = [answer(200, b"x")]
+
+        fetch.fetch("http://example.org/", "text/html")
+
+        assert all(timer.cancelled for timer in network.timers)
+        assert not network.sockets[0].shut
 
     def test_the_deadline_is_checked_before_each_connect(self, network):
         network.dns["example.org"] = [PUBLIC, OTHER_PUBLIC]
