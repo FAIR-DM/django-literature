@@ -1,4 +1,4 @@
-"""Tests for ``literature/ui/refill.py``: the differences a check against a DOI lists."""
+"""Tests for ``literature/ui/refill.py``: what a check against a DOI lists."""
 
 import pytest
 

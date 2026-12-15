@@ -69,7 +69,7 @@ class Differences:
 
     @staticmethod
     def row(**parts: Any) -> Row:
-        """Return a row, with ``empty`` and ``ticked`` set from whether the form is empty.
+        """Return a row, ticked exactly when the form's value is empty.
 
         Args:
             **parts: The row's ``name``, ``label``, ``group``, ``kind``, ``current``,
