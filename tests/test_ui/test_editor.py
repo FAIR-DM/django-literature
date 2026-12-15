@@ -146,6 +146,9 @@ class TestEditorStateFromPost:
     def test_a_value_that_is_not_a_state_reads_as_an_empty_one(self, raw):
         assert EditorState.from_post(raw) == EditorState.from_post("{}")
 
+    def test_text_nested_past_what_can_be_read_reads_as_an_empty_state(self):
+        assert EditorState.from_post("[" * 100000) == EditorState.from_post("{}")
+
     def test_keeps_every_column_when_the_post_names_only_some(self):
         state = EditorState.from_post(json.dumps({"fields": {"title": "T"}}))
         assert set(state["fields"]) == set(EditorState.SCALAR_FIELDS)

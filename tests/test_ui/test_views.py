@@ -3330,12 +3330,6 @@ class TestCitationStyleView:
         for data in ({"style": "bogus"}, {}):
             assert client.post(reverse(self.url), data).status_code == 400
 
-    def test_a_body_nested_past_what_can_be_read_is_a_bad_request(self, client):
-        response = client.post(
-            reverse(self.url), data="[" * 100000, content_type="application/json"
-        )
-        assert response.status_code == 400
-
     def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
         # The view carries its own check, so it holds with a project's middleware off.
         settings.MIDDLEWARE = [
@@ -3805,6 +3799,12 @@ class TestItemCitationDraftView:
     def test_a_body_that_is_not_a_json_object_is_a_bad_request(self, client, raw):
         response = client.post(
             reverse(self.url), data=raw, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+    def test_a_body_nested_past_what_can_be_read_is_a_bad_request(self, client):
+        response = client.post(
+            reverse(self.url), data="[" * 100000, content_type="application/json"
         )
         assert response.status_code == 400
 
