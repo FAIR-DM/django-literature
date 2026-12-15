@@ -40,6 +40,59 @@ reverse("literature:item-create") + "?type=book"
 
 A `type` that is not a reference type is ignored and the tiles are shown.
 
+### Finding a reference by its identifier
+
+The start screen opens with a box above the tiles for anyone who may add a reference. Paste into
+it what you have and press Find, or Enter for a single line:
+
+- a DOI, bare (`10.1038/nature14539`) or as a `doi.org` address;
+- an ISBN, with a correct check digit;
+- a PubMed id, or an arXiv id or `arxiv.org` address;
+- a web address, with or without `https://`;
+- a BibTeX or RIS entry, one or several.
+
+Put one on each line to find several at once. Each line is read from the line itself, so there is
+nothing to choose first ([ADR 0042](../adr/0042-a-pasted-line-is-recognised-from-the-line-itself.md)).
+
+Each result is shown as a citation in your chosen style, with a badge for the type and a line
+saying what the line was read as and where the record came from ("DOI 10.1093/gji/ggz376"), so a
+wrong reading is visible before anything is stored. Nothing is stored by finding.
+
+- **Add to catalogue** stores the result as it is, and the result then shows a link to the stored
+  reference. A result the catalogue refuses, for instance an identifier of the wrong shape, opens
+  in the editor with the problem against its field.
+- **Add all** appears when more than one result was found and stores them one after another. It
+  leaves out every result carrying a warning.
+- **Check and edit first** opens the result in the editor, to correct it before saving. Nothing is
+  stored until you save.
+- **Remove** drops the result from the list.
+
+A result gets a warning when the catalogue already holds a reference with the same DOI, ISBN or
+PubMed id, or with exactly the same title. The warning links to each such reference. The result
+can still be added, as "Add anyway".
+
+A line that finds nothing gives one sentence saying why. The reasons are:
+
+- This is not something the page can look up.
+- No such record was found.
+- The service could not be reached or did not answer.
+- The page could not be opened.
+- The page has no title to cite.
+- The address points at a host this site will not contact.
+- The entry could not be read.
+- This site does not read that format.
+- The lookup limit is reached; try again in a stated time.
+- The record has no citation data.
+
+Each person may look up a limited number of lines in a period (60 in an hour unless the project
+sets `LOOKUP_LIMIT` and `LOOKUP_LIMIT_PERIOD`). A pasted BibTeX or RIS entry is read on the server
+and never counted. An answer from a service is kept for a day, so finding the same DOI again, by
+anyone, asks nobody; it still counts against the limit. A web address is fetched only from a
+public address, and only after every address its host names has been checked
+([ADR 0043](../adr/0043-lookups-contact-only-public-addresses-they-have-checked.md)). Like the rest
+of the page, the box needs JavaScript. The settings are on the
+[settings page](../reference/settings.md).
+
 ### Fields follow the type
 
 Labels and fields follow the reference's type: a journal article's container is its "Journal", a

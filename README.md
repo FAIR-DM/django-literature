@@ -25,6 +25,7 @@ A Django app for storing, managing, and converting bibliographic references usin
 - **Identifier validation** — model-layer validators for DOI, ISBN, ISSN, URL, PMID, and PMCID formats.
 - **Ordered contributors** — author, editor, and translator order is preserved independently within each role on an item.
 - **Cite and export a reference** — the web interface's reference page draws any reference in APA, Chicago, Harvard, MLA, IEEE, Vancouver or Nature, copies it with its italics, shows the in-text form, and downloads it as BibTeX, RIS or CSL JSON, all on your own server.
+- **Find a reference by its identifier** — the add page's find box reads a pasted DOI, ISBN, PubMed or arXiv id, web address, or BibTeX or RIS entry, shows each result as a citation, and adds it in one click; a lookup goes out only when an editor asks.
 - **i18n ready** — all user-facing strings wrapped with `gettext_lazy`; ships a pre-generated `locale/en/LC_MESSAGES/django.po` catalog.
 
 ---
@@ -51,8 +52,7 @@ way to use the package in full. Install the core on its own, or add the UI when 
 - **Not a host-styled UI.** `literature.ui` follows its own design system (django-mvp), not the
   host project's. It will not blend into your app's styling, and that is a deliberate trade for a UI
   that is complete and consistent on its own terms.
-- **Not an external-registry client.** It does not sync with CrossRef, PubMed, or similar services
-  at runtime.
+- **Not a sync client.** It never syncs with CrossRef, PubMed or similar services; `literature.ui` looks a reference up only when an editor asks.
 
 **Tie-break principles**, when a design choice is contested:
 

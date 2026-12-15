@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 01:11+0000\n"
+"POT-Creation-Date: 2026-12-15 03:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -79,7 +79,7 @@ msgid "Encyclopedia Entry"
 msgstr ""
 
 #: choices.py:33 ui/fieldgroups.py:75 ui/fieldgroups.py:326
-#: ui/templates/cotton/literature/editor_text.html:55
+#: ui/templates/cotton/literature/editor_text.html:63
 msgid "Event"
 msgstr ""
 
@@ -235,7 +235,7 @@ msgid_plural "Container Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:81 ui/contributors.py:38 ui/views.py:1121
+#: choices.py:81 ui/contributors.py:38 ui/views.py:1280
 msgid "Contributor"
 msgid_plural "Contributors"
 msgstr[0] ""
@@ -1218,7 +1218,7 @@ msgstr ""
 msgid "item identifiers"
 msgstr ""
 
-#: ui/apps.py:12
+#: ui/apps.py:13
 msgid "Literature UI"
 msgstr ""
 
@@ -1301,58 +1301,58 @@ msgstr ""
 msgid "With contributions by"
 msgstr ""
 
-#: ui/editor.py:194
+#: ui/editor.py:195
 msgid "The record is not shaped as CSL JSON is."
 msgstr ""
 
-#: ui/editor.py:323 ui/editor.py:360 ui/editor.py:378 ui/editor.py:396
+#: ui/editor.py:324 ui/editor.py:361 ui/editor.py:379 ui/editor.py:397
 msgid "This is not in the form the editor sends."
 msgstr ""
 
-#: ui/editor.py:333
+#: ui/editor.py:334
 msgid "This contains a character that cannot be stored."
 msgstr ""
 
-#: ui/editor.py:524
+#: ui/editor.py:525
 #, python-format
 msgid "A reference can hold at most %(limit)d contributors."
 msgstr ""
 
-#: ui/editor.py:537
+#: ui/editor.py:538
 msgid "Enter the organisation's name, or remove this row."
 msgstr ""
 
-#: ui/editor.py:541
+#: ui/editor.py:542
 msgid "Enter a family name, or remove this row."
 msgstr ""
 
-#: ui/editor.py:544
+#: ui/editor.py:545
 msgid "Choose a role."
 msgstr ""
 
-#: ui/editor.py:613
+#: ui/editor.py:614
 #, python-format
 msgid "A reference can hold at most %(limit)d identifiers."
 msgstr ""
 
-#: ui/editor.py:626
+#: ui/editor.py:627
 msgid "Choose the identifier type."
 msgstr ""
 
-#: ui/editor.py:629
+#: ui/editor.py:630
 #, python-format
 msgid "This reference already has a %(kind)s identifier."
 msgstr ""
 
-#: ui/editor.py:676 ui/templates/cotton/literature/editor_text.html:12
+#: ui/editor.py:677 ui/templates/cotton/literature/editor_text.html:12
 msgid "Write the date as a year, a year and month, or a full date."
 msgstr ""
 
-#: ui/editor.py:694
+#: ui/editor.py:695
 msgid "An end date needs a start date."
 msgstr ""
 
-#: ui/editor.py:696
+#: ui/editor.py:697
 msgid "The end date is before the start date."
 msgstr ""
 
@@ -1369,18 +1369,18 @@ msgid "Alternate titles"
 msgstr ""
 
 #: ui/fieldgroups.py:71 ui/fieldgroups.py:297 ui/tables.py:98
-#: ui/templates/cotton/literature/editor_text.html:51
+#: ui/templates/cotton/literature/editor_text.html:59
 #: ui/templates/literature/ui/contributor_page.html:30
 msgid "Published in"
 msgstr ""
 
 #: ui/fieldgroups.py:72 ui/reference_page.py:43
-#: ui/templates/cotton/literature/editor_text.html:52
+#: ui/templates/cotton/literature/editor_text.html:60
 msgid "Publication"
 msgstr ""
 
 #: ui/fieldgroups.py:73 ui/reference_page.py:77
-#: ui/templates/cotton/literature/editor_text.html:53
+#: ui/templates/cotton/literature/editor_text.html:61
 msgid "Original publication"
 msgstr ""
 
@@ -1388,26 +1388,26 @@ msgstr ""
 msgid "Numbering and pagination"
 msgstr ""
 
-#: ui/fieldgroups.py:76 ui/templates/cotton/literature/editor_text.html:56
+#: ui/fieldgroups.py:76 ui/templates/cotton/literature/editor_text.html:64
 msgid "Reviewed work"
 msgstr ""
 
 #: ui/fieldgroups.py:77 ui/reference_page.py:89
-#: ui/templates/cotton/literature/editor_text.html:57
+#: ui/templates/cotton/literature/editor_text.html:65
 msgid "Legal"
 msgstr ""
 
 #: ui/fieldgroups.py:78 ui/fieldgroups.py:349
-#: ui/templates/cotton/literature/editor_text.html:58
+#: ui/templates/cotton/literature/editor_text.html:66
 msgid "Archive"
 msgstr ""
 
-#: ui/fieldgroups.py:79 ui/templates/cotton/literature/editor_text.html:59
+#: ui/fieldgroups.py:79 ui/templates/cotton/literature/editor_text.html:67
 msgid "Physical description"
 msgstr ""
 
 #: ui/fieldgroups.py:291 ui/tables.py:91
-#: ui/templates/literature/ui/item_form.html:128
+#: ui/templates/literature/ui/item_form.html:129
 msgid "Title"
 msgstr ""
 
@@ -1477,7 +1477,7 @@ msgstr ""
 
 #: ui/fieldgroups.py:313 ui/templates/cotton/literature/abstract_fold.html:6
 #: ui/templates/cotton/literature/abstract_fold.html:7
-#: ui/templates/literature/ui/item_form.html:197
+#: ui/templates/literature/ui/item_form.html:198
 msgid "Abstract"
 msgstr ""
 
@@ -1905,17 +1905,81 @@ msgstr ""
 msgid "Legal and standards"
 msgstr ""
 
-#: ui/mounted.py:34 ui/views.py:89
+#: ui/lookup/config.py:30
+#, python-brace-format
+msgid "LITERATURE must be a dict, not {actual}; '{key}' is a key inside it."
+msgstr ""
+
+#: ui/lookup/config.py:54
+msgid ""
+"LITERATURE['{key}'] must be an integer above zero, not {actual}: {value!r}"
+msgstr ""
+
+#: ui/lookup/config.py:74
+msgid "LITERATURE['LOOKUP_CONTACT'] must be a string, not {actual}: {value!r}"
+msgstr ""
+
+#: ui/lookup/reasons.py:35
+msgid "This is not something the page can look up."
+msgstr ""
+
+#: ui/lookup/reasons.py:37
+msgid "No such record was found."
+msgstr ""
+
+#: ui/lookup/reasons.py:39
+msgid "The service could not be reached or did not answer."
+msgstr ""
+
+#: ui/lookup/reasons.py:41
+msgid "The page could not be opened."
+msgstr ""
+
+#: ui/lookup/reasons.py:42
+msgid "The page has no title to cite."
+msgstr ""
+
+#: ui/lookup/reasons.py:44
+msgid "The address points at a host this site will not contact."
+msgstr ""
+
+#: ui/lookup/reasons.py:46
+msgid "The entry could not be read."
+msgstr ""
+
+#: ui/lookup/reasons.py:47
+msgid "This site does not read that format."
+msgstr ""
+
+#: ui/lookup/reasons.py:49
+#, python-brace-format
+msgid "The lookup limit is reached; try again {when}."
+msgstr ""
+
+#: ui/lookup/reasons.py:51
+msgid "The record has no citation data."
+msgstr ""
+
+#: ui/lookup/recognise.py:193 ui/lookup/service.py:177
+msgid "Pasted entry"
+msgstr ""
+
+#: ui/lookup/service.py:69
+#, python-brace-format
+msgid "in {wait}"
+msgstr ""
+
+#: ui/mounted.py:34 ui/views.py:93
 msgid "Publications"
 msgstr ""
 
 #: ui/mounted.py:40 ui/templates/literature/ui/item_form.html:29
-#: ui/templates/literature/ui/item_form.html:65 ui/views.py:404
+#: ui/templates/literature/ui/item_form.html:66 ui/views.py:408
 msgid "Add a reference"
 msgstr ""
 
 #: ui/mounted.py:46 ui/templates/literature/ui/import_start.html:21
-#: ui/views.py:468
+#: ui/views.py:472
 msgid "Import references"
 msgstr ""
 
@@ -1943,7 +2007,7 @@ msgstr ""
 msgid "Citation style"
 msgstr ""
 
-#: ui/reference_page.py:64 ui/templates/cotton/literature/editor_text.html:50
+#: ui/reference_page.py:64 ui/templates/cotton/literature/editor_text.html:58
 msgid "Other titles"
 msgstr ""
 
@@ -1991,7 +2055,7 @@ msgstr ""
 
 #: ui/tables.py:74 ui/templates/cotton/literature/editor_text.html:21
 #: ui/templates/cotton/literature/item_card.html:16
-#: ui/templates/literature/ui/item_form.html:118
+#: ui/templates/literature/ui/item_form.html:119
 msgid "Citation key"
 msgstr ""
 
@@ -2071,7 +2135,7 @@ msgid "Given names"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_contributor_row.html:44
-#: ui/views.py:1119
+#: ui/views.py:1278
 msgid "Organisation"
 msgstr ""
 
@@ -2108,7 +2172,7 @@ msgid "until…"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_dialogs.html:5
-#: ui/templates/literature/ui/item_form.html:156
+#: ui/templates/literature/ui/item_form.html:157
 msgid "Paste a list of names"
 msgstr ""
 
@@ -2226,12 +2290,12 @@ msgid "Sections"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_rail.html:12
-#: ui/templates/literature/ui/item_form.html:91
+#: ui/templates/literature/ui/item_form.html:92
 msgid "What it is"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_rail.html:12
-#: ui/templates/literature/ui/item_form.html:137
+#: ui/templates/literature/ui/item_form.html:138
 msgid "Who made it"
 msgstr ""
 
@@ -2240,12 +2304,12 @@ msgid "Where and when"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_rail.html:12
-#: ui/templates/literature/ui/item_form.html:176
+#: ui/templates/literature/ui/item_form.html:177
 msgid "Links and identifiers"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_rail.html:12
-#: ui/templates/literature/ui/item_form.html:195
+#: ui/templates/literature/ui/item_form.html:196
 msgid "Abstract and keywords"
 msgstr ""
 
@@ -2327,7 +2391,7 @@ msgid "Contributor %(n)s"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_text.html:20
-#: ui/templates/literature/ui/item_form.html:94
+#: ui/templates/literature/ui/item_form.html:95
 msgid "Reference type"
 msgstr ""
 
@@ -2442,18 +2506,58 @@ msgid "Switch to an organisation"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_text.html:47
-msgid "The reference could not be saved. Check your connection and try again."
+#, python-format
+msgid "Looking up %(text)s…"
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_text.html:48
-msgid "Start over? What you have entered will be lost."
-msgstr ""
+#: ui/templates/literature/ui/venue_index.html:16
+#, python-format
+msgid "%(n)s found"
+msgid_plural "%(n)s found"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/templates/cotton/literature/editor_text.html:49
-msgid "Notes and cataloguing"
+#, python-format
+msgid "Add all %(n)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:50
+#, python-format
+msgid "From %(source)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:51
+#, python-format
+msgid "Found from %(source)s. Check it, then save."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:52
+msgid "The lookup didn't answer. Check your connection and try again."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:53
+msgid "It could not be added. Try again."
 msgstr ""
 
 #: ui/templates/cotton/literature/editor_text.html:54
+msgid "It needs a look before it can be saved."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:55
+msgid "The reference could not be saved. Check your connection and try again."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:56
+msgid "Start over? What you have entered will be lost."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:57
+msgid "Notes and cataloguing"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:62
 msgid "Numbering"
 msgstr ""
 
@@ -2470,6 +2574,54 @@ msgstr[1] ""
 msgid "Clear filters"
 msgstr ""
 
+#: ui/templates/cotton/literature/find_box.html:4
+msgid "A DOI, ISBN, PubMed or arXiv id, a link, or a BibTeX or RIS entry"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_box.html:7
+msgid "10.1038/nature14539"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_box.html:9
+msgid "Find"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_box.html:11
+msgid "Several at once? Put one on each line."
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:18
+#: ui/templates/cotton/literature/import_rows.html:29
+msgid "Already in the catalogue:"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:27
+msgid "Add anyway"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:28
+#: ui/templates/literature/ui/item_form.html:12
+#: ui/templates/literature/ui/item_form.html:233
+msgid "Add to catalogue"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:30
+msgid "Check and edit first"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:31
+#: ui/templates/cotton/literature/find_result.html:52
+msgid "Remove"
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:40 ui/views.py:384
+msgid "Added to the catalogue."
+msgstr ""
+
+#: ui/templates/cotton/literature/find_result.html:42
+msgid "Open"
+msgstr ""
+
 #: ui/templates/cotton/literature/import_rows.html:23
 msgid "Untitled entry"
 msgstr ""
@@ -2480,10 +2632,6 @@ msgstr ""
 
 #: ui/templates/cotton/literature/import_rows.html:24
 msgid "no title in the file"
-msgstr ""
-
-#: ui/templates/cotton/literature/import_rows.html:29
-msgid "Already in the catalogue:"
 msgstr ""
 
 #: ui/templates/cotton/literature/import_rows.html:36
@@ -2616,7 +2764,7 @@ msgstr ""
 msgid "Include their references"
 msgstr ""
 
-#: ui/templates/literature/ui/import_preview.html:6 ui/views.py:555
+#: ui/templates/literature/ui/import_preview.html:6 ui/views.py:559
 msgid "Review import"
 msgstr ""
 
@@ -2943,13 +3091,8 @@ msgid "Added %(created)s &middot; Last changed %(modified)s"
 msgstr ""
 
 #: ui/templates/literature/ui/item_form.html:12
-#: ui/templates/literature/ui/item_form.html:232
+#: ui/templates/literature/ui/item_form.html:233
 msgid "Save changes"
-msgstr ""
-
-#: ui/templates/literature/ui/item_form.html:12
-#: ui/templates/literature/ui/item_form.html:232
-msgid "Add to catalogue"
 msgstr ""
 
 #: ui/templates/literature/ui/item_form.html:24
@@ -2960,87 +3103,87 @@ msgstr ""
 msgid "Choose what kind of reference it is, then fill in what you know."
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:35
+#: ui/templates/literature/ui/item_form.html:36
 msgid "Choose a reference type"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:42
+#: ui/templates/literature/ui/item_form.html:43
 msgid "Something else:"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:44
+#: ui/templates/literature/ui/item_form.html:45
 msgid "Choose a type…"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:50
+#: ui/templates/literature/ui/item_form.html:51
 msgid "Import a whole file instead"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:62
+#: ui/templates/literature/ui/item_form.html:63
 msgid "Start over"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:65 ui/views.py:688
+#: ui/templates/literature/ui/item_form.html:66 ui/views.py:692
 msgid "Edit reference"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:82
+#: ui/templates/literature/ui/item_form.html:83
 msgid "How it will be cited"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:108
+#: ui/templates/literature/ui/item_form.html:109
 msgid "Choose…"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:119
+#: ui/templates/literature/ui/item_form.html:120
 msgid "Made from the first author and the year"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:119
+#: ui/templates/literature/ui/item_form.html:120
 msgid "automatic"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:120
+#: ui/templates/literature/ui/item_form.html:121
 msgid "make automatic"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:123
+#: ui/templates/literature/ui/item_form.html:124
 msgid "From the first author and year"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:131
+#: ui/templates/literature/ui/item_form.html:132
 msgid "The full title, with its subtitle"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:139
+#: ui/templates/literature/ui/item_form.html:140
 msgid ""
 "In the order the work lists them. Paste a whole author list into a name box "
 "to add everyone at once."
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:141
+#: ui/templates/literature/ui/item_form.html:142
 #: ui/templates/literature/ui/venue_page.html:25
 msgid "Contributors"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:149
+#: ui/templates/literature/ui/item_form.html:150
 msgid "No one credited yet."
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:154
-#: ui/templates/literature/ui/item_form.html:186
+#: ui/templates/literature/ui/item_form.html:155
+#: ui/templates/literature/ui/item_form.html:187
 msgid "Other"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:160
+#: ui/templates/literature/ui/item_form.html:161
 msgid "Where and when it appeared"
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:173
+#: ui/templates/literature/ui/item_form.html:174
 msgid "Anything else this reference type holds is under More details."
 msgstr ""
 
-#: ui/templates/literature/ui/item_form.html:207
+#: ui/templates/literature/ui/item_form.html:208
 msgid "Delete this reference"
 msgstr ""
 
@@ -3059,13 +3202,6 @@ msgstr[1] ""
 #, python-format
 msgid "Search %(plural)s"
 msgstr ""
-
-#: ui/templates/literature/ui/venue_index.html:16
-#, python-format
-msgid "%(n)s found"
-msgid_plural "%(n)s found"
-msgstr[0] ""
-msgstr[1] ""
 
 #: ui/templates/literature/ui/venue_index.html:29
 msgid "Previous"
@@ -3096,96 +3232,92 @@ msgstr ""
 msgid "Search contributors"
 msgstr ""
 
-#: ui/views.py:93
+#: ui/views.py:97
 msgid "publications"
 msgstr ""
 
-#: ui/views.py:189 ui/views.py:235
+#: ui/views.py:193 ui/views.py:239
 msgid "Nothing in the catalogue yet"
 msgstr ""
 
-#: ui/views.py:190 ui/views.py:236
+#: ui/views.py:194 ui/views.py:240
 msgid "References imported or created will appear here."
 msgstr ""
 
-#: ui/views.py:380
+#: ui/views.py:384
 msgid "Saved."
 msgstr ""
 
-#: ui/views.py:380
-msgid "Added to the catalogue."
-msgstr ""
-
-#: ui/views.py:443
+#: ui/views.py:447
 msgid "Zotero"
 msgstr ""
 
-#: ui/views.py:443
+#: ui/views.py:447
 msgid "File → Export Library…, then BibTeX or RIS"
 msgstr ""
 
-#: ui/views.py:444
+#: ui/views.py:448
 msgid "Mendeley"
 msgstr ""
 
-#: ui/views.py:444
+#: ui/views.py:448
 msgid "Select references → File → Export…, then BibTeX"
 msgstr ""
 
-#: ui/views.py:445
+#: ui/views.py:449
 msgid "EndNote"
 msgstr ""
 
-#: ui/views.py:445
+#: ui/views.py:449
 msgid "File → Export…, Output style: RefMan (RIS)"
 msgstr ""
 
-#: ui/views.py:447
+#: ui/views.py:451
 msgid "Google Scholar"
 msgstr ""
 
-#: ui/views.py:448
+#: ui/views.py:452
 msgid "Settings → Bibliography manager → Show links to import into BibTeX"
 msgstr ""
 
-#: ui/views.py:628 ui/views.py:645
+#: ui/views.py:632 ui/views.py:649
 msgid "There was nothing to confirm. The staged file is no longer available."
 msgstr ""
 
-#: ui/views.py:655
+#: ui/views.py:659
 msgid "Skipped: already in the catalogue."
 msgstr ""
 
-#: ui/views.py:665
+#: ui/views.py:669
 #, python-format
 msgid "%(count)d reference added"
 msgid_plural "%(count)d references added"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/views.py:673
+#: ui/views.py:677
 #, python-format
 msgid "%(count)d skipped as possible duplicates"
 msgstr ""
 
-#: ui/views.py:677
+#: ui/views.py:681
 #, python-format
 msgid "%(count)d couldn't be read"
 msgstr ""
 
-#: ui/views.py:992
+#: ui/views.py:1151
 msgid "Delete reference"
 msgstr ""
 
-#: ui/views.py:993
+#: ui/views.py:1152
 msgid "Reference deleted."
 msgstr ""
 
-#: ui/views.py:1026
+#: ui/views.py:1185
 msgid "Not credited on anything yet"
 msgstr ""
 
-#: ui/views.py:1028
+#: ui/views.py:1187
 msgid "This contributor has no credited references in the catalogue."
 msgstr ""
 

@@ -100,6 +100,31 @@ That card is `literature/ui/item_list_item.html`. To change it, for example to l
 contributor role on the card, put a template with the same path in your project's template
 directory. Django finds yours first.
 
+## Put the find box on your own page
+
+`<c-literature.find-box>` draws the box that finds a reference from a pasted identifier, link or
+entry, and the list of what was found. `<c-literature.find-result>` draws one answer in that list.
+Neither takes an attribute: both read the state of the Alpine component `literatureEditor`, which
+`literature/item-form.js` provides, so they work only inside it. The add page draws them for anyone
+holding the add permission:
+
+```html
+{% if perms.literature.add_item %}<c-literature.find-box />{% endif %}
+```
+
+`c-literature.find-box` holds the textarea, the Find button and the polite live region the results
+are announced in. It reads `query`, `finding`, `entries` and the counts `foundCount`, `addableCount`
+and `severalFound`, and calls `find()`, `queryKey()` and `addAll()`. It draws
+`<c-literature.find-result />` once for each `entry`. `c-literature.find-result` reads the entry's
+`status` (`looking`, `found`, `adding`, `added` or `failed`), `typeLabel`, `source`, `citationHtml`,
+`duplicates`, `message` and `url`, and calls `quickAdd()`, `review()` and `remove()`. The citation
+is the server's escaped markup; every other value is set as text.
+
+The page needs the `lookup_split_url` and `lookup_url` keys in its `editor_config`, which the
+catalogue's views supply, and the routes `literature:item-lookup-split` and `literature:item-lookup`
+behind them. To change the look, provide a template of the same name earlier on the template search
+path.
+
 ## Show the citation bar on your own page
 
 Three components draw the bar the catalogue's reference pages and its editor end with. Use them on a page of your own
