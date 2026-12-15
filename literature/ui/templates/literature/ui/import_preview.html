@@ -42,8 +42,8 @@
         </c-alert>
       {% endif %}
       <c-literature.import-rows :rows="report.rows" preview />
-      <div class="sticky bottom-0 z-30 -mx-4" data-import-actions>
-        <div class="border-t border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 flex flex-wrap items-center gap-2">
+      <div class="sticky bottom-0 z-30 literature-import-bar-wrap" data-import-actions>
+        <div class="literature-import-bar border-t border-base-300 bg-base-100/95 backdrop-blur shadow-[0_-6px_20px_-8px_rgb(0_0_0/0.15)] px-4 py-3 flex flex-wrap items-center gap-2">
           <form method="post" action="{% url 'literature:item-import-restart' %}">{% csrf_token %}
             <c-button type="submit" size="sm" ghost icon="arrow-left" text="{% translate 'Choose another file' %}" data-import-restart />
           </form>

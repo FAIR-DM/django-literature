@@ -1,1 +1,1 @@
-{% load literature_ui %}{% if item_date %}{{ item_date|plain_date }}{% else %}{{ default }}{% endif %}
+{% if item_date.end %}{{ item_date.begin }} &ndash; {{ item_date.end }}{% elif item_date.begin %}{{ item_date.begin }}{% elif item_date.literal or item_date.raw %}{{ item_date.literal|default:item_date.raw }}{% else %}{{ default }}{% endif %}

@@ -154,8 +154,14 @@ class TestSeedRoundTrip:
 class TestCslJson:
     def test_is_a_one_item_list_with_non_ascii_kept(self):
         text = ItemExport("csl-json").write(sample(title="café"))
-        assert json.loads(text) == [sample(title="café")]
+        assert json.loads(text) == [
+            {**sample(title="café"), "citation-key": "Sample2020"}
+        ]
         assert "café" in text
+
+    def test_the_citation_key_is_kept_when_the_reference_has_one(self):
+        text = ItemExport("csl-json").write(sample(**{"citation-key": "Own2020"}))
+        assert json.loads(text)[0]["citation-key"] == "Own2020"
 
     def test_unknown_identifier_types_stay_under_custom(self, db):
         (item,) = from_csl_json_list(
@@ -277,13 +283,40 @@ class TestBibtexFields:
     def test_a_chapter_names_its_container_a_book_title(self):
         csl = sample(type="chapter", **{"container-title": "The Book"})
         lines = ItemExport("bibtex").write(csl).splitlines()
-        assert "  booktitle = {The Book}," in lines
+        assert "  booktitle = {The {Book}}," in lines
         assert not [line for line in lines if "journal" in line]
 
     def test_a_suffix_follows_the_family_name(self):
         csl = sample(author=[{"family": "Smith", "given": "Ann", "suffix": "Jr."}])
         lines = ItemExport("bibtex").write(csl).splitlines()
         assert "  author = {Smith, Jr., Ann}," in lines
+
+    @pytest.mark.parametrize(
+        ("title", "written"),
+        [
+            ("Attention Is All You Need", "Attention {Is} {All} {You} {Need}"),
+            (
+                "Book Review: The theory of groups",
+                "Book {Review}: The theory of groups",
+            ),
+            ("explosion/spaCy: v3 fixes", "explosion/{spaCy}: v3 fixes"),
+            ("a Cross-Platform toolkit", "a {Cross}-{Platform} toolkit"),
+            ("all lower case", "all lower case"),
+        ],
+    )
+    def test_the_capitals_of_a_title_are_protected_with_braces(self, title, written):
+        lines = ItemExport("bibtex").write(sample(title=title)).splitlines()
+        assert f"  title = {{{written}}}," in lines
+        (back,) = read_bibtex(ItemExport("bibtex").write(sample(title=title)))
+        assert back["title"] == title
+
+    def test_a_book_title_is_protected_and_a_journal_is_not(self):
+        chapter = sample(type="chapter", **{"container-title": "Big Data Today"})
+        lines = ItemExport("bibtex").write(chapter).splitlines()
+        assert "  booktitle = {Big {Data} {Today}}," in lines
+        article = sample(**{"container-title": "Big Data Today"})
+        lines = ItemExport("bibtex").write(article).splitlines()
+        assert "  journal = {Big Data Today}," in lines
 
 
 class TestRisLayout:
@@ -305,11 +338,32 @@ class TestRisLayout:
         assert text.endswith("ER  - \r\n")
         assert text.count("\n") == text.count("\r\n")
 
-    def test_a_full_date_is_written_with_two_digit_month_and_day(self):
-        csl = sample(issued={"date-parts": [[2021, 3, 9]]})
+    @pytest.mark.parametrize(
+        ("parts", "written"),
+        [
+            ([[2021, 3, 9]], "2021/3/9/"),
+            ([[2021, 3]], "2021/3//"),
+            ([[2021]], "2021///"),
+        ],
+    )
+    def test_a_date_is_written_to_the_precision_it_holds(self, parts, written):
+        csl = sample(issued={"date-parts": parts})
         lines = ItemExport("ris").write(csl).splitlines()
         assert "PY  - 2021" in lines
-        assert "DA  - 2021/03/09" in lines
+        assert f"DA  - {written}" in lines
+        (back,) = read_ris(ItemExport("ris").write(csl))
+        assert back["issued"] == {"date-parts": parts}
+
+    def test_a_conference_paper_names_its_proceedings_in_c3_and_its_year_in_c2(self):
+        csl = sample(type="paper-conference", **{"container-title": "Proceedings"})
+        lines = ItemExport("ris").write(csl).splitlines()
+        assert lines[0] == "TY  - CONF"
+        assert "C3  - Proceedings" in lines
+        assert "C2  - 2020" in lines
+        assert not [line for line in lines if line.startswith("T2")]
+        (back,) = read_ris(ItemExport("ris").write(csl))
+        assert back["type"] == "paper-conference"
+        assert year_of(back) == 2020
 
     def test_the_pages_of_an_article_are_written(self):
         lines = ItemExport("ris").write(sample(page="12-15")).splitlines()

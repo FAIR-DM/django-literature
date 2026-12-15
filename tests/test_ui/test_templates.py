@@ -759,6 +759,8 @@ REJECTED_PREFIXES = ("sm:", "2xl:")
 # ``literature-`` class.
 OWN_CLASSES = frozenset(
     {
+        "literature-import-bar",
+        "literature-import-bar-wrap",
         "literature-preview-bar",
         "literature-preview-inner",
         "literature-preview-editor-column",

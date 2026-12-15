@@ -66,7 +66,7 @@ RIS_TYPES = {
     "motion_picture": "MPCT",
     "musical_score": "MUSIC",
     "pamphlet": "PAMP",
-    "paper-conference": "CPAPER",
+    "paper-conference": "CONF",
     "patent": "PAT",
     "periodical": "JFULL",
     "personal_communication": "PCOMM",
@@ -130,6 +130,10 @@ RIS_BOOK_LIKE = frozenset(
 )
 RIS_PAGE_COUNT = frozenset({"BOOK", "EBOOK", "EDBOOK", "THES"})
 
+#: The reference type of a conference paper: it names its proceedings in ``C3``
+#: rather than ``T2`` and keeps the year of the conference in ``C2``.
+RIS_CONFERENCE = "CONF"
+
 #: Reference types the reader gives a translator tag to.
 RIS_TRANSLATOR = frozenset(
     {"BOOK", "CHAP", "ANCIENT", "CLSWK", "CTLG", "DICT", "EDBOOK", "ENCYC", "PAMP"}
@@ -164,6 +168,12 @@ BIBTEX_KEY_UNSAFE_RE = re.compile(r"[\s,{}\"#%'()=~\\]+")
 
 LINE_BREAKS_RE = re.compile(r"\s*[\r\n]+\s*")
 
+#: A word of a title: a run of letters and digits. A hyphen or slash ends one.
+TITLE_WORD_RE = re.compile(r"[^\W_]+")
+
+#: The end of a text that closes a clause with a colon, where a new sentence starts.
+AFTER_COLON_RE = re.compile(r":\s+$")
+
 
 def escape_bibtex(text):
     """Return *text* as the reader decodes back to *text*.
@@ -183,6 +193,35 @@ def escape_bibtex(text):
         ),
         text,
     )
+
+
+def protect_capitals(text):
+    """Return *text* with each capitalised word wrapped in braces.
+
+    BibTeX styles lower-case a title; a word in braces keeps its capital. A
+    word with a capital in it is wrapped, unless it opens the text or follows a
+    colon: those open a sentence and are left as written. The reader drops the
+    braces again.
+
+    Args:
+        text: The escaped text of a title field.
+
+    Returns:
+        The text with its capitalised words in braces.
+    """
+    pieces = []
+    last = 0
+    for match in TITLE_WORD_RE.finditer(text):
+        word = match.group()
+        opens_sentence = match.start() == 0 or AFTER_COLON_RE.search(
+            text[: match.start()]
+        )
+        if any(char.isupper() for char in word) and not opens_sentence:
+            pieces.append(text[last : match.start()])
+            pieces.append("{" + word + "}")
+            last = match.end()
+    pieces.append(text[last:])
+    return "".join(pieces)
 
 
 def bibtex_key(citation_key):
@@ -319,9 +358,13 @@ def write_bibtex(csl):
     for variable, field in BIBTEX_FIELDS:
         if csl.get(variable):
             entry[field] = escape_bibtex(csl[variable])
+    if entry.get("title"):
+        entry["title"] = protect_capitals(entry["title"])
     if csl.get("container-title"):
         field = bibtex_container_field(csl_type)
         entry[field] = escape_bibtex(csl["container-title"])
+        if field == "booktitle":
+            entry[field] = protect_capitals(entry[field])
     entry.update(bibtex_dates(csl))
     for variable, field in BIBTEX_IDENTIFIERS:
         if csl.get(variable):
@@ -379,12 +422,11 @@ def ris_date(parts):
         parts: A date's year, then month and day where stated.
 
     Returns:
-        The date as ``YYYY/MM/DD``, as far as it goes.
+        The date as ``YYYY/M/D/``, the year, month and day each as far as it
+        goes, then the empty place for further text the format keeps.
     """
-    return "/".join(
-        f"{part:04d}" if index == 0 else f"{part:02d}"
-        for index, part in enumerate(parts)
-    )
+    year, month, day = [*parts, "", ""][:3]
+    return f"{year}/{month}/{day}/"
 
 
 def ris_lines(csl):
@@ -415,7 +457,8 @@ def ris_lines(csl):
     else:
         container = csl.get("container-title")
     if container:
-        lines.append(("T2", container))
+        tag = "C3" if ris_type == RIS_CONFERENCE else "T2"
+        lines.append((tag, container))
     pages = (
         csl.get("number-of-pages") or csl.get("page")
         if ris_type in RIS_PAGE_COUNT
@@ -427,8 +470,9 @@ def ris_lines(csl):
     parts = date_parts(issued)
     if parts:
         lines.append(("PY", str(parts[0])))
-        if len(parts) > 1:
-            lines.append(("DA", ris_date(parts)))
+        lines.append(("DA", ris_date(parts)))
+        if ris_type == RIS_CONFERENCE:
+            lines.append(("C2", str(parts[0])))
     elif issued.get("literal"):
         lines.append(("PY", issued["literal"]))
     accessed = csl.get("accessed") or {}
@@ -457,7 +501,7 @@ def write_ris(csl):
 
 
 def write_csl_json(csl):
-    """Return *csl* as CSL JSON text: a list of the one item.
+    """Return *csl* as CSL JSON text: a list of the one item, with its ``citation-key``.
 
     Args:
         csl: The reference as CSL JSON.
@@ -465,7 +509,10 @@ def write_csl_json(csl):
     Returns:
         The text of a JSON list holding the reference.
     """
-    return json.dumps([csl], indent=2, ensure_ascii=False)
+    item = dict(csl)
+    if not item.get("citation-key") and item.get("id"):
+        item["citation-key"] = item["id"]
+    return json.dumps([item], indent=2, ensure_ascii=False)
 
 
 #: One export kind: its writer, file extension and content type.

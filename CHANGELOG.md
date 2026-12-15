@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- The BibTeX download protects the capitals of a title, so a reference manager does not lower-case them: `Attention {Is} {All} {You} {Need}`. A chapter's or conference paper's book title is protected the same way.
+- The CSL JSON download carries the reference's `citation-key`.
+- The RIS download writes a conference paper as `TY - CONF` with its proceedings in `C3` and its year in `C2`, and writes every date in `DA` as `YYYY/M/D/` (`2017///`, `1998/4//`, `2024/4/11/`).
+- The catalogue table's Issued column writes dates as `2024-04-11`, so the column keeps its width from row to row.
+- The citation preview is 15.2 px on a wide screen, and the import preview's foot bar has rounded top corners and sits inside the page's width there.
+- The editor shows the text a date is held as, such as "in press", as the empty Published box's placeholder.
+
 ### Added
 
 - Finding a reference by its identifier. The add page has a box that reads a pasted DOI, ISBN, PubMed id, arXiv id, web address, or BibTeX or RIS entry, one or several (one on each line). Each result is shown as a citation saying what the line was read as and where the record came from, with a warning, and a link, when the catalogue already holds a reference with the same DOI, ISBN, PubMed id or exact title. A result is added on its own, with Add all (which leaves flagged results out), or opened with "Check and edit first". A line that finds nothing says why: not something to look up, no such record, a service that did not answer, a page that could not be opened or has no title, an address the site will not contact, an entry that could not be read, a format the site does not read, the limit reached, or a record with no citation data. Each person has a limit on lookups (`LOOKUP_LIMIT` in `LOOKUP_LIMIT_PERIOD` seconds), and an answer is kept for a day. `c-literature.find-box` and `c-literature.find-result` draw it. The page needs JavaScript.

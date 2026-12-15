@@ -127,7 +127,7 @@ Each checked against `main` or the prototype as noted in `research.md`, *Assumpt
 **Downloading (User Story 2)**
 
 - **FR-016**: The reference page's sidebar MUST carry an Export list offering BibTeX, RIS and CSL JSON downloads of the reference. It is the only place on the page the downloads appear.
-- **FR-017**: Each download MUST be served by a view of `literature.ui` from the same CSL JSON the citation is formatted from: CSL JSON as that data, as a one-element list; BibTeX and RIS written on the server from it, in a form the package's own BibTeX and RIS formats read back. Each download MUST work as an ordinary link, without JavaScript.
+- **FR-017**: Each download MUST be served by a view of `literature.ui` from the same CSL JSON the citation is formatted from: CSL JSON as that data, as a one-element list; BibTeX and RIS written on the server from it, in a form the package's own BibTeX and RIS formats read back. The CSL JSON MUST carry the reference's `citation-key`; the BibTeX title and book title MUST carry each capitalised word in braces, except the first word and the first after a colon, so a reference manager does not lower-case them; the RIS dates MUST be written as `YYYY/M/D/`, with the month and day left empty where the date has none. Each download MUST work as an ordinary link, without JavaScript.
 - **FR-018**: A downloaded file MUST be named after the reference's citation key, made safe as a file name, with the format's usual extension (`.bib`, `.ris`, `.json`), falling back to a generic name when the key leaves nothing usable.
 
 **Across the feature**

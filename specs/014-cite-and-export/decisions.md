@@ -318,8 +318,16 @@ as they are:
 - The Export card is 16 px narrower at 1400 px because the page's sidebar column is 320 px here and 336 px
   in the prototype. The sidebar's width belongs to the reference page redesign
   (https://github.com/FAIR-DM/django-literature/issues/222).
-- The downloaded files differ in layout from the prototype's because this package writes them itself and
-  reads them back with its own imports (D17, D21).
+- The downloaded files are written by this package itself and read back by its own imports (D17, D21), so
+  they differ from the prototype's in what the round trip needs. BibTeX indents with two spaces, orders
+  its fields as the reader lists them, writes accented and typographic characters as they are rather than
+  as LaTeX, and adds `abstract` and `language`. RIS keeps the year in `PY` on every type, including a
+  conference paper and a date held only as text, and writes the date in `DA` on every type that has one;
+  `review-book` has no RIS type of its own and is written as a generic entry, which reads back as a
+  document, where the prototype's `BOOK` would read back as a book. The values of the other tags are the
+  prototype's: `TY - CONF` for a conference paper, `DA` as `2017///`, `2016/6//` or `2016/2/11/`, the
+  year in `C2` and the proceedings title in `C3` for a conference paper, with no `T2`. The package's own
+  RIS reader keeps `C2` and `C3` with the record and does not read them back into a field.
 - The page's icon font comes from a CDN, as on every page django-mvp draws; it is not a request this
   feature makes.
 - The order of the Citations group on the preferences page follows the project's `INSTALLED_APPS` (D22).
