@@ -80,11 +80,31 @@ class TestWhatIsKept:
 
         cleaned = clean_csl(record, "crossref")
 
-        assert cleaned["author"] == record["author"]
+        assert [a for a in cleaned["author"] if "family" in a] == [
+            a for a in record["author"] if "family" in a
+        ]
         assert cleaned["issued"] == {"date-parts": [[2019, 11, 1]]}
         assert cleaned["DOI"] == "10.1093/gji/ggz376"
         assert cleaned["volume"] == "219"
         assert cleaned["publisher"] == "Oxford University Press (OUP)"
+
+    def test_an_organisation_given_as_name_is_kept_as_a_literal_name(self, recorded):
+        record = recorded("crossref_article")
+        record["author"] = [
+            {
+                "name": "The Heat Flow Consortium",
+                "sequence": "first",
+                "affiliation": [],
+            },
+            {"family": "Lee"},
+        ]
+
+        cleaned = clean_csl(record, "crossref")
+
+        assert cleaned["author"] == [
+            {"literal": "The Heat Flow Consortium"},
+            {"family": "Lee"},
+        ]
 
     def test_the_record_given_is_not_changed(self, recorded):
         record = recorded("crossref_article")

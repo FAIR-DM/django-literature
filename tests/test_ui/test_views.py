@@ -4308,13 +4308,15 @@ class TestLookupResultsCanBeAdded:
     @pytest.mark.parametrize(
         "text",
         [
+            LOOKUP_DOI,
             "arXiv:2101.00001",
             LOOKUP_ISBN,
+            "PMID 31402780",
             LOOKUP_PAGE,
             BIBTEX_ENTRY,
             RIS_ENTRY,
         ],
-        ids=["arxiv", "isbn", "page", "bibtex", "ris"],
+        ids=["doi", "arxiv", "isbn", "pubmed", "page", "bibtex", "ris"],
     )
     def test_the_stored_reference_has_what_the_result_showed(
         self, client, answers, text

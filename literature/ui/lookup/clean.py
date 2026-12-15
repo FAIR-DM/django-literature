@@ -50,6 +50,9 @@ NOT_STORED_FIELDS = frozenset(
     {"id", "citation_key", "categories", "custom", "created", "modified", "source"}
 )
 TEXT_KEYS = ("title", "abstract", "container-title")
+#: The variables that hold a list of names.
+NAME_KEYS = tuple(NameRole.values)
+
 FIRST_ENTRY_KEYS = ("ISSN", "ISBN", "title", "container-title")
 SPACES_RE = re.compile(r"\s+")
 
@@ -127,6 +130,25 @@ def csl_type(record_type: Any, source: str) -> str | None:
     return record_type if record_type in ItemType.values else "document"
 
 
+def literal_name(person: Any) -> Any:
+    """Return an organisation a registry gives as ``{"name": ...}`` as a literal name.
+
+    Args:
+        person: One entry of a CSL name list.
+
+    Returns:
+        ``{"literal": name}`` for an entry that names an organisation and no person,
+        else the entry.
+    """
+    if (
+        isinstance(person, dict)
+        and person.get("name")
+        and not {"family", "given", "literal"} & set(person)
+    ):
+        return {"literal": person["name"]}
+    return person
+
+
 def clean_csl(record: dict[str, Any], source: str) -> dict[str, Any]:
     """Return a registry's record as a CSL item the catalogue can store.
 
@@ -154,6 +176,9 @@ def clean_csl(record: dict[str, Any], source: str) -> dict[str, Any]:
     for key in TEXT_KEYS:
         if key in cleaned:
             cleaned[key] = plain_text(cleaned[key])
+    for key in NAME_KEYS:
+        if isinstance(cleaned.get(key), list):
+            cleaned[key] = [literal_name(person) for person in cleaned[key]]
     if "type" in cleaned:
         cleaned["type"] = csl_type(cleaned["type"], source)
     return {key: value for key, value in cleaned.items() if value not in (None, "")}
