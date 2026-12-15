@@ -1,4 +1,4 @@
-"""Tests for ``literature/ui/lookup/service.py``: the count, the cache and the order of work."""
+"""Tests for ``literature/ui/lookup/service.py``: count, cache and order of work."""
 
 import pytest
 from django.core.cache import cache

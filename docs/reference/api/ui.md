@@ -640,3 +640,6 @@ as text, naming when to try again.
   are kept. A timeout, an unreachable service, a page that could not be opened and an answer with no
   citation data are not, so the next ask goes out again.
 - `now` is the clock the window reads; `READERS` maps each kind to its function in `sources`.
+- The steps of `look_up`: `over_limit(user)` counts the lookup and returns the seconds until the
+  count restarts when the limit is passed, `answer_key(item)` names the cache key, `ask(item)` answers
+  from the cache or the source, and `read_entry(item)` reads a paste. `Outcome` is `Found | Missed`.

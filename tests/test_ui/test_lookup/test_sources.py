@@ -1,4 +1,4 @@
-"""Tests for ``literature/ui/lookup/sources.py``: each kind of line, from recorded answers."""
+"""Tests for ``literature/ui/lookup/sources.py``: each kind, on recorded answers."""
 
 import datetime
 

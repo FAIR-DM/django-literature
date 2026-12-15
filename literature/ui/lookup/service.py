@@ -1,4 +1,4 @@
-"""Look a line up: count it, answer it from the cache or the source, and say what came back.
+"""Look a line up: count it, answer it from the cache or the source.
 
 Not a public interface beyond :func:`look_up`. An editor's lookups are counted in a
 fixed window and the answers are kept for a day, so a repeated identifier costs the
