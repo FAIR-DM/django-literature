@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from literature.choices import IdentifierType
 
-_DOI_RE = re.compile(r"^10\.\d{4,}/\S+$")
+_DOI_RE = re.compile(r"^10\.[0-9]{4,}/\S+$")
 
 
 _DOI_PREFIX_RE = re.compile(
@@ -222,8 +222,8 @@ def validate_url(value: str) -> None:
         ) from err
 
 
-_NUMERIC_RE = re.compile(r"^\d+$")
-_PMCID_RE = re.compile(r"^(PMC)?\d+$")
+_NUMERIC_RE = re.compile(r"^[0-9]+$")
+_PMCID_RE = re.compile(r"^(PMC)?[0-9]+$")
 
 
 def validate_pmid(value: str) -> None:
@@ -265,7 +265,9 @@ def validate_pmcid(value: str) -> None:
 
 
 #: The patterns a DOI, PMID and PMCID must match, for a page that checks them as they
-#: are typed: no stricter than the validators above.
+#: are typed: the validators' own. They write ``[0-9]`` and not ``\d`` because Python's
+#: ``\d`` takes digits of every script and a browser's takes only 0-9, so the two would
+#: disagree on a value such as Arabic-Indic digits.
 IDENTIFIER_PATTERNS: dict[str, str] = {
     IdentifierType.DOI: _DOI_RE.pattern,
     IdentifierType.PMID: _NUMERIC_RE.pattern,

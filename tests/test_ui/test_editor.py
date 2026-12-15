@@ -15,6 +15,7 @@ from literature.models import Item, ItemName, Name
 from literature.ui import kinds
 from literature.ui.editor import EditorConfig, EditorState, csl_state
 from literature.ui.fieldgroups import COMMON_TYPES, IDENTIFIER_ORDER, FieldLabels
+from literature.validators import validate_identifier
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -973,6 +974,31 @@ class TestBrowserReading:
             cases,
         )
         assert found == [case[2] for case in cases]
+
+    def test_the_script_and_the_server_agree_on_digits_outside_ascii(self, editor_page):
+        cases = [
+            ("PMID", "\u0661\u0662\u0663"),
+            ("PMCID", "PMC\u0661\u0662\u0663"),
+            ("DOI", "10.\u0661\u0662\u0663\u0664/x"),
+        ]
+        found = editor_page.evaluate(
+            """cases => {
+                const root = document.querySelector("[data-literature-editor]");
+                const patterns = Alpine.$data(root).config.identifierPatterns;
+                return cases.map(([kind, value]) =>
+                    LiteratureEditor.IdentifierChecker.problem(kind, value, patterns));
+            }""",
+            cases,
+        )
+        refused = []
+        for kind, value in cases:
+            try:
+                validate_identifier(kind, value)
+            except ValidationError:
+                refused.append(True)
+            else:
+                refused.append(False)
+        assert [bool(problem) for problem in found] == refused
 
 
 @in_browser
