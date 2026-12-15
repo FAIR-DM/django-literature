@@ -245,9 +245,9 @@ class EditorState:
             dropped. Every column is text, every row a dict of text, every contributor
             id a whole number or ``None``, and the two flags are ``True`` or ``False``.
             A part of the wrong shape (a number where text belongs, text the database
-            cannot store) reads as empty and is listed under ``malformed``, which :meth:`validate` reports. The citation
-            key is made from the first contributor and the year when the person has not
-            written one.
+            cannot store) reads as empty and is listed under ``malformed``, which
+            :meth:`validate` reports. The citation key is made from the first
+            contributor and the year when the person has not written one.
         """
         if not isinstance(posted, dict):
             posted = {}
