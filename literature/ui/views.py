@@ -8,7 +8,18 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
-from django.db.models import Case, Count, IntegerField, Prefetch, Q, Value, When
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    F,
+    IntegerField,
+    Prefetch,
+    Q,
+    Value,
+    When,
+)
+from django.db.models.functions import Concat
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -885,22 +896,25 @@ class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
         """
         if len(text) < self.MIN_CHARACTERS:
             return []
-        rows = (
+        family_and_given = Case(
+            When(~Q(given=""), then=Concat("family", Value(", "), "given")),
+            default=F("family"),
+            output_field=CharField(),
+        )
+        spelling = Case(
+            When(~Q(family=""), then=family_and_given),
+            default=F("literal"),
+            output_field=CharField(),
+        )
+        return list(
             Name.objects.filter(
                 Q(family__istartswith=text) | Q(literal__istartswith=text)
             )
-            .order_by("family", "given", "literal")
-            .values_list("family", "given", "literal")
+            .annotate(spelling=spelling)
+            .order_by("spelling")
+            .values_list("spelling", flat=True)
             .distinct()[: self.LIMIT]
         )
-        found = []
-        for family, given, literal in rows:
-            spelling = (
-                (f"{family}, {given}" if given else family) if family else literal
-            )
-            if spelling not in found:
-                found.append(spelling)
-        return found
 
 
 class ItemExportView(View):

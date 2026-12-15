@@ -3738,11 +3738,11 @@ class TestItemNameSuggestionsView:
         assert self.suggest(client, " D ") == []
         assert self.suggest(client, "Do") == ["Doe"]
 
-    def test_asks_the_database_for_no_more_than_the_answer_holds(self, client):
-        NameFactory.create_batch(12, family="Smith")
-        with CaptureQueriesContext(connection) as queries:
-            self.suggest(client, "smi")
-        assert "LIMIT 10" in queries[-1]["sql"]
+    def test_counts_spellings_and_not_records_towards_the_limit(self, client):
+        for number in range(12):
+            NameFactory(family="Smith", given="Al", literal=f"lit{number:02}")
+        NameFactory(family="Smithers", given="Bo")
+        assert self.suggest(client, "smi") == ["Smith, Al", "Smithers, Bo"]
 
     def test_answers_spelling_only_and_never_a_record_id(self, client):
         NameFactory(family="Doe", given="Jane")
