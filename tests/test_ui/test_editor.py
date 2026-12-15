@@ -1700,6 +1700,19 @@ class TestBrowserFindBox:
         assert browser_state(add_page)["fields"]["title"] == "Alpha waves"
         expect(add_page.locator("[data-editor-source]")).to_be_visible()
 
+    def test_the_note_over_the_form_sets_the_source_in_strong_type(self, add_page):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-review]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        source = add_page.locator("[data-editor-source] strong")
+        expect(source).to_have_text("Crossref")
+        assert (
+            add_page.locator("[data-editor-source]")
+            .inner_text()
+            .endswith("Check it over, then save.")
+        )
+
 
 REFILL_ANSWERS = json.loads(
     (Path(__file__).parents[1] / "data/lookup/refill_answers.json").read_text()

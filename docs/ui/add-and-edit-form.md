@@ -80,7 +80,10 @@ A line that finds nothing gives one sentence saying why. The reasons are:
 - That doesn't look like a DOI, ISBN, PubMed or arXiv id, a web address, or a BibTeX or RIS entry.
 - No record for the identifier: "No DOI 10.1000/x is registered", "No book with ISBN ... was found",
   "No PubMed record ... was found" or "No arXiv paper ... was found".
-- The service could not be reached or did not answer.
+- The service could not be reached or did not answer. The sentence names the service for a
+  DOI ("The DOI service did not answer"), an ISBN (Open Library), a PubMed id (PubMed), an arXiv
+  id (arXiv) and a web address ("The page did not answer"), each with "Try again in a moment."
+  Any other line reads "The service could not be reached or did not answer."
 - The page could not be opened.
 - The page has no title to cite.
 - The address points at a host this site will not contact.

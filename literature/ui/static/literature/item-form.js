@@ -9,8 +9,10 @@
 // Seams for the feature that finds a reference by its identifier:
 //   * the Alpine component is registered as ``literatureEditor``; its data holds ``state``,
 //     ``errors`` and ``dirty``;
-//   * ``load(state, source)`` replaces the whole state with one the server produced (the
-//     shape the page's own state has), marks it unsaved and shows ``source`` above the form.
+//   * ``load(state, source, filled)`` replaces the whole state with one the server produced (the
+//     shape the page's own state has), marks it unsaved and shows ``source`` above the form:
+//     as a note when ``filled`` is false, and as the name of the registry the form was
+//     filled in from when it is true.
 //
 // The find box on the start screen (c-literature.find-box) is driven from here: ``find``
 // splits a paste into items and asks the server about each one (``lookup``); ``quickAdd``
@@ -344,6 +346,7 @@
         saving: false,
         submitted: false,
         source: "",
+        filled: false,
         showAll: false,
         moreOpen: false,
         peopleOpen: false,
@@ -448,9 +451,10 @@
         },
 
         // Replaces the whole state with one the server made. Marks it unsaved.
-        load(state, source) {
+        load(state, source, filled = false) {
           this.state = this.normalise(clone(state));
           this.source = source || "";
+          this.filled = filled;
           this.saved = null;
           this.dirty = true;
           this.errors = {};
@@ -590,7 +594,7 @@
         },
         // Opens a found reference in the editor, with the problems a refused add named.
         review(entry, errors) {
-          this.load(entry.state, this.t("find.source", { source: entry.source }));
+          this.load(entry.state, entry.source, true);
           if (errors) {
             this.errors = errors;
             this.revealErrors();
