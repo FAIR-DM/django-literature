@@ -720,7 +720,7 @@ class TestEditorStateFromValue:
         assert state["identifiers"] == [{"type": "DOI", "value": "10"}]
         assert state["dates"] == {"issued": {"begin": "2017", "end": "", "text": ""}}
 
-    @pytest.mark.parametrize("posted_id", [[1], "x", True, 1.5, {}])
+    @pytest.mark.parametrize("posted_id", [[1], "x", True, 1.5, {}, "9" * 5000])
     def test_a_contributor_id_that_is_no_whole_number_reads_as_none(self, posted_id):
         row = {"id": posted_id, "role": "author", "family": "Doe"}
         state = EditorState.from_value({"contributors": [row]})

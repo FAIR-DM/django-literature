@@ -371,7 +371,10 @@ class EditorState:
         if isinstance(value, int) and not isinstance(value, bool):
             return value
         if isinstance(value, str) and value.isascii() and value.isdigit():
-            return int(value)
+            try:
+                return int(value)
+            except ValueError:  # More digits than Python converts: no id of ours.
+                return None
         return None
 
     @classmethod
