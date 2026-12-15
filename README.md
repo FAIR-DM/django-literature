@@ -26,6 +26,7 @@ A Django app for storing, managing, and converting bibliographic references usin
 - **Ordered contributors** — author, editor, and translator order is preserved independently within each role on an item.
 - **Cite and export a reference** — the web interface's reference page draws any reference in APA, Chicago, Harvard, MLA, IEEE, Vancouver or Nature, copies it with its italics, shows the in-text form, and downloads it as BibTeX, RIS or CSL JSON, all on your own server.
 - **Find a reference by its identifier** — the add page's find box reads a pasted DOI, ISBN, PubMed or arXiv id, web address, or BibTeX or RIS entry, shows each result as a citation, and adds it in one click; a lookup goes out only when an editor asks.
+- **Check a reference against its DOI** — the edit page lists where the form and the DOI registry's record differ, empty fields ticked, and fills the form with the ones you take, without saving.
 - **i18n ready** — all user-facing strings wrapped with `gettext_lazy`; ships a pre-generated `locale/en/LC_MESSAGES/django.po` catalog.
 
 ---

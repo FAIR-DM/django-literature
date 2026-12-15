@@ -258,6 +258,14 @@ which reports a file's entry.
 The address a **Lookup** gives the services it asks, in the user agent of each request, so a service
 can reach whoever runs the site. Set with `LITERATURE["LOOKUP_CONTACT"]`; left out when unset.
 
+### Difference
+
+One place where the form on a stored reference's edit page and the DOI registry's record for its
+DOI disagree: the reference type, a field, a date slot, an identifier type or one role's contributor
+list. It carries both values and whether the editor takes the registry's, which starts true when the
+form's value is empty. A value the registry does not hold is never a difference. Part of the
+**UI app**; an editor's **Lookup** of the DOI supplies the record.
+
 ### catalogue
 
 The set of stored items, spoken about from the interface. The core's own term for the same set is

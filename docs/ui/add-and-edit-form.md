@@ -97,22 +97,34 @@ of the page, the box needs JavaScript. The settings are on the
 
 On a stored reference's edit page, a "Check against the DOI" button appears beside the heading while
 the form holds a valid DOI, and goes again if the DOI is edited into something that is not one. It
-is not on the add page. To fill in what a registry knows:
+is not on the add page, and it is offered only to someone who may change references
+(`literature.change_item`). To fill in what the registry knows:
 
-1. Press **Check against the DOI**. The dialog asks the registry about the DOI in the form as it
-   stands, unsaved changes included.
-2. Read the list. Each difference has a tick, the form's current value struck through beside the
-   registry's, and sits under its heading (type and title, a group of fields, dates, identifiers,
-   people). A field the form leaves empty comes ticked; a value that conflicts with the form's does
-   not.
+1. Press **Check against the DOI**. The dialog asks the registry about the DOI the form holds as it
+   stands, so unsaved changes count, and so does a DOI typed but not yet saved.
+2. Read the list. Every difference between the form and the registry's record has a tick, the
+   form's current value struck through beside the registry's, and sits under its heading: type and
+   title, a group of fields, dates, identifiers or people. Differences are found in the reference
+   type, in each field, in each date, in each identifier and in each role's list of contributors.
 3. Tick the ones to take and press **Apply**. The dialog says how many were applied and closes.
 4. Save the form as usual.
 
-Applying puts only the ticked values into the form and marks it unsaved: nothing is stored until you
-save, and a registry never empties a field. Ticking a role's people replaces that role's rows with
-the registry's, in the registry's order, and leaves the other roles alone. When nothing differs the
-dialog says everything matches and offers no Apply. When the registry cannot be reached or has no
-record, it says why and the form is left as it was.
+A difference where the form is empty starts ticked. A difference where the form holds another value
+starts unticked, so the registry never overwrites what someone wrote unless they choose it.
+
+A value the registry does not hold is never listed, so checking never offers to empty a field.
+Applying puts only the ticked values into the form and marks it unsaved: nothing is stored until
+you save. A contributor list taken for a role replaces that role's rows with the registry's, in the
+registry's order, and leaves the other roles alone.
+
+When the form already holds everything the registry holds, the dialog says everything matches and
+offers no Apply.
+
+A check can fail, and then the dialog says why and the form is left as it was. The reasons are
+those of finding a reference by its DOI: the registry has no record of the DOI, the registry could
+not be reached or did not answer, the record has no citation data or could not be read, or the
+lookup limit is reached. A check is a lookup, so it counts against the same limit as a line found
+on the add page, and the registry's answer is kept for a day in the same way.
 
 ### Fields follow the type
 
