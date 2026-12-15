@@ -226,3 +226,11 @@ the story that introduces each name.
 - [ ] T025 [US1] — A server that answers with `Connection: close`, as the registries do, is read to the end: the
   body is read through the answer itself, never through a connection that has already let its socket go. Test:
   an answer with that header comes back whole; checked once against the live registries.
+
+### Group 14 — Three remaining differences from the approved screens
+
+- [ ] T026 [US1] — A JATS abstract's paragraphs are joined with one space, as the approved page joins them. The note
+  above the form after "Check and edit first" wraps as the approved note does on a phone (three lines for the ISBN
+  note at 390 px, not two). A registry that does not answer is reported as "The DOI service did not answer. Try again in
+  a moment." (the service named by the kind of line: DOI, ISBN, PubMed or arXiv). Tests for the abstract and the
+  sentences; the note's wrapping is measured at the browser pass, not asserted.
