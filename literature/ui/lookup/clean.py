@@ -57,6 +57,7 @@ NAME_KEYS = tuple(NameRole.values)
 FIRST_ENTRY_KEYS = ("ISSN", "ISBN", "title", "container-title")
 SPACES_RE = re.compile(r"\s+")
 SECTION_TITLE_RE = re.compile(r"<jats:title>.*?</jats:title>", re.DOTALL)
+PARAGRAPH_BREAK_RE = re.compile(r"</jats:p>\s*<jats:p[^>]*>")
 DOI_LINK_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/(?P<doi>.+)$", re.IGNORECASE)
 
 
@@ -101,6 +102,8 @@ def first_entry(value: Any) -> Any:
 def plain_text(value: Any) -> str | None:
     """Return ``value`` as text without markup, entities or runs of whitespace.
 
+    A break between two JATS paragraphs stays, as a blank line.
+
     Args:
         value: The title, abstract or container title as the registry gave it.
 
@@ -109,8 +112,12 @@ def plain_text(value: Any) -> str | None:
     """
     if not isinstance(value, str):
         return None
-    text = html.unescape(strip_tags(SECTION_TITLE_RE.sub("", value)))
-    return SPACES_RE.sub(" ", text).strip() or None
+    paragraphs = PARAGRAPH_BREAK_RE.split(SECTION_TITLE_RE.sub("", value))
+    cleaned = (
+        SPACES_RE.sub(" ", html.unescape(strip_tags(paragraph))).strip()
+        for paragraph in paragraphs
+    )
+    return "\n\n".join(paragraph for paragraph in cleaned if paragraph) or None
 
 
 def repeats_doi_link(url: Any, doi: Any) -> bool:
