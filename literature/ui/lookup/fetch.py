@@ -253,7 +253,7 @@ def check_host(host: str, port: int) -> list[str]:
 
 def read_body(
     response: http.client.HTTPResponse,
-    connection: http.client.HTTPConnection,
+    sock: socket.socket,
     max_bytes: int,
     deadline: float,
 ) -> bytes:
@@ -261,7 +261,8 @@ def read_body(
 
     Args:
         response: The answer whose headers have been read.
-        connection: The connection it came over.
+        sock: The socket it came over. The connection drops its own reference when the
+            server says it will close, so the caller keeps this one.
         max_bytes: The longest body accepted.
         deadline: The clock reading after which reading stops.
 
@@ -275,7 +276,7 @@ def read_body(
     size = 0
     while True:
         timeout = min(TIMEOUT, remaining(deadline))
-        connection.sock.settimeout(timeout)
+        sock.settimeout(timeout)
         chunk = response.read(CHUNK)
         if not chunk:
             return b"".join(chunks)
@@ -326,6 +327,7 @@ def hop(url: str, accept: str, max_bytes: int, deadline: float):
                 "Connection": "close",
             },
         )
+        sock = connection.sock
         response = connection.getresponse()
         status = response.status
         if status in REDIRECTS:
@@ -337,7 +339,7 @@ def hop(url: str, accept: str, max_bytes: int, deadline: float):
             raise FetchFailed(NOT_FOUND)
         if not 200 <= status < 300:
             raise FetchFailed(NOT_ANSWERED)
-        body = read_body(response, connection, max_bytes, deadline)
+        body = read_body(response, sock, max_bytes, deadline)
         return Fetched(body, response.getheader("Content-Type") or "", url)
     finally:
         connection.close()

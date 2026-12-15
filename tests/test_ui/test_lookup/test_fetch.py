@@ -164,6 +164,18 @@ class TestWhatIsAllowed:
         assert raised.value.cause == fetch.COULD_NOT_OPEN
 
 
+class TestAnswersThatCloseTheConnection:
+    def test_a_server_that_closes_after_its_answer_is_read_to_the_end(
+        self, network, answer
+    ):
+        network.dns["registry.example"] = [PUBLIC]
+        network.replies = [answer(200, b"whole body", headers={"Connection": "close"})]
+
+        fetched = fetch.fetch("http://registry.example/", "text/plain")
+
+        assert fetched.body == b"whole body"
+
+
 class TestRedirects:
     def test_five_redirects_are_followed(self, network, answer):
         network.dns["example.org"] = [PUBLIC]
