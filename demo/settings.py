@@ -155,8 +155,8 @@ FLEX_MENUS = {
     },
 }
 
-# The address a lookup gives the services it asks, so they can reach whoever runs the site
-# (docs/reference/settings.md).
+# The address a lookup gives the services it asks, so they can reach whoever runs
+# the site (docs/reference/settings.md).
 LITERATURE = {"LOOKUP_CONTACT": "demo@example.org"}
 
 # The shell reads the current site through the mvp_config context processor.

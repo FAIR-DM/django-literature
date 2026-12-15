@@ -51,7 +51,8 @@ def positive_integer(key: str, default: int) -> int:
     if type(value) is not int or value < 1:
         raise ImproperlyConfigured(
             _(
-                "LITERATURE['{key}'] must be an integer above zero, not {actual}: {value!r}"
+                "LITERATURE['{key}'] must be an integer above zero, "
+                "not {actual}: {value!r}"
             ).format(key=key, actual=type(value).__name__, value=value)
         )
     return value

@@ -505,3 +505,16 @@ and the ordering it sorts by.
 outcome as a badge, its reason where it has one and, in a preview, the tick that leaves a flagged
 entry out. It takes `rows`, the report's `ImportReport.rows`, and `preview`. The preview page around
 it supplies the Alpine state `show` (which outcome is listed) and `skips` (the positions ticked).
+
+## `literature.ui.lookup.config`
+
+Three functions read the lookup settings on every call, so a changed setting takes effect at once.
+Each raises `ImproperlyConfigured` naming the key for a wrong value. They are not a public
+interface: set the keys, described on the [settings page](../settings.md), and leave the functions
+to the package.
+
+- `contact()` — `LITERATURE["LOOKUP_CONTACT"]`, a string, empty when unset.
+- `limit()` — `LITERATURE["LOOKUP_LIMIT"]`, an integer above zero, 60 when unset.
+- `period()` — `LITERATURE["LOOKUP_LIMIT_PERIOD"]`, an integer above zero in seconds, 3600 when
+  unset.
+- `positive_integer(key, default)` — the check `limit()` and `period()` share.

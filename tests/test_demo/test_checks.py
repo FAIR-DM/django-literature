@@ -1,6 +1,7 @@
 """Tests that the demo project passes Django's system checks without a warning.
 
-Run in a subprocess booted on ``demo.settings``, for the same reason as ``test_commands.py``.
+Run in a subprocess booted on ``demo.settings``, for the same reason as
+``test_commands.py``.
 """
 
 import os
