@@ -421,7 +421,8 @@
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/alpha"
+     "text": "10.1000/alpha",
+     "typed": "10.1000/alpha"
     }
    ]
   },
@@ -430,7 +431,8 @@
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/long"
+     "text": "10.1000/long",
+     "typed": "10.1000/long"
     }
    ]
   },
@@ -439,7 +441,8 @@
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/missing"
+     "text": "10.1000/missing",
+     "typed": "10.1000/missing"
     }
    ]
   },
@@ -448,17 +451,20 @@
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/alpha"
+     "text": "10.1000/alpha",
+     "typed": "10.1000/alpha"
     },
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/beta"
+     "text": "10.1000/beta",
+     "typed": "10.1000/beta"
     },
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/gamma"
+     "text": "10.1000/gamma",
+     "typed": "10.1000/gamma"
     }
    ]
   },
@@ -467,12 +473,14 @@
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/alpha"
+     "text": "10.1000/alpha",
+     "typed": "10.1000/alpha"
     },
     {
      "kind": "doi",
      "label": "DOI",
-     "text": "10.1000/gamma"
+     "text": "10.1000/gamma",
+     "typed": "10.1000/gamma"
     }
    ]
   }

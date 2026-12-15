@@ -1566,7 +1566,7 @@ class TestBrowserFindBox:
         expect(add_page.locator("[data-find-add-all]")).to_contain_text("2")
         add_page.click("[data-find-add-all]")
         expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(2)
-        assert routes.added == ["Alpha waves", "Gamma rays"]
+        assert routes.added == ["Gamma rays", "Alpha waves"]
         expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
         assert Item.objects.count() == 2
 
@@ -1582,7 +1582,7 @@ class TestBrowserFindBox:
         expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
         add_page.click("[data-find-add-all]")
         add_page.wait_for_selector("[data-editor-form]", state="visible")
-        assert routes.added == ["Alpha waves"]
+        assert routes.added == ["Gamma rays"]
         assert Item.objects.count() == 0
 
     def test_an_entry_shows_looking_up_until_its_answer_while_the_others_carry_on(
@@ -1604,6 +1604,74 @@ class TestBrowserFindBox:
         find(add_page, "10.1000/alpha")
         expect(add_page.locator(RESULT)).to_have_count(1)
         assert routes.lookups == ["10.1000/alpha"]
+
+    def test_the_last_line_typed_is_listed_first(self, add_page):
+        FindRoutes(add_page, "three")
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        citations = add_page.locator(f"{RESULT} [data-find-citation]")
+        assert [
+            text.split(".")[-2].strip() for text in citations.all_inner_texts()
+        ] == [
+            "Gamma rays",
+            "Beta decay",
+            "Alpha waves",
+        ]
+
+    def test_a_looking_up_card_shows_the_line_as_it_was_typed(self, add_page):
+        routes = FindRoutes(add_page, "alpha")
+        routes.hold_texts.add("10.1000/alpha")
+        add_page.route(
+            f"**{reverse('literature:item-lookup-split')}",
+            lambda route: route.fulfill(
+                json={
+                    "items": [
+                        {
+                            "kind": "doi",
+                            "label": "DOI",
+                            "text": "10.1000/alpha",
+                            "typed": "https://doi.org/10.1000/alpha",
+                        }
+                    ]
+                }
+            ),
+        )
+        find(add_page, "https://doi.org/10.1000/alpha")
+        card = add_page.locator(f"{RESULT}[data-status=looking]")
+        expect(card).to_contain_text("https://doi.org/10.1000/alpha")
+        routes.release("10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+
+    def test_an_example_fills_the_box_and_finds_it(self, add_page):
+        split = reverse("literature:item-lookup-split")
+        add_page.route(f"**{split}", lambda route: None)
+        with add_page.expect_request(f"**{split}") as asked:
+            add_page.locator("[data-find-example]").nth(1).click()
+        assert asked.value.post_data_json["text"] == "978-0-262-03384-8"
+        expect(add_page.locator("[data-find-input]")).to_have_value("978-0-262-03384-8")
+
+    def test_removing_a_result_leaves_the_window_where_it_was(self, add_page):
+        FindRoutes(add_page, "three")
+        add_page.set_viewport_size({"width": 1400, "height": 500})
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        add_page.evaluate("window.scrollTo(0, 300)")
+        before = add_page.evaluate("window.scrollY")
+        assert before > 0
+        add_page.locator("[data-find-remove]").nth(1).click()
+        expect(add_page.locator(RESULT)).to_have_count(2)
+        assert add_page.evaluate("window.scrollY") == before
+
+    def test_adding_a_result_in_place_leaves_no_message_for_the_next_page(
+        self, add_page, live_server
+    ):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-quick-add]")
+        expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(1)
+        assert Item.objects.count() == 1
+        add_page.goto(f"{live_server.url}{Item.objects.get().get_absolute_url()}")
+        expect(add_page.locator("#mvp-messages .alert")).to_have_count(0)
 
     def test_a_failed_lookup_says_why_and_can_be_removed(self, add_page):
         FindRoutes(add_page, "missing")

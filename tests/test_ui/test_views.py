@@ -3878,7 +3878,8 @@ def editor_edit_page(client):
 
 
 class FindBoxPage(HTMLParser):
-    """The elements inside the find box, templates included, as ``(tag, attrs, text)``.
+    """The elements of the find box and its results, templates included, as
+    ``(tag, attrs, text)``.
 
     The results are drawn from templates a script clones, so unlike ``BarPage`` this
     reads inside them.
@@ -3896,7 +3897,7 @@ class FindBoxPage(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if "data-find-box" in attrs:
+        if "data-find-box" in attrs or "data-find-results" in attrs:
             self.depth = 1
         elif self.depth and tag not in self.VOID:
             self.depth += 1

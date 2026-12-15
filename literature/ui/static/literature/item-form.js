@@ -487,8 +487,12 @@
           });
           return response.json();
         },
-        newEntry(text) {
-          return { key: newKey(), text: text, status: "looking", source: "", typeLabel: "", citationHtml: "", drawn: false, state: null, duplicates: [], url: "", message: "" };
+        useExample(value) {
+          this.query = value;
+          this.find();
+        },
+        newEntry(text, typed) {
+          return { key: newKey(), text: text, typed: typed, status: "looking", source: "", typeLabel: "", citationHtml: "", drawn: false, state: null, duplicates: [], url: "", message: "" };
         },
         // Shows one answer of the lookup on its entry.
         fillEntry(entry, result) {
@@ -515,16 +519,16 @@
             for (const item of answer.items) {
               if (this.entries.some((entry) => entry.text === item.text && entry.status !== "failed")) continue;
               this.entries = this.entries.filter((entry) => entry.text !== item.text);
-              const entry = this.newEntry(item.text);
-              this.entries.push(entry);
+              const entry = this.newEntry(item.text, item.typed);
+              this.entries.unshift(entry);
               this.lookup(entry);
             }
             this.query = "";
           } catch {
-            const entry = this.newEntry(text.slice(0, 80));
+            const entry = this.newEntry(text.slice(0, 80), text.slice(0, 80));
             entry.status = "failed";
             entry.message = this.t("find.unreachable");
-            this.entries.push(entry);
+            this.entries.unshift(entry);
           }
           this.finding = false;
         },
@@ -544,7 +548,7 @@
           }
           this.fillEntry(target, results[0]);
           const more = results.slice(1).map((result) => {
-            const extra = this.newEntry(entry.text);
+            const extra = this.newEntry(entry.text, entry.typed);
             this.fillEntry(extra, result);
             return extra;
           });
@@ -556,7 +560,7 @@
           entry.status = "adding";
           entry.message = "";
           try {
-            const answer = await this.postJson(this.$refs.form.getAttribute("action"), { state: entry.state });
+            const answer = await this.postJson(this.$refs.form.getAttribute("action"), { state: entry.state, quick: true });
             if (answer.ok) {
               entry.url = answer.url;
               entry.status = "added";

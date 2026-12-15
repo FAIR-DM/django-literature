@@ -27,13 +27,14 @@
       <div x-show="mode === 'start'" {% if mode != 'start' %}x-cloak{% endif %} class="max-w-3xl mx-auto flex flex-col gap-8" data-editor-start>
         <header class="flex flex-col gap-2">
           <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Add a reference" %}</h1>
-          <p class="text-lg literature-editor-muted">{% translate "Choose what kind of reference it is, then fill in what you know." %}</p>
+          <p class="text-lg literature-editor-quiet">{% translate "Paste what you have and the rest is filled in for you." %}</p>
         </header>
-        <div data-editor-seam="find">
+        <div class="flex flex-col gap-8" data-editor-seam="find">
           {% if perms.literature.add_item %}<c-literature.find-box />{% endif %}
         </div>
         <section class="flex flex-col gap-4" aria-labelledby="by-hand-h">
-          <h2 id="by-hand-h" class="sr-only">{% translate "Choose a reference type" %}</h2>
+          <c-divider text="{% translate 'or enter it yourself' %}" />
+          <h2 id="by-hand-h" class="sr-only">{% translate "Enter it yourself" %}</h2>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-editor-type-tiles>
             {% for t in common_types %}
               <c-literature.editor-type-tile :value="t.value" :icon="t.icon" :variant="t.variant" :caption="t.label" />
