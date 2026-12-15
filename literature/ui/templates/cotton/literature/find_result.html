@@ -1,0 +1,55 @@
+{% load i18n %}
+{# @description One answer in the find box's list, in whichever state it is in: looking up, found (with its citation, and a warning when the catalogue holds it already), failed with a sentence, or added with a link to the stored reference. Draw it inside the `x-for` over `entries` in c-literature.find-box; it reads `entry` and calls `quickAdd`, `review` and `remove` on the editor. The citation is the server's escaped markup; every other value is set as text. #}
+<article class="literature-find-result flex flex-col gap-3" :class="{ 'literature-find-failed': entry.status === 'failed', 'literature-find-added': entry.status === 'added' }" :data-status="entry.status" data-find-result>
+  <div x-show="entry.status === 'looking'" class="flex items-center gap-2 text-sm literature-editor-quiet">
+    <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+    <span class="font-mono truncate" x-effect="$el.textContent = t('find.looking', { text: entry.text.slice(0, 80) })"></span>
+  </div>
+  <template x-if="entry.status === 'found' || entry.status === 'adding'">
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs literature-editor-muted">
+        <span class="badge badge-soft badge-sm" x-effect="$el.textContent = entry.typeLabel"></span>
+        <span x-effect="$el.textContent = t('find.from', { source: entry.source })"></span>
+      </div>
+      <div x-show="entry.drawn" class="literature-find-citation" x-html="entry.citationHtml" data-find-citation></div>
+      <div x-show="!entry.drawn" class="text-sm break-words" x-effect="$el.textContent = entry.state.fields.title"></div>
+      <div x-show="entry.duplicates.length" class="alert alert-warning alert-soft py-2 text-sm" data-find-duplicate>
+        <c-icon name="warning" aria-hidden="true" />
+        <div>{% translate "Already in the catalogue:" %}
+          <template x-for="duplicate in entry.duplicates" :key="duplicate.url"><a class="link font-medium" :href="duplicate.url" x-effect="$el.textContent = duplicate.title"></a></template>
+        </div>
+      </div>
+      <p x-show="entry.message" class="text-sm text-warning" x-effect="$el.textContent = entry.message"></p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm" :class="entry.duplicates.length ? 'btn-outline' : 'btn-primary'" x-on:click="quickAdd(entry)" :disabled="entry.status === 'adding'" data-find-quick-add>
+          <span x-show="entry.status === 'adding'" class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+          <c-icon name="plus" aria-hidden="true" x-show="entry.status !== 'adding'" />
+          <span x-show="entry.duplicates.length">{% translate "Add anyway" %}</span>
+          <span x-show="!entry.duplicates.length">{% translate "Add to catalogue" %}</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline" x-on:click="review(entry)" data-find-review><c-icon name="edit" aria-hidden="true" /> {% translate "Check and edit first" %}</button>
+        <button type="button" class="btn btn-sm btn-ghost ms-auto" x-on:click="remove(entry)" data-find-remove>{% translate "Remove" %}</button>
+      </div>
+    </div>
+  </template>
+  <template x-if="entry.status === 'added'">
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="text-success"><c-icon name="check" aria-hidden="true" /></span>
+      <div class="min-w-0 flex-1">
+        <div class="font-medium truncate" x-effect="$el.textContent = entry.state.fields.title"></div>
+        <div class="text-sm literature-editor-quiet">{% translate "Added to the catalogue." %}</div>
+      </div>
+      <a class="btn btn-sm btn-outline" :href="entry.url" data-find-open>{% translate "Open" %}</a>
+    </div>
+  </template>
+  <template x-if="entry.status === 'failed'">
+    <div class="flex flex-wrap items-start gap-3">
+      <span class="text-error"><c-icon name="warning" aria-hidden="true" /></span>
+      <div class="min-w-0 flex-1">
+        <div class="font-mono text-sm truncate" x-effect="$el.textContent = entry.text"></div>
+        <div class="text-sm literature-editor-quiet" x-effect="$el.textContent = entry.message" data-find-failure></div>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" x-on:click="remove(entry)" data-find-remove>{% translate "Remove" %}</button>
+    </div>
+  </template>
+</article>

@@ -29,8 +29,9 @@
           <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Add a reference" %}</h1>
           <p class="text-lg literature-editor-muted">{% translate "Choose what kind of reference it is, then fill in what you know." %}</p>
         </header>
-        {# Where finding a reference by its identifier goes: a box above the type tiles, and its results. Empty until that feature fills it. #}
-        <div data-editor-seam="find"></div>
+        <div data-editor-seam="find">
+          {% if perms.literature.add_item %}<c-literature.find-box />{% endif %}
+        </div>
         <section class="flex flex-col gap-4" aria-labelledby="by-hand-h">
           <h2 id="by-hand-h" class="sr-only">{% translate "Choose a reference type" %}</h2>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-editor-type-tiles>

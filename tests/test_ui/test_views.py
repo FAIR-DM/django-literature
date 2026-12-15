@@ -3867,6 +3867,71 @@ def editor_edit_page(client):
     return client.get(reverse("literature:item-update", args=[item.pk]))
 
 
+class FindBoxPage(HTMLParser):
+    """The elements inside the find box, templates included, as ``(tag, attrs, text)``.
+
+    The results are drawn from templates a script clones, so unlike ``BarPage`` this
+    reads inside them.
+    """
+
+    VOID = ("br", "img", "input", "link", "meta", "source")
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.stack = []
+        self.depth = 0
+        self.labels = set()
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "data-find-box" in attrs:
+            self.depth = 1
+        elif self.depth and tag not in self.VOID:
+            self.depth += 1
+        if not self.depth:
+            return
+        if tag == "label" and "for" in attrs:
+            self.labels.add(attrs["for"])
+        element = [tag, attrs, ""]
+        self.elements.append(element)
+        if tag not in self.VOID:
+            self.stack.append(element)
+        if "textContent" in attrs.get("x-effect", ""):
+            self.handle_data("text set by the script")
+
+    def handle_endtag(self, tag):
+        if not self.depth:
+            return
+        self.depth -= 1
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+    def handle_data(self, data):
+        for element in self.stack:
+            element[2] += data
+
+    def find(self, attribute):
+        """Return the elements that carry *attribute*."""
+        return [element for element in self.elements if attribute in element[1]]
+
+    def controls(self):
+        """Return the buttons, links and boxes a person operates."""
+        return [
+            tuple(element)
+            for element in self.elements
+            if element[0] in ("button", "textarea", "input", "a", "select")
+        ]
+
+    def named(self, attrs, text):
+        """Return whether a control has a name: a label, its text or an attribute."""
+        return bool(
+            attrs.get("aria-label") or text.strip() or attrs.get("id") in self.labels
+        )
+
+
 class TestEditorPageStartScreen:
     def test_adding_opens_on_the_start_screen_with_a_tile_per_common_type(
         self, editor_add_page
@@ -3880,14 +3945,34 @@ class TestEditorPageStartScreen:
         response = client.get(reverse("literature:item-create") + "?type=book")
         assert page_attribute(response, "data-mode") == "edit"
 
-    def test_the_seam_for_finding_a_reference_is_there_and_empty(self, editor_add_page):
-        assert '<div data-editor-seam="find"></div>' in editor_add_page.content.decode()
+    def test_the_find_box_fills_the_seam_above_the_type_tiles(self, editor_add_page):
+        html = editor_add_page.content.decode()
+        seam = html.index('data-editor-seam="find"')
+        assert seam < html.index("data-find-box") < html.index("data-editor-type-tiles")
+
+    def test_the_results_region_is_a_polite_live_region(self, editor_add_page):
+        page = FindBoxPage(editor_add_page.content.decode())
+        region = page.find("data-find-results")
+        assert len(region) == 1
+        assert region[0][1]["aria-live"] == "polite"
+
+    def test_every_control_in_the_find_box_has_an_accessible_name(
+        self, editor_add_page
+    ):
+        page = FindBoxPage(editor_add_page.content.decode())
+        controls = page.controls()
+        assert controls
+        unnamed = [tag for tag, attrs, text in controls if not page.named(attrs, text)]
+        assert not unnamed
 
     def test_editing_has_no_start_screen(self, editor_edit_page):
         assert "data-editor-start" not in editor_edit_page.content.decode()
 
 
 class TestEditorPageEditPage:
+    def test_the_find_box_is_not_on_the_edit_page(self, editor_edit_page):
+        assert "data-find-box" not in editor_edit_page.content.decode()
+
     def test_the_seam_for_checking_a_reference_is_there_and_empty(
         self, editor_edit_page
     ):

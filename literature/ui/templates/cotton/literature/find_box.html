@@ -1,0 +1,21 @@
+{% load i18n %}
+{# @description The box that finds a reference from what a person pastes (an identifier, a link, a BibTeX or RIS entry, one or several), and the list of what was found. Draw it in the editor's start screen, inside the Alpine component `literatureEditor`, which holds the query, the entries and the methods the buttons call. The results region is a polite live region, so a screen reader hears each answer as it arrives. #}
+<section class="literature-editor-card flex flex-col gap-3" aria-labelledby="find-label" data-find-box>
+  <label id="find-label" for="find-input" class="font-semibold">{% translate "A DOI, ISBN, PubMed or arXiv id, a link, or a BibTeX or RIS entry" %}</label>
+  <div class="flex flex-col md:flex-row gap-2 items-stretch">
+    <c-form.textarea id="find-input" rows="1" class="flex-1 text-base resize-none field-sizing-content min-h-12 max-h-72 font-mono"
+                     placeholder="{% translate '10.1038/nature14539' %}"
+                     x-model="query" x-on:keydown="queryKey($event)" autocomplete="off" spellcheck="false" data-find-input />
+    <c-button type="button" variant="primary" icon="search" text="{% translate 'Find' %}" class="min-h-12" x-on:click="find()" x-bind:disabled="!query.trim() || finding" data-find-submit />
+  </div>
+  <p class="text-sm literature-editor-muted">{% translate "Several at once? Put one on each line." %}</p>
+  <div class="flex flex-col gap-3" aria-live="polite" data-find-results>
+    <div x-show="severalFound" x-cloak class="flex items-center justify-between gap-2">
+      <span class="text-sm literature-editor-quiet" x-effect="$el.textContent = t('find.found', { n: foundCount })"></span>
+      <button type="button" class="btn btn-sm btn-primary" x-on:click="addAll()" data-find-add-all><c-icon name="plus" aria-hidden="true" /><span x-effect="$el.textContent = t('find.add_all', { n: addableCount })"></span></button>
+    </div>
+    <template x-for="entry in entries" :key="entry.key">
+      <c-literature.find-result />
+    </template>
+  </div>
+</section>

@@ -532,6 +532,32 @@ APPROVED_LOOK_ALLOWED = {
         "sr-only",
         "tabular-nums",
     },
+    "find_box.html": {
+        "btn",
+        "btn-primary",
+        "btn-sm",
+        "field-sizing-content",
+        "max-h-72",
+        "min-h-12",
+        "resize-none",
+    },
+    "find_result.html": {
+        "alert",
+        "alert-soft",
+        "alert-warning",
+        "badge",
+        "badge-sm",
+        "badge-soft",
+        "btn",
+        "btn-ghost",
+        "btn-outline",
+        "btn-primary",
+        "btn-sm",
+        "link",
+        "loading",
+        "loading-spinner",
+        "loading-xs",
+    },
     "editor_dialogs.html": {
         "badge",
         "badge-soft",
@@ -731,6 +757,10 @@ OWN_CLASSES = frozenset(
         "literature-editor-tile",
         "literature-editor-tile-icon",
         "literature-preview-card",
+        "literature-find-result",
+        "literature-find-failed",
+        "literature-find-added",
+        "literature-find-citation",
     }
 )
 STYLESHEET = APP_TEMPLATES_DIR.parent / "tailwind" / "index.css"

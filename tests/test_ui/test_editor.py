@@ -632,6 +632,10 @@ class TestEditorConfig:
         assert limits["fields"]["volume"] == Item._meta.get_field("volume").max_length
         assert "abstract" not in limits["fields"]
 
+    def test_names_the_two_lookup_routes_the_find_box_posts_to(self, config):
+        assert config["lookup_split_url"] == reverse("literature:item-lookup-split")
+        assert config["lookup_url"] == reverse("literature:item-lookup")
+
     def test_describes_every_column_the_editor_sets(self, config):
         assert set(config["fields"]) == set(EditorState.SCALAR_FIELDS)
         assert set(config["cslKeys"]) == set(EditorState.SCALAR_FIELDS)

@@ -34,6 +34,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.db import models, transaction
 from django.forms import modelform_factory
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from partial_dates import PartialDate
 
@@ -925,6 +926,8 @@ class EditorConfig:
             },
             "ownPlace": sorted(OWN_PLACE),
             "limits": cls.limits(),
+            "lookup_split_url": reverse("literature:item-lookup-split"),
+            "lookup_url": reverse("literature:item-lookup"),
         }
 
     @classmethod
