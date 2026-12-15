@@ -256,5 +256,8 @@ the story that introduces each name.
 - [ ] T033 [US1] — A DOI, ISBN or PubMed lookup that fails in transport says the service did not answer, not that a page
   could not be opened; a contact address that cannot be sent in a request header (a character outside Latin-1, a
   control character) is refused at start-up naming the key. Tests for both.
+
+### Group 16 — A review fix for the check against the DOI
+
 - [ ] T034 [US2] — The check against the DOI compares DOIs ignoring letter case, so a stored `10.1000/ABC` is not offered
   a change to `10.1000/abc`. Test: such a pair gives no row.
