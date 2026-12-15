@@ -1,0 +1,134 @@
+"""Make a registry's record fit the catalogue: CSL types, stored variables, plain text."""
+
+import html
+import re
+from functools import cache
+from typing import Any
+
+from django.utils.html import strip_tags
+
+from literature.choices import DateType, IdentifierType, ItemType, NameRole
+from literature.converters import django_field_to_csl_key
+
+CROSSREF_TYPES = {
+    "journal-article": "article-journal",
+    "journal-issue": "periodical",
+    "journal-volume": "periodical",
+    "journal": "periodical",
+    "book-chapter": "chapter",
+    "book-part": "chapter",
+    "book-section": "chapter",
+    "book-track": "chapter",
+    "proceedings-article": "paper-conference",
+    "proceedings": "book",
+    "proceedings-series": "periodical",
+    "posted-content": "article",
+    "monograph": "book",
+    "edited-book": "book",
+    "reference-book": "book",
+    "book-series": "book",
+    "book-set": "collection",
+    "book": "book",
+    "reference-entry": "entry-encyclopedia",
+    "dissertation": "thesis",
+    "report": "report",
+    "report-component": "report",
+    "report-series": "report",
+    "dataset": "dataset",
+    "standard": "standard",
+    "standard-series": "standard",
+    "peer-review": "review",
+    "component": "document",
+    "grant": "document",
+    "other": "document",
+}
+
+NOT_STORED_FIELDS = frozenset(
+    {"id", "citation_key", "categories", "custom", "created", "modified", "source"}
+)
+TEXT_KEYS = ("title", "abstract", "container-title")
+FIRST_ENTRY_KEYS = ("ISSN", "ISBN", "title", "container-title")
+SPACES_RE = re.compile(r"\s+")
+
+
+@cache
+def stored_keys() -> frozenset[str]:
+    """Return the CSL variables the catalogue stores for a reference."""
+    from literature.models import Item
+
+    scalars = {
+        django_field_to_csl_key(field.name)
+        for field in Item._meta.get_fields()
+        if hasattr(field, "attname") and field.name not in NOT_STORED_FIELDS
+    }
+    return frozenset(
+        scalars
+        | {role.value for role in NameRole}
+        | {kind.value for kind in DateType}
+        | {kind.value for kind in IdentifierType}
+        | {"type"}
+    )
+
+
+def first_entry(value: Any) -> Any:
+    """Return the first entry of a list, or ``value`` when it is not a list."""
+    if isinstance(value, list):
+        return value[0] if value else None
+    return value
+
+
+def plain_text(value: Any) -> str | None:
+    """Return ``value`` as text without markup, entities or runs of whitespace.
+
+    Returns:
+        The text, or ``None`` when ``value`` is not text or holds nothing.
+    """
+    if not isinstance(value, str):
+        return None
+    text = html.unescape(strip_tags(value))
+    return SPACES_RE.sub(" ", text).strip() or None
+
+
+def csl_type(record_type: Any, source: str) -> str | None:
+    """Return the catalogue's type for a record's ``type``.
+
+    Crossref's own types are mapped for a Crossref record. A type the catalogue
+    does not hold becomes ``document``.
+    """
+    if not isinstance(record_type, str) or not record_type:
+        return None
+    if source.casefold() == "crossref":
+        record_type = CROSSREF_TYPES.get(record_type, record_type)
+    return record_type if record_type in ItemType.values else "document"
+
+
+def clean_csl(record: dict[str, Any], source: str) -> dict[str, Any]:
+    """Return a registry's record as a CSL item the catalogue can store.
+
+    Only the variables the catalogue stores are kept, so counts, licences, funders,
+    reference lists, links and registry bookkeeping are left out. Markup in the
+    title, abstract and container title is reduced to plain text. A variable the
+    catalogue holds once (ISSN, ISBN, title, container title) keeps its first entry.
+    Names, dates and identifiers are kept as they came. The record given is not
+    changed, and a record with unknown keys or no title does not raise.
+
+    Args:
+        record: The registry's record, as a flat CSL-style dict.
+        source: The registry the record came from, such as ``"crossref"``. Crossref's
+            own types (``journal-article``, ``book-chapter``, ...) are mapped to CSL
+            types only for ``"crossref"``.
+
+    Returns:
+        The cleaned record.
+    """
+    keep = stored_keys()
+    cleaned = {key: value for key, value in record.items() if key in keep}
+    for key in FIRST_ENTRY_KEYS:
+        if key in cleaned:
+            cleaned[key] = first_entry(cleaned[key])
+    for key in TEXT_KEYS:
+        if key in cleaned:
+            cleaned[key] = plain_text(cleaned[key])
+    if "type" in cleaned:
+        cleaned["type"] = csl_type(cleaned["type"], source)
+    return {key: value for key, value in cleaned.items() if value not in (None, "")}
