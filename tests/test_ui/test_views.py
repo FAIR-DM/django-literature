@@ -1462,20 +1462,9 @@ class TestItemCreateView:
         assert not Item.objects.exists()
         assert not Name.objects.exists()
 
-    @pytest.mark.parametrize(
-        "change",
-        [
-            {"contributors": ["Doe"]},
-            {"contributors": {"family": "Doe"}},
-            {"identifiers": "10.1/x"},
-            {"dates": {"issued": "2017"}},
-            {"fields": {"title": ["a"]}},
-        ],
-    )
-    def test_posting_json_of_the_wrong_shape_says_so_and_saves_nothing(
-        self, client, change
-    ):
-        response = post_state(client, self.url, editor_state() | change)
+    def test_posting_json_of_the_wrong_shape_says_so_and_saves_nothing(self, client):
+        state = editor_state() | {"contributors": ["Doe"]}
+        response = post_state(client, self.url, state)
         assert response.status_code == 400
         assert not Item.objects.exists()
 

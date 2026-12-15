@@ -11,7 +11,7 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
-from literature.models import Item, ItemName, Name
+from literature.models import Item, ItemIdentifier, ItemName, Name
 from literature.ui import kinds
 from literature.ui.editor import EditorConfig, EditorState, csl_state
 from literature.ui.fieldgroups import COMMON_TYPES, IDENTIFIER_ORDER, FieldLabels
@@ -285,23 +285,20 @@ class TestEditorStateValidate:
         date = {"begin": "nonsense", "end": "", "text": ""}
         assert EditorState.validate(state_of(dates={"made-up": date})) == {}
 
-    @pytest.mark.parametrize(
-        "part",
-        [
-            "family",
-            "given",
-            "non_dropping_particle",
-            "dropping_particle",
-            "suffix",
-        ],
-    )
-    def test_a_name_part_longer_than_a_name_holds_is_reported_on_that_part(self, part):
-        longest = Name._meta.get_field(part).max_length
-        row = contributor(**{part: "x" * (longest + 1)})
-        if part != "family":
-            row["family"] = "Doe"
-        errors = EditorState.validate(state_of(contributors=[row]))
-        assert list(errors) == [f"contributors.0.{part}"]
+    def test_a_name_part_longer_than_a_name_holds_is_reported_on_that_part(self):
+        reported = {}
+        for part in EditorState.NAME_TEXT:
+            if part == "literal":
+                continue
+            longest = Name._meta.get_field(part).max_length
+            row = contributor(**{part: "x" * (longest + 1)})
+            errors = EditorState.validate(state_of(contributors=[row]))
+            reported[part] = list(errors)
+        assert reported == {
+            part: [f"contributors.0.{part}"]
+            for part in EditorState.NAME_TEXT
+            if part != "literal"
+        }
 
     def test_an_organisation_name_longer_than_a_name_holds_is_reported(self):
         longest = Name._meta.get_field("literal").max_length
@@ -627,7 +624,10 @@ class TestEditorConfig:
             part: Name._meta.get_field(part).max_length
             for part in EditorState.NAME_TEXT
         }
-        assert limits["identifier"] == {"type": 50, "value": 500}
+        assert limits["identifier"] == {
+            column: ItemIdentifier._meta.get_field(column).max_length
+            for column in ("type", "value")
+        }
         assert limits["citation_key"] == Item._meta.get_field("citation_key").max_length
         assert limits["fields"]["volume"] == Item._meta.get_field("volume").max_length
         assert "abstract" not in limits["fields"]
@@ -695,6 +695,26 @@ class TestEditorStateBlankContributor:
 
 
 class TestEditorStateFromValue:
+    WRONG_SHAPES = [
+        {"contributors": {"role": "author"}},
+        {"contributors": "Doe"},
+        {"contributors": ["Doe"]},
+        {"contributors": [3]},
+        {"identifiers": "10.1000/xyz"},
+        {"identifiers": ["10.1000/xyz"]},
+        {"dates": []},
+        {"dates": {"issued": "2017"}},
+        {"dates": {"issued": ["2017"]}},
+        {"fields": {"title": ["a"]}},
+        {"fields": ["title"]},
+        {"type": ["book"]},
+        {"citation_key": {"a": 1}},
+        {"fields": {"title": float("nan")}},
+        {"fields": {"title": 12}},
+        {"citation_key_auto": "maybe"},
+        {"contributors": [{"role": "author", "literal": "Acme", "org": 2}]},
+    ]
+
     def test_reads_an_object_already_parsed(self):
         state = EditorState.from_value({"type": "book"})
         assert state["type"] == "book"
@@ -729,31 +749,15 @@ class TestEditorStateFromValue:
         state = EditorState.from_value({"contributors": [row]})
         assert state["contributors"][0]["id"] is None
 
-    @pytest.mark.parametrize(
-        "posted",
-        [
-            {"contributors": {"role": "author"}},
-            {"contributors": "Doe"},
-            {"contributors": ["Doe"]},
-            {"contributors": [3]},
-            {"identifiers": "10.1000/xyz"},
-            {"identifiers": ["10.1000/xyz"]},
-            {"dates": []},
-            {"dates": {"issued": "2017"}},
-            {"dates": {"issued": ["2017"]}},
-            {"fields": {"title": ["a"]}},
-            {"fields": ["title"]},
-            {"type": ["book"]},
-            {"citation_key": {"a": 1}},
-            {"fields": {"title": float("nan")}},
-            {"fields": {"title": 12}},
-            {"citation_key_auto": "maybe"},
-            {"contributors": [{"role": "author", "literal": "Acme", "org": 2}]},
-        ],
-    )
-    def test_a_value_of_the_wrong_shape_is_reported_and_never_raises(self, posted):
-        state = EditorState.from_value({"type": "book", "citation_key": "k", **posted})
-        assert EditorState.validate(state)
+    def test_a_value_of_the_wrong_shape_is_reported_and_never_raises(self):
+        accepted = []
+        for posted in self.WRONG_SHAPES:
+            state = EditorState.from_value(
+                {"type": "book", "citation_key": "k", **posted}
+            )
+            if not EditorState.validate(state):
+                accepted.append(posted)
+        assert accepted == []
 
     @pytest.mark.parametrize("posted", ["false", "False", "0", False])
     def test_a_flag_posted_as_false_reads_false(self, posted):
