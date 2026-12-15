@@ -692,13 +692,14 @@ REJECTED_PREFIXES = ("sm:", "2xl:")
 
 # The few classes the package's own stylesheet (``literature/ui/tailwind/index.css``)
 # defines for what no allowlisted utility can say: a translucent blurred background,
-# the bar's shadow and safe-area padding, a text size at one breakpoint, a fixed
+# the bar's shadow and safe-area padding, a width at one breakpoint, a fixed
 # width, a maximum height. One name per concern; a template may use no other
 # ``literature-`` class.
 OWN_CLASSES = frozenset(
     {
         "literature-preview-bar",
         "literature-preview-inner",
+        "literature-preview-editor-column",
         "literature-preview-header",
         "literature-preview-title",
         "literature-preview-muted",

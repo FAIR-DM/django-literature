@@ -26,7 +26,7 @@
      data-csrf-token="{{ csrf_token }}"
      data-copied="{% translate '{style} citation copied' %}"
      data-in-text-copied="{% translate 'In-text citation copied' %}">
-  <div class="{% if rail %}flex flex-col gap-2{% else %}literature-preview-inner flex flex-col gap-2{% endif %}">
+  <div class="{% if rail %}flex flex-col gap-2{% else %}literature-preview-inner{% if draft %} literature-preview-editor-column{% endif %} flex flex-col gap-2{% endif %}">
     <div class="literature-preview-header flex items-center gap-3 cursor-pointer select-none"
          role="button"
          tabindex="0"
