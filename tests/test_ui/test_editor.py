@@ -8,6 +8,7 @@ import sys
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from playwright.sync_api import expect
 
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.models import Item, ItemName, Name
@@ -1016,7 +1017,7 @@ class TestBrowserContributors:
     def test_enter_in_the_last_name_starts_the_next_row(self, editor_page):
         editor_page.fill(f"{ROW} {FAMILY}", "Vaswani")
         editor_page.press(f"{ROW} {FAMILY}", "Enter")
-        assert editor_page.locator(ROW).count() == 2
+        expect(editor_page.locator(ROW)).to_have_count(2)
 
     def test_a_long_list_folds_after_ten_names_behind_show_all(
         self, signed_in, live_server
@@ -1028,9 +1029,9 @@ class TestBrowserContributors:
         )
         signed_in.wait_for_selector("[data-editor-form]", state="visible")
         shown = signed_in.locator(f"{ROW}:visible")
-        assert shown.count() == 10
+        expect(shown).to_have_count(10)
         signed_in.click("[data-editor-show-people]")
-        assert shown.count() == 14
+        expect(shown).to_have_count(14)
 
     def test_names_complete_from_the_server_as_they_are_typed(self, editor_page):
         NameFactory(family="Vaswani", given="Ashish")
@@ -1066,13 +1067,13 @@ class TestBrowserDates:
         assert browser_state(editor_page)["dates"]["issued"]["end"] == "2018"
         editor_page.click("[data-editor-remove-end]")
         assert browser_state(editor_page)["dates"]["issued"]["end"] == ""
-        assert editor_page.locator("#date-issued-end").count() == 0
+        expect(editor_page.locator("#date-issued-end")).to_have_count(0)
 
     def test_accessed_appears_once_a_link_does(self, editor_page):
-        assert editor_page.locator("#sec-find #date-accessed").count() == 0
+        expect(editor_page.locator("#sec-find #date-accessed")).to_have_count(0)
         editor_page.click('[data-editor-add-identifier="URL"]')
         editor_page.keyboard.type("https://example.org/page")
-        assert editor_page.locator("#sec-find #date-accessed").count() == 1
+        expect(editor_page.locator("#sec-find #date-accessed")).to_have_count(1)
 
 
 @in_browser
@@ -1080,7 +1081,7 @@ class TestBrowserIdentifiers:
     def test_a_check_digit_that_does_not_add_up_is_flagged(self, editor_page):
         editor_page.click('[data-editor-add-identifier="ISBN"]')
         editor_page.keyboard.type("978-0-262-03384-9")
-        assert editor_page.locator("[data-editor-identifier-problem]").is_visible()
+        expect(editor_page.locator("[data-editor-identifier-problem]")).to_be_visible()
 
     def test_a_doi_pasted_as_a_link_is_trimmed_to_the_doi(self, editor_page):
         editor_page.click('[data-editor-add-identifier="DOI"]')
@@ -1124,11 +1125,20 @@ class TestBrowserIdentifiers:
 
     def test_a_kind_already_present_is_no_longer_offered(self, editor_page):
         editor_page.click('[data-editor-add-identifier="DOI"]')
-        assert editor_page.locator('[data-editor-add-identifier="DOI"]').count() == 0
+        expect(editor_page.locator('[data-editor-add-identifier="DOI"]')).to_have_count(
+            0
+        )
 
     def test_a_kind_of_your_own_can_be_typed(self, editor_page):
         editor_page.click("[data-editor-add-identifier-other]")
+        editor_page.wait_for_function(
+            "document.activeElement && document.activeElement.tagName === 'INPUT'"
+        )
         editor_page.keyboard.type("Handle")
+        editor_page.wait_for_function(
+            "Alpine.$data(document.querySelector('[data-literature-editor]'))"
+            ".state.identifiers[0].type === 'Handle'"
+        )
         assert browser_state(editor_page)["identifiers"][0]["type"] == "Handle"
 
 
@@ -1170,7 +1180,7 @@ class TestBrowserLiveCitation:
         editor_page.wait_for_function(
             "(document.querySelector('[data-literature-entry]') || {}).innerText"
         )
-        assert not editor_page.locator("[data-literature-empty]").is_visible()
+        expect(editor_page.locator("[data-literature-empty]")).to_be_hidden()
         assert not editor_page.locator("[data-literature-copy-entry]").count()
 
     def test_the_hint_to_fill_it_in_shows_when_the_server_cannot_draw_it(
@@ -1188,9 +1198,9 @@ class TestBrowserLiveCitation:
     def test_the_bar_is_hidden_until_the_form_is_shown(self, signed_in, live_server):
         signed_in.goto(f"{live_server.url}{reverse(ADD)}")
         signed_in.wait_for_selector("[data-editor-start]", state="visible")
-        assert not signed_in.locator("[data-literature-preview-bar]").is_visible()
+        expect(signed_in.locator("[data-literature-preview-bar]")).to_be_hidden()
         signed_in.click('[data-editor-type="book"]')
-        assert signed_in.locator("[data-literature-preview-bar]").is_visible()
+        expect(signed_in.locator("[data-literature-preview-bar]")).to_be_visible()
 
     def test_whether_the_bar_is_open_is_remembered_across_reloads(self, editor_page):
         body = "#literature-preview-body"
@@ -1198,7 +1208,10 @@ class TestBrowserLiveCitation:
         was_open = editor_page.locator(body).is_visible()
         editor_page.reload()
         editor_page.wait_for_selector("[data-editor-form]", state="visible")
-        assert editor_page.locator(body).is_visible() is was_open
+        if was_open:
+            expect(editor_page.locator(body)).to_be_visible()
+        else:
+            expect(editor_page.locator(body)).to_be_hidden()
 
 
 @in_browser
@@ -1252,7 +1265,7 @@ class TestBrowserSaving:
         editor_page.click("[data-editor-save]")
         row = editor_page.locator(ROW).first
         row.locator("[data-editor-details-problem]").wait_for(state="visible")
-        assert row.locator("[data-editor-given][aria-invalid=true]").count() == 1
+        expect(row.locator("[data-editor-given][aria-invalid=true]")).to_have_count(1)
 
     def test_leaving_with_unsaved_changes_asks_first(self, editor_page):
         editor_page.fill("#field-title", "A title")
@@ -1271,10 +1284,10 @@ class TestBrowserWhatTheEditPageShows:
         # A book has no reviewed work, so the field is drawn only for one holding one.
         empty = ItemFactory(type=ItemType.BOOK, reviewed_title="")
         open_editor(signed_in, live_server, empty)
-        assert signed_in.locator("#field-reviewed_title").count() == 0
+        expect(signed_in.locator("#field-reviewed_title")).to_have_count(0)
         held = ItemFactory(type=ItemType.BOOK, reviewed_title="A reviewed work")
         open_editor(signed_in, live_server, held)
-        assert signed_in.locator("#field-reviewed_title").count() == 1
+        expect(signed_in.locator("#field-reviewed_title")).to_have_count(1)
 
     def test_a_date_slot_the_type_does_not_lead_with_is_drawn_when_it_holds_a_date(
         self, signed_in, live_server
@@ -1282,18 +1295,18 @@ class TestBrowserWhatTheEditPageShows:
         slot = DateType.EVENT_DATE
         empty = ItemFactory(type=ItemType.BOOK)
         open_editor(signed_in, live_server, empty)
-        assert not signed_in.locator(f'[data-editor-date="{slot}"]').is_visible()
+        expect(signed_in.locator(f'[data-editor-date="{slot}"]')).to_be_hidden()
         held = ItemFactory(type=ItemType.BOOK)
         ItemDateFactory(item=held, date_type=slot, begin="2001-05")
         open_editor(signed_in, live_server, held)
-        assert signed_in.locator(f'[data-editor-date="{slot}"]').is_visible()
+        expect(signed_in.locator(f'[data-editor-date="{slot}"]')).to_be_visible()
 
     def test_a_problem_in_a_folded_field_opens_more_details_to_show_it(
         self, signed_in, live_server
     ):
         item = ItemFactory(type=ItemType.BOOK)
         open_editor(signed_in, live_server, item)
-        assert not signed_in.locator("#more-body").is_visible()
+        expect(signed_in.locator("#more-body")).to_be_hidden()
         signed_in.evaluate(
             """() => {
                 const root = document.querySelector("[data-literature-editor]");
@@ -1302,7 +1315,7 @@ class TestBrowserWhatTheEditPageShows:
         )
         signed_in.click("[data-editor-save]")
         signed_in.wait_for_selector("#field-volume", state="visible")
-        assert signed_in.locator("#more-body").is_visible()
+        expect(signed_in.locator("#more-body")).to_be_visible()
 
     def test_changing_the_type_and_saving_keeps_values_the_new_type_does_not_use(
         self, signed_in, live_server
@@ -1360,4 +1373,4 @@ class TestBrowserLoad:
             }"""
         )
         assert replaced == ["Found elsewhere", True]
-        assert editor_page.locator("[data-editor-source]").inner_text() == "A note"
+        expect(editor_page.locator("[data-editor-source]")).to_have_text("A note")
