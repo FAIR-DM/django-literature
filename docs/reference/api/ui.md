@@ -542,6 +542,18 @@ the standard library only. `fetch(url, accept, max_bytes)` returns a `Fetched` w
 - The user agent is `django-literature/<version> (reference lookup; <contact>)`, the contact being
   `LOOKUP_CONTACT` and left out, with its separator, when unset.
 
+The names in the module, in the order a request uses them:
+
+- `resolve(host, port)` and `open_socket(address, timeout)` — the two calls that reach outside the
+  process: the resolver and the socket factory. Tests replace these and the clock, `monotonic`.
+- `check_host(host, port)` — resolves a host once and returns its addresses, or raises. It tests each
+  with `is_public(address)`.
+- `CheckedHTTPConnection` and `CheckedHTTPSConnection` — connection classes that connect to the
+  checked addresses through `connect_checked(port, addresses, deadline)`, and open TLS for the
+  host's name. `remaining(deadline)` raises `FetchFailed` once the deadline has passed.
+- `hop(url, accept, max_bytes, deadline)` — one request without a redirect, reading the body with
+  `read_body(response, connection, max_bytes, deadline)`; `user_agent()` gives the header.
+
 ## `literature.ui.lookup.recognise`, `reasons` and `clean`
 
 Three modules prepare a lookup by identifier. They are not a public interface: the find box and its
