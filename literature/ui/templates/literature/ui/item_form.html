@@ -68,8 +68,8 @@
           </div>
           <div x-show="source" x-cloak class="alert alert-info alert-soft text-sm py-2" data-editor-source>
             <c-icon name="info" aria-hidden="true" />
-            <template x-if="!filled"><span x-text="source"></span></template>
-            <template x-if="filled"><span>{% translate "Filled in from" %} <strong x-text="source"></strong>. {% translate "Check it over, then save." %}</span></template>
+            <template x-if="!filled"><span x-effect="$el.textContent = source"></span></template>
+            <template x-if="filled"><span>{% translate "Filled in from" %} <strong x-effect="$el.textContent = source"></strong>. {% translate "Check it over, then save." %}</span></template>
           </div>
         </header>
       </div>
