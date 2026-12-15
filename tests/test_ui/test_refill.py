@@ -133,6 +133,11 @@ class TestDifferences:
         found_state["identifiers"] = [{"type": "ISSN", "value": "1234-5679"}]
         assert differences(form_state, found_state) == []
 
+    def test_a_doi_in_another_letter_case_is_no_row(self, form_state, found_state):
+        form_state["identifiers"] = [{"type": "DOI", "value": "10.1000/ABC"}]
+        found_state["identifiers"] = [{"type": "DOI", "value": "10.1000/abc"}]
+        assert differences(form_state, found_state) == []
+
     def test_a_role_carries_the_registry_names_in_order(
         self, form_state, found_state, person
     ):

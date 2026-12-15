@@ -201,7 +201,11 @@ class Differences:
             kind = self.trimmed(row.get("type"))
             found = self.trimmed(row.get("value"))
             current = held.get(kind, "")
-            if not found or found == current:
+            if kind == "DOI":
+                same = found.lower() == current.lower()
+            else:
+                same = found == current
+            if not found or same:
                 continue
             rows.append(
                 self.row(
