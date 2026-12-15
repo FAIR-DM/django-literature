@@ -224,5 +224,5 @@ the story that introduces each name.
   a form without a DOI; the dialog's height is measured at the browser pass, not asserted.
 
 - [ ] T025 [US1] — A server that answers with `Connection: close`, as the registries do, is read to the end: the
-  fetch keeps the socket it opened instead of reading it from a connection that has already let it go. Test: an
-  answer with that header comes back whole.
+  body is read through the answer itself, never through a connection that has already let its socket go. Test:
+  an answer with that header comes back whole; checked once against the live registries.
