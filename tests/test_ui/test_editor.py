@@ -1504,7 +1504,7 @@ RESULT = "[data-find-result]"
 
 
 class FindRoutes:
-    """Answers the two lookup routes from recorded JSON and holds a lookup back on demand.
+    """Answers the lookup routes from recorded JSON, holding a lookup back on demand.
 
     Attributes:
         lookups: The text of each lookup asked, in order.
