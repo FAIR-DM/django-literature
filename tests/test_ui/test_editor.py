@@ -1203,15 +1203,20 @@ class TestBrowserLiveCitation:
         expect(signed_in.locator("[data-literature-preview-bar]")).to_be_visible()
 
     def test_whether_the_bar_is_open_is_remembered_across_reloads(self, editor_page):
-        body = "#literature-preview-body"
+        body = editor_page.locator("#literature-preview-body")
+        open_before = body.is_visible()
         editor_page.click("[data-literature-toggle]")
-        was_open = editor_page.locator(body).is_visible()
+        if open_before:
+            expect(body).to_be_hidden()
+        else:
+            expect(body).to_be_visible()
         editor_page.reload()
         editor_page.wait_for_selector("[data-editor-form]", state="visible")
-        if was_open:
-            expect(editor_page.locator(body)).to_be_visible()
+        body = editor_page.locator("#literature-preview-body")
+        if open_before:
+            expect(body).to_be_hidden()
         else:
-            expect(editor_page.locator(body)).to_be_hidden()
+            expect(body).to_be_visible()
 
 
 @in_browser
