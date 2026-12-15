@@ -193,3 +193,10 @@ cleaner now turns a name object that names an organisation and no person into `{
 said names are kept as they came (added with the cleaner earlier in this feature) now excludes that case, and a
 test of its own covers it.
 **ADR:** none — local to the cleaner.
+
+## D23 — The test that held the find seam empty is replaced
+
+`tests/test_ui/test_views.py` held a test asserting the find seam is present and empty, written so the seam would
+be noticed until this feature filled it. The seam now holds the find box, so the test is replaced by the
+add-page tests that the box is there for a user who may add and absent on the edit page.
+**ADR:** none — a test written to wait for this feature.
