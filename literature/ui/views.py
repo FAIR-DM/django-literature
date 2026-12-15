@@ -356,7 +356,9 @@ class EditorMixin:
             The response to send: JSON for a post of JSON, a redirect to the saved
             reference for a form post. ``None`` when a form post has problems; the
             page is drawn again with them, and everything typed, in
-            ``posted_state`` and ``posted_errors``.
+            ``posted_state`` and ``posted_errors``. A JSON post that carries
+            ``"quick": true`` is an add made in place from the find box, so no
+            message is left for the next page.
         """
         sends_json = self.request.content_type == "application/json"
         if sends_json:
@@ -364,10 +366,11 @@ class EditorMixin:
                 payload = json.loads(self.request.body or "{}")
             except (ValueError, RecursionError):
                 payload = {}
-            state = EditorState.from_value(
-                payload.get("state") if isinstance(payload, dict) else None
-            )
+            is_dict = isinstance(payload, dict)
+            quick = is_dict and payload.get("quick") is True
+            state = EditorState.from_value(payload.get("state") if is_dict else None)
         else:
+            quick = False
             state = EditorState.from_post(self.request.POST.get("state", ""))
         errors = EditorState.validate(state)
         saved = None
@@ -381,10 +384,11 @@ class EditorMixin:
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
             self.posted_state, self.posted_errors = state, errors
             return None
-        messages.success(
-            self.request,
-            _("Saved.") if item else _("Added to the catalogue."),
-        )
+        if not quick:
+            messages.success(
+                self.request,
+                _("Saved.") if item else _("Added to the catalogue."),
+            )
         if sends_json:
             return JsonResponse(
                 {
@@ -985,6 +989,7 @@ class LookupView(LookupTextView):
                 {
                     "title": item.title or item.citation_key,
                     "url": item.get_absolute_url(),
+                    "year": item.year,
                 }
                 for item in matches
             ],

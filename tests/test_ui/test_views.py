@@ -1531,6 +1531,16 @@ class TestItemCreateView:
         ]
         assert 'id="mvp-messages"' in landed.content.decode()
 
+    def test_a_quick_add_leaves_no_message_for_the_next_page(self, client):
+        response = client.post(
+            self.url,
+            data=json.dumps({"state": editor_state(), "quick": True}),
+            content_type="application/json",
+        )
+        assert response.json()["ok"] is True
+        assert Item.objects.count() == 1
+        assert list(get_messages(client.get(self.url).wsgi_request)) == []
+
     def test_either_way_of_posting_leaves_one_success_message(self, client):
         post_state_field(client, self.url, editor_state())
         post_state(client, self.url, editor_state() | {"citation_key": "Second"})
@@ -4329,8 +4339,27 @@ class TestLookupView:
         )
         answer_with(Found("source", record))
         assert one_result(client)["duplicates"] == [
-            {"title": stored.title, "url": stored.get_absolute_url()}
+            {
+                "title": stored.title,
+                "url": stored.get_absolute_url(),
+                "year": None,
+            }
         ]
+
+    def test_a_linked_reference_carries_the_year_it_was_issued(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        stored = ItemIdentifierFactory(
+            item=ItemFactory(title="Stored Title"),
+            type=IdentifierType.DOI,
+            value=found_record["DOI"],
+        ).item
+        ItemDateFactory(item=stored, begin="2015")
+        answer_with(Found("source", found_record))
+        (duplicate,) = one_result(client)["duplicates"]
+        assert duplicate["year"] == 2015
 
     def test_a_missed_line_carries_its_reason_and_a_sentence(self, client, answer_with):
         from literature.ui.lookup import reasons
