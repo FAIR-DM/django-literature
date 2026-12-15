@@ -582,3 +582,22 @@ becomes `article-journal`, `book-chapter` becomes `chapter`, `proceedings-articl
 becomes `document`. `plain_text` reduces markup in the title, abstract and container title to
 text, and `first_entry` reduces a list-valued ISSN, ISBN, title or container title to its first
 entry. A record with unknown keys or no title does not raise.
+
+## `literature.ui.lookup.sources`
+
+One function per kind of line, each returning a cleaned CSL record. The module is not a public
+interface. Every request goes through `fetch.fetch`, and every answer is treated as untrusted data.
+A function raises `fetch.FetchFailed` when a service does not answer or does not know the record,
+and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds nothing to cite.
+
+- `doi(value)` — asks `https://doi.org/<doi>` for CSL JSON, the DOI quoted in the path. The record
+  always holds the DOI. An answer that is not a record, or has no title, is `NO_DATA`.
+- `arxiv(value)` — asks for the DOI arXiv registers, `10.48550/arXiv.<id>`, and sets the arXiv
+  abstract address as the `URL`.
+- `isbn(value)` — asks Open Library for the book and returns a `book` with the title, authors,
+  publisher, year, ISBN, page count and address it holds. A sparse answer gives a sparser book.
+- `pubmed(value)` — asks NCBI's summary service. When the summary lists a DOI, the DOI registry
+  answers and the record keeps the PubMed id; when that registry has no record, or none with a title,
+  the record is built from the summary. A registry that does not answer is never hidden by the summary.
+- `known_doi(value)`, `read_json(body)`, `split_name(text)`, `year_of(text)` and `summary_record(...)`
+  are the helpers those functions share.

@@ -1,0 +1,24 @@
+{
+  "header": {"type": "esummary", "version": "0.3"},
+  "result": {
+    "uids": ["31402780"],
+    "31402780": {
+      "uid": "31402780",
+      "pubdate": "2019 Nov",
+      "source": "Geophys J Int",
+      "authors": [
+        {"name": "Lovelace A", "authtype": "Author", "clusterid": ""},
+        {"name": "Babbage C", "authtype": "Author", "clusterid": ""}
+      ],
+      "title": "A global heat flow compilation and map.",
+      "volume": "219",
+      "issue": "2",
+      "pages": "1189-1204",
+      "fulljournalname": "Geophysical Journal International",
+      "articleids": [
+        {"idtype": "pubmed", "idtypeid": 31402780, "value": "31402780"},
+        {"idtype": "doi", "idtypeid": 3, "value": "10.1093/gji/ggz376"}
+      ]
+    }
+  }
+}

@@ -153,3 +153,56 @@ def network(monkeypatch):
 def answer():
     """Return the function that builds an HTTP answer."""
     return reply_to
+
+
+@pytest.fixture
+def recorded_text():
+    """Return a function that reads ``tests/data/lookup/<filename>`` as text."""
+
+    def load(filename):
+        return (LOOKUP_DATA / filename).read_text()
+
+    return load
+
+
+class FakeRegistry:
+    """The fetch function, answering recorded bodies and noting each request.
+
+    An address nobody gave an answer for is a 404.
+    """
+
+    def __init__(self):
+        self.answers = {}
+        self.calls = []
+
+    def answer(self, url, body, content_type="application/json"):
+        """Answer ``url`` with ``body``, given as text, bytes or a JSON value."""
+        if not isinstance(body, str | bytes):
+            body = json.dumps(body)
+        if isinstance(body, str):
+            body = body.encode()
+        self.answers[url] = fetch.Fetched(body, content_type, url)
+
+    def fail(self, url, cause):
+        """Make ``url`` fail with ``cause``."""
+        self.answers[url] = fetch.FetchFailed(cause)
+
+    @property
+    def urls(self):
+        """The addresses asked for, in order."""
+        return [url for url, accept in self.calls]
+
+    def __call__(self, url, accept, max_bytes=fetch.MAX_BYTES):
+        self.calls.append((url, accept))
+        outcome = self.answers.get(url, fetch.FetchFailed(fetch.NOT_FOUND))
+        if isinstance(outcome, fetch.FetchFailed):
+            raise outcome
+        return outcome
+
+
+@pytest.fixture
+def registry(monkeypatch):
+    """Replace the fetch function with one that answers recorded bodies."""
+    fake = FakeRegistry()
+    monkeypatch.setattr(fetch, "fetch", fake)
+    return fake
