@@ -1563,11 +1563,27 @@ class TestBrowserFindBox:
         routes = FindRoutes(add_page, "three")
         find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
         expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        expect(add_page.locator("[data-find-add-all]")).to_contain_text("2")
         add_page.click("[data-find-add-all]")
         expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(2)
         assert routes.added == ["Alpha waves", "Gamma rays"]
         expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
         assert Item.objects.count() == 2
+
+    def test_add_all_stops_at_the_first_refused_add(self, add_page):
+        routes = FindRoutes(add_page, "three")
+        add_page.route(
+            f"**{reverse(ADD)}",
+            lambda route: route.fulfill(
+                json={"ok": False, "errors": {"title": ["Refused"]}}
+            ),
+        )
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        add_page.click("[data-find-add-all]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        assert routes.added == ["Alpha waves"]
+        assert Item.objects.count() == 0
 
     def test_an_entry_shows_looking_up_until_its_answer_while_the_others_carry_on(
         self, add_page
@@ -1584,6 +1600,7 @@ class TestBrowserFindBox:
         routes = FindRoutes(add_page, "alpha")
         find(add_page, "10.1000/alpha")
         expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        expect(add_page.locator("[data-find-input]")).to_have_value("")
         find(add_page, "10.1000/alpha")
         expect(add_page.locator(RESULT)).to_have_count(1)
         assert routes.lookups == ["10.1000/alpha"]
