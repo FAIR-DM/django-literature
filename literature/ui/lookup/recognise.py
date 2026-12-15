@@ -210,9 +210,11 @@ def split_paste(text: str) -> list[Recognised]:
     if is_entry(stripped):
         return [Recognised("entry", stripped, entry_label(stripped), stripped)]
     items: list[Recognised] = []
+    seen: set[Recognised] = set()
     for line in stripped.splitlines():
         if line.strip():
             item = recognise(line)
-            if item not in items:
+            if item not in seen:
+                seen.add(item)
                 items.append(replace(item, typed=line.strip()))
     return items

@@ -1,5 +1,7 @@
 """Tests for ``literature/ui/lookup/recognise.py``: what a line or a paste is."""
 
+import time
+
 import pytest
 
 from literature.ui.lookup.recognise import Recognised, recognise, split_paste
@@ -155,6 +157,16 @@ class TestSplitPaste:
         items = split_paste(f"{DOI}\nhttps://doi.org/{DOI}\n2101.00001\n{DOI}")
 
         assert [i.kind for i in items] == ["doi", "arxiv"]
+
+    def test_a_long_paste_of_distinct_lines_is_split_quickly(self):
+        text = "\n".join(f"10.1000/line{number}" for number in range(20_000))
+
+        started = time.perf_counter()
+        items = split_paste(text)
+        elapsed = time.perf_counter() - started
+
+        assert len(items) == 20_000
+        assert elapsed < 1.0
 
     def test_a_repeated_unrecognised_line_is_kept_once(self):
         assert len(split_paste("nonsense\nnonsense")) == 1
