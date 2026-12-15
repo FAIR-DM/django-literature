@@ -201,3 +201,22 @@ written so the seams would be noticed until this feature filled them. The seams 
 check button, so the tests are replaced by page tests that the box is there for a user who may add and absent
 on the edit page, and that the button is in the refill seam on the edit page and absent on the add page.
 **ADR:** none — a test written to wait for this feature.
+
+## D24 — Linking a name by its spelling when several are stored
+
+`get_or_create` on a name raised `MultipleObjectsReturned` once two stored names shared a spelling, which the
+package allows (names are never merged), so looking up a DOI that was already stored twice answered 500. The
+converter now links the earliest stored name with that spelling, as the duplicate matcher already names the
+earliest stored reference. The importers share the converter and behave the same. A lookup also never answers 500:
+a record the editor's state cannot be built from becomes a result saying it could not be read.
+**ADR:** none — a correction in the converter's lookup of a name.
+
+## D25 — Where the approved screens were followed
+
+The find box, its results, the check button and the comparison dialog were measured against the approved
+prototype at 390 and 1400 px and changed to match: the row of identifiers to try, the start screen's
+headings, a card for each result with "Not this one" or "Remove", the order the prototype lists results in, the
+looking-up card, the failure sentences, the source notes, the year in a duplicate's link, the "Add all" bar, no
+message left waiting after adding in place, a flat list in the dialog with its hairlines, and the line after
+applying. The dialog keeps an accessible name the prototype lacks.
+**ADR:** none — a record of what was ported.
