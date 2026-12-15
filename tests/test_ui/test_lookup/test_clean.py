@@ -1,4 +1,4 @@
-"""Tests for ``literature/ui/lookup/clean.py``: a registry record made catalogue-ready."""
+"""Tests for ``literature/ui/lookup/clean.py``: a registry record, cleaned."""
 
 import pytest
 

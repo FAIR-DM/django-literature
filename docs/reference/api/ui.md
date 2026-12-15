@@ -518,3 +518,32 @@ to the package.
 - `period()` — `LITERATURE["LOOKUP_LIMIT_PERIOD"]`, an integer above zero in seconds, 3600 when
   unset.
 - `positive_integer(key, default)` — the check `limit()` and `period()` share.
+
+## `literature.ui.lookup.recognise`, `reasons` and `clean`
+
+Three modules prepare a lookup by identifier. They are not a public interface: the find box and its
+views call them.
+
+`recognise(line)` says what one line is: a `Recognised` with a `kind`, a `value` and a `label`. The
+kinds are `doi`, `arxiv`, `isbn`, `pubmed` and `url`, and the kind is empty for a line that is none
+of them. A `doi.org` address is a DOI, an `arxiv.org` address an arXiv id, and a `www.` address is
+read as `https://`. An ISBN whose check digit fails and a bare number under five digits are not
+recognised. The helpers `doi`, `arxiv`, `isbn`, `pubmed` and `url` each read one kind, and
+`is_valid` runs a validator and says whether it accepted the value.
+
+`split_paste(text)` turns a paste into the items to look up. A paste that starts with `@` or
+`TY  -` is one `entry` item (`is_entry` decides); otherwise each non-blank line is an item, in
+order, and a line repeating an earlier kind and value is left out.
+
+`reasons` holds the fixed reasons a line finds nothing. Each `Reason` has a stable `code` and a
+translatable `message`; `Reason.sentence()` returns it as text. `LIMIT_REACHED` carries a `{when}`
+blank: `LIMIT_REACHED.sentence(when="in 12 minutes")`. `REASONS` maps each code to its reason.
+
+`clean_csl(record, source)` makes a registry's record ready to store. It keeps the variables the
+catalogue stores (`stored_keys()`), so counts, licences, funders, reference lists and links are left
+out. For a `"crossref"` record it maps Crossref's types to CSL types (`csl_type`): `journal-article`
+becomes `article-journal`, `book-chapter` becomes `chapter`, `proceedings-article` becomes
+`paper-conference` and `posted-content` becomes `article`. A type the catalogue does not hold
+becomes `document`. `plain_text` reduces markup in the title, abstract and container title to
+text, and `first_entry` reduces a list-valued ISSN, ISBN, title or container title to its first
+entry. A record with unknown keys or no title does not raise.

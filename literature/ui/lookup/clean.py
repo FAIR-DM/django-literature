@@ -1,4 +1,7 @@
-"""Make a registry's record fit the catalogue: CSL types, stored variables, plain text."""
+"""Make a registry's record fit the catalogue.
+
+It maps types to CSL types, keeps the stored variables and reduces markup to text.
+"""
 
 import html
 import re
@@ -53,7 +56,12 @@ SPACES_RE = re.compile(r"\s+")
 
 @cache
 def stored_keys() -> frozenset[str]:
-    """Return the CSL variables the catalogue stores for a reference."""
+    """Return the CSL variables the catalogue stores for a reference.
+
+    Returns:
+        The variable names: the scalar fields, the name roles, the dates, the
+        identifiers and ``type``.
+    """
     from literature.models import Item
 
     scalars = {
@@ -71,7 +79,14 @@ def stored_keys() -> frozenset[str]:
 
 
 def first_entry(value: Any) -> Any:
-    """Return the first entry of a list, or ``value`` when it is not a list."""
+    """Return the first entry of a list, or ``value`` when it is not a list.
+
+    Args:
+        value: A list or a single value.
+
+    Returns:
+        The first entry, ``None`` for an empty list, or ``value`` itself.
+    """
     if isinstance(value, list):
         return value[0] if value else None
     return value
@@ -79,6 +94,9 @@ def first_entry(value: Any) -> Any:
 
 def plain_text(value: Any) -> str | None:
     """Return ``value`` as text without markup, entities or runs of whitespace.
+
+    Args:
+        value: The title, abstract or container title as the registry gave it.
 
     Returns:
         The text, or ``None`` when ``value`` is not text or holds nothing.
@@ -94,6 +112,13 @@ def csl_type(record_type: Any, source: str) -> str | None:
 
     Crossref's own types are mapped for a Crossref record. A type the catalogue
     does not hold becomes ``document``.
+
+    Args:
+        record_type: The record's ``type``.
+        source: The registry the record came from.
+
+    Returns:
+        The catalogue type, or ``None`` when the record has no usable type.
     """
     if not isinstance(record_type, str) or not record_type:
         return None

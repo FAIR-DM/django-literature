@@ -49,7 +49,15 @@ class Recognised:
 
 
 def is_valid(validator, value: str) -> bool:
-    """Return whether ``validator`` accepts ``value``."""
+    """Return whether ``validator`` accepts ``value``.
+
+    Args:
+        validator: A validator that raises ``ValidationError``.
+        value: The text to check.
+
+    Returns:
+        Whether the validator raised nothing.
+    """
     try:
         validator(value)
     except ValidationError:
@@ -58,7 +66,14 @@ def is_valid(validator, value: str) -> bool:
 
 
 def doi(line: str) -> Recognised | None:
-    """Return the DOI a line is, or ``None``."""
+    """Return the DOI a line is, or ``None``.
+
+    Args:
+        line: One trimmed line.
+
+    Returns:
+        The ``doi`` item, or ``None``.
+    """
     value = normalize_doi(line)
     if not is_valid(validate_doi, value):
         return None
@@ -66,7 +81,14 @@ def doi(line: str) -> Recognised | None:
 
 
 def arxiv(line: str) -> Recognised | None:
-    """Return the arXiv id a line is, or ``None``."""
+    """Return the arXiv id a line is, or ``None``.
+
+    Args:
+        line: One trimmed line.
+
+    Returns:
+        The ``arxiv`` item, or ``None``.
+    """
     match = ARXIV_BARE_RE.match(line) or ARXIV_LINK_RE.match(line)
     if match is None:
         return None
@@ -74,7 +96,14 @@ def arxiv(line: str) -> Recognised | None:
 
 
 def isbn(line: str) -> Recognised | None:
-    """Return the ISBN a line is, or ``None``."""
+    """Return the ISBN a line is, or ``None``.
+
+    Args:
+        line: One trimmed line.
+
+    Returns:
+        The ``isbn`` item, or ``None`` when it is not one or its check digit fails.
+    """
     body = IdentifierNormalizer.normalize_isbn(line)
     if not ISBN_BODY_RE.match(body) or not is_valid(validate_isbn, body):
         return None
@@ -83,7 +112,14 @@ def isbn(line: str) -> Recognised | None:
 
 
 def pubmed(line: str) -> Recognised | None:
-    """Return the PubMed id a line is, or ``None``."""
+    """Return the PubMed id a line is, or ``None``.
+
+    Args:
+        line: One trimmed line.
+
+    Returns:
+        The ``pubmed`` item, or ``None``.
+    """
     match = PUBMED_PREFIXED_RE.match(line) or PUBMED_BARE_RE.match(line)
     if match is None or not is_valid(validate_pmid, match.group(1)):
         return None
@@ -91,7 +127,14 @@ def pubmed(line: str) -> Recognised | None:
 
 
 def url(line: str) -> Recognised | None:
-    """Return the web address a line is, or ``None``."""
+    """Return the web address a line is, or ``None``.
+
+    Args:
+        line: One trimmed line.
+
+    Returns:
+        The ``url`` item, with ``https://`` added to a ``www.`` address, or ``None``.
+    """
     if URL_RE.match(line):
         return Recognised("url", line, line)
     if WWW_RE.match(line):
@@ -121,7 +164,14 @@ def recognise(line: str) -> Recognised:
 
 
 def is_entry(text: str) -> bool:
-    """Return whether ``text`` starts like a BibTeX or RIS entry."""
+    """Return whether ``text`` starts like a BibTeX or RIS entry.
+
+    Args:
+        text: A paste with its outer whitespace removed.
+
+    Returns:
+        Whether it starts with ``@`` or ``TY  -``.
+    """
     return text.startswith("@") or RIS_START_RE.match(text) is not None
 
 
