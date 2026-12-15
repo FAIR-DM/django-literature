@@ -247,6 +247,22 @@ class TestFromCslJson:
         assert Item.objects.get(pk=4711) == item
         assert item.item_names.get().name.family == "Ng"
 
+    @pytest.mark.django_db
+    def test_a_name_stored_twice_with_the_same_spelling_is_linked_to_the_earlier(self):
+        earlier = NameFactory(family="Ng", given="Ada")
+        NameFactory(family="Ng", given="Ada")
+
+        item = from_csl_json(
+            {
+                "type": "book",
+                "citation-key": "Ng2024",
+                "author": [{"family": "Ng", "given": "Ada"}],
+            }
+        )
+
+        assert item.item_names.get().name == earlier
+        assert Name.objects.count() == 2
+
     def test_a_key_already_in_the_store_is_stored_again_as_given(self):
         ItemFactory(citation_key="Smith2009", type=ItemType.ARTICLE)
 

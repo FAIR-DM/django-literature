@@ -4362,6 +4362,36 @@ class TestLookupView:
         (duplicate,) = one_result(client)["duplicates"]
         assert duplicate["year"] == 2015
 
+    def test_a_record_whose_author_is_stored_twice_is_still_shown(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        NameFactory(family="Doe", given="Jane")
+        NameFactory(family="Doe", given="Jane")
+        answer_with(Found("source", found_record))
+        result = one_result(client)
+        assert result["ok"] is True
+        assert result["state"]["contributors"][0]["family"] == "Doe"
+
+    def test_a_record_that_cannot_be_read_for_any_reason_is_a_missed_line(
+        self, client, answer_with, found_record, monkeypatch
+    ):
+        from literature.ui import views
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Found
+
+        def refuse(csl):
+            raise RuntimeError("something unforeseen")
+
+        monkeypatch.setattr(views, "csl_state", refuse)
+        answer_with(Found("source", found_record))
+        assert one_result(client) == {
+            "ok": False,
+            "reason": reasons.ENTRY_UNREADABLE.code,
+            "message": reasons.ENTRY_UNREADABLE.sentence(),
+        }
+
     def test_a_missed_line_carries_its_reason_and_a_sentence(self, client, answer_with):
         from literature.ui.lookup import reasons
         from literature.ui.lookup.service import Missed

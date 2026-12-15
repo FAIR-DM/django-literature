@@ -1,6 +1,7 @@
 """Views for the opt-in front end."""
 
 import json
+import logging
 from functools import cached_property
 
 from crispy_forms.layout import Hidden
@@ -114,6 +115,8 @@ CRUD_VIEWS = {
 ADD_PERMISSION = "literature.add_item"
 CHANGE_PERMISSION = "literature.change_item"
 DELETE_PERMISSION = "literature.delete_item"
+
+logger = logging.getLogger(__name__)
 
 
 class HasPermission:
@@ -1010,7 +1013,9 @@ class LookupView(LookupTextView):
         Returns:
             The state; when only the identifiers made the record unreadable, the state
             of the record without them with each one added as a plain row, for the
-            editor to report against its field. ``None`` for a record still refused.
+            editor to report against its field. ``None`` for a record still refused
+            and for one that fails for any other reason, which the caller shows as a
+            line that could not be read.
         """
         try:
             return csl_state(csl)
@@ -1018,9 +1023,15 @@ class LookupView(LookupTextView):
             held = [kind for kind in IdentifierType.values if csl.get(kind)]
             if not held:
                 return None
+        except Exception:
+            logger.exception("A found record could not be read into editor state")
+            return None
         try:
             state = csl_state({k: v for k, v in csl.items() if k not in held})
         except ValidationError:
+            return None
+        except Exception:
+            logger.exception("A found record could not be read into editor state")
             return None
         state["identifiers"] = [
             {"type": kind, "value": str(csl[kind])} for kind in held

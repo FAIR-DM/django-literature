@@ -296,19 +296,24 @@ def _import_name_variable(data: dict, item: Any, role: str, order: int) -> bool:
     non_dropping_particle = name_data.get("non-dropping-particle", "")
     suffix = name_data.get("suffix", "")
 
-    name, _ = Name.objects.get_or_create(
-        family=family,
-        given=given,
-        literal=literal,
-        dropping_particle=dropping_particle,
-        non_dropping_particle=non_dropping_particle,
-        suffix=suffix,
-        defaults={
-            "comma_suffix": name_data.get("comma-suffix", False),
-            "static_ordering": name_data.get("static-ordering", False),
-            "parse_names": name_data.get("parse-names", False),
-        },
-    )
+    spelling = {
+        "family": family,
+        "given": given,
+        "literal": literal,
+        "dropping_particle": dropping_particle,
+        "non_dropping_particle": non_dropping_particle,
+        "suffix": suffix,
+    }
+    # Names are never merged, so one spelling can be stored more than once: link the
+    # earliest.
+    name = Name.objects.filter(**spelling).order_by("pk").first()
+    if name is None:
+        name = Name.objects.create(
+            **spelling,
+            comma_suffix=name_data.get("comma-suffix", False),
+            static_ordering=name_data.get("static-ordering", False),
+            parse_names=name_data.get("parse-names", False),
+        )
     name.full_clean()
 
     if ItemName.objects.filter(item=item, role=role, name=name).exists():
