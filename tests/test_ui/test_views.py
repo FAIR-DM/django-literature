@@ -3998,3 +3998,345 @@ class TestEditorPageTranslatedSentences:
             re.findall(r'data-string="([^"]+)"', editor_edit_page.content.decode())
         )
         assert not self.asked_for() - on_page
+
+
+LOOKUP_DOI = "10.1093/gji/ggz376"
+LOOKUP_DOI_URL = f"https://doi.org/{LOOKUP_DOI}"
+LOOKUP_ISBN = "9780262033848"
+LOOKUP_ISBN_URL = (
+    "https://openlibrary.org/api/books?bibkeys=ISBN:9780262033848"
+    "&format=json&jscmd=data"
+)
+LOOKUP_PUBMED_URL = (
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+    "?db=pubmed&id=31402780&retmode=json"
+)
+LOOKUP_PAGE = "https://example.org/articles/heat"
+LOOKUP_HTML = "text/html; charset=utf-8"
+LOOKUP_ROUTES = ["literature:item-lookup-split", "literature:item-lookup"]
+BIBTEX_ENTRY = """@article{doe2020,
+  author = {Doe, Jane},
+  title = {Heat Flow Beneath the Ice},
+  journal = {Journal of Testing},
+  year = {2020},
+  doi = {10.1000/doe2020}
+}"""
+RIS_ENTRY = """TY  - JOUR
+AU  - Doe, Jane
+TI  - Heat Flow Beneath the Ice
+PY  - 2020
+JO  - Journal of Testing
+DO  - 10.1000/doe2020
+ER  -
+"""
+
+
+def lookup_post(client, route, body):
+    """Post *body* to a lookup route as the editor's script does."""
+    return client.post(
+        reverse(route), data=json.dumps(body), content_type="application/json"
+    )
+
+
+@pytest.fixture
+def found_record():
+    """Return the CSL record a lookup finds, with one author and a DOI."""
+    return {
+        "type": "article-journal",
+        "title": "Heat Flow Beneath the Ice",
+        "author": [{"family": "Doe", "given": "Jane"}],
+        "issued": {"date-parts": [[2020]]},
+        "container-title": "Journal of Testing",
+        "DOI": "10.1000/doe2020",
+    }
+
+
+@pytest.fixture
+def answer_with(monkeypatch):
+    """Return a function that makes every lookup answer with the given outcomes."""
+    from literature.ui import views
+
+    def answer(*outcomes):
+        monkeypatch.setattr(views, "look_up", lambda line, user: list(outcomes))
+
+    return answer
+
+
+def one_result(client, text="anything"):
+    """Look *text* up and return the single result."""
+    response = lookup_post(client, "literature:item-lookup", {"text": text})
+    assert response.status_code == 200
+    (result,) = response.json()["results"]
+    return result
+
+
+@pytest.mark.django_db
+class TestLookupRoutesRequirePermission:
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_visitor_is_sent_to_sign_in(self, anonymous_client, settings, route):
+        response = lookup_post(anonymous_client, route, {"text": "x"})
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_user_without_add_item_is_refused(self, reader_client, route):
+        assert lookup_post(reader_client, route, {"text": "x"}).status_code == 403
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_user_holding_only_add_item_is_answered(self, route, db):
+        user = UserFactory()
+        user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="literature", codename="add_item"
+            )
+        )
+        user_client = Client()
+        user_client.force_login(user)
+        assert lookup_post(user_client, route, {"text": "x"}).status_code == 200
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_post_without_a_csrf_token_is_refused(self, editor, settings, route):
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        assert lookup_post(client, route, {"text": "x"}).status_code == 403
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_only_a_post_is_answered(self, client, route):
+        assert client.get(reverse(route)).status_code == 405
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    @pytest.mark.parametrize("body", ["not json", "[]", "{}", '{"text": 3}'])
+    def test_a_body_that_is_not_a_text_is_a_bad_request(self, client, route, body):
+        response = client.post(
+            reverse(route), data=body, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestLookupSplitView:
+    def test_three_lines_are_three_items_with_their_kinds(self, client):
+        text = f"{LOOKUP_DOI}\n\n9780262033848\nhello there"
+        response = lookup_post(client, "literature:item-lookup-split", {"text": text})
+        items = response.json()["items"]
+        assert [item["kind"] for item in items] == ["doi", "isbn", ""]
+        assert [item["text"] for item in items] == [
+            LOOKUP_DOI,
+            "9780262033848",
+            "hello there",
+        ]
+        assert all(set(item) == {"text", "kind", "label"} for item in items)
+
+    def test_nothing_is_looked_up(self, client, registry):
+        lookup_post(client, "literature:item-lookup-split", {"text": LOOKUP_DOI})
+        assert registry.calls == []
+
+
+@pytest.mark.django_db
+class TestLookupView:
+    def test_a_found_record_comes_with_its_state_and_citation(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("DOI 10.1000/doe2020", found_record))
+        result = one_result(client)
+        assert result["ok"] is True
+        assert result["source"] == "DOI 10.1000/doe2020"
+        assert result["type"] == "article-journal"
+        assert result["type_label"] == ItemType("article-journal").label
+        assert result["state"]["citation_key"] == "Doe2020"
+        assert result["state"]["fields"]["title"] == "Heat Flow Beneath the Ice"
+        assert result["drawn"] is True
+        assert "Heat Flow Beneath the Ice" in result["citation_text"]
+        assert "Heat Flow Beneath the Ice" in result["citation_html"]
+        assert result["duplicates"] == []
+
+    @pytest.mark.parametrize(
+        ("kind", "csl", "make"),
+        [
+            (
+                "doi",
+                {"DOI": "10.1000/doe2020"},
+                {"type": IdentifierType.DOI, "value": "10.1000/doe2020"},
+            ),
+            (
+                "isbn",
+                {"ISBN": "9780262033848"},
+                {"type": IdentifierType.ISBN, "value": "978-0-262-03384-8"},
+            ),
+            (
+                "pubmed",
+                {"PMID": "31402780"},
+                {"type": IdentifierType.PMID, "value": "31402780"},
+            ),
+            ("title", {}, None),
+        ],
+    )
+    def test_a_stored_reference_matching_one_way_is_linked(
+        self, client, answer_with, found_record, kind, csl, make
+    ):
+        from literature.ui.lookup.service import Found
+
+        record = {
+            key: value for key, value in found_record.items() if key != "DOI"
+        } | csl
+        stored = (
+            ItemIdentifierFactory(item=ItemFactory(title="Stored Title"), **make).item
+            if make
+            else ItemFactory(title=found_record["title"])
+        )
+        answer_with(Found("source", record))
+        assert one_result(client)["duplicates"] == [
+            {"title": stored.title, "url": stored.get_absolute_url()}
+        ]
+
+    def test_a_missed_line_carries_its_reason_and_a_sentence(self, client, answer_with):
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Missed
+
+        answer_with(Missed(reasons.NO_RECORD))
+        assert one_result(client) == {
+            "ok": False,
+            "reason": "no_record",
+            "message": reasons.NO_RECORD.sentence(),
+        }
+
+    def test_a_pasted_block_of_three_entries_gives_three_results(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(*(Found(f"Entry {n}", found_record) for n in range(3)))
+        response = lookup_post(client, "literature:item-lookup", {"text": "@x"})
+        assert [r["source"] for r in response.json()["results"]] == [
+            "Entry 0",
+            "Entry 1",
+            "Entry 2",
+        ]
+
+    def test_the_stored_style_of_the_user_draws_the_citation(
+        self, client, editor, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record))
+        apa = one_result(client)["citation_text"]
+        editor.preferences.change("citation", style="ieee")
+        editor.preferences.save()
+        assert one_result(client)["citation_text"] != apa
+
+    def test_a_record_no_style_draws_has_no_citation(
+        self, client, answer_with, found_record, monkeypatch
+    ):
+        from literature.ui.lookup.service import Found
+
+        monkeypatch.setattr(CitationFormatter, "format", lambda *args: None)
+        answer_with(Found("source", found_record))
+        result = one_result(client)
+        assert result["drawn"] is False
+        assert result["citation_html"] == result["citation_text"] == ""
+
+    def test_markup_in_a_title_comes_out_as_text(self, client, registry, recorded):
+        record = recorded("crossref_article") | {"title": ["<script>x</script>"]}
+        registry.answer(LOOKUP_DOI_URL, record)
+        result = one_result(client, LOOKUP_DOI)
+        assert result["state"]["fields"]["title"] == "x"
+        assert "<script" not in json.dumps({**result, "citation_html": ""})
+
+    def test_an_unknown_type_is_a_missed_result(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship"}))
+        result = one_result(client)
+        assert result["ok"] is False
+        assert result["reason"] == reasons.ENTRY_UNREADABLE.code
+
+    def test_an_identifier_the_catalogue_refuses_is_shown_as_a_row_and_reported_on_adding(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        record = found_record | {"ISBN": "9780262033849", "ISSN": ["0956-540X"]}
+        answer_with(Found("source", record))
+        result = one_result(client)
+        assert result["ok"] is True
+        rows = {row["type"]: row["value"] for row in result["state"]["identifiers"]}
+        assert rows["ISBN"] == "9780262033849"
+        assert rows["DOI"] == "10.1000/doe2020"
+        response = post_state(
+            client, reverse("literature:item-create"), result["state"]
+        )
+        assert response.status_code == 400
+        errors = response.json()["errors"]
+        assert any(
+            path.endswith(".value") and path.startswith("identifiers.")
+            for path in errors
+        )
+        assert not Item.objects.exists()
+
+    def test_a_record_refused_for_more_than_its_identifiers_is_a_missed_result(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship", "ISBN": "1"}))
+        assert one_result(client)["ok"] is False
+
+
+@pytest.mark.django_db
+class TestLookupResultsCanBeAdded:
+    """Every kind of answer, posted back as the page does, stores the reference."""
+
+    @pytest.fixture
+    def answers(self, registry, recorded, recorded_text):
+        registry.answer(LOOKUP_DOI_URL, recorded("crossref_article"))
+        registry.answer(
+            "https://doi.org/10.48550/arXiv.2101.00001",
+            recorded("datacite_dataset") | {"DOI": "10.48550/arxiv.2101.00001"},
+        )
+        registry.answer(LOOKUP_ISBN_URL, recorded("openlibrary_book"))
+        registry.answer(LOOKUP_PUBMED_URL, recorded("pubmed_with_doi"))
+        registry.answer(LOOKUP_PAGE, recorded_text("page_citation.html"), LOOKUP_HTML)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "arXiv:2101.00001",
+            LOOKUP_ISBN,
+            LOOKUP_PAGE,
+            BIBTEX_ENTRY,
+            RIS_ENTRY,
+        ],
+        ids=["arxiv", "isbn", "page", "bibtex", "ris"],
+    )
+    def test_the_stored_reference_has_what_the_result_showed(
+        self, client, answers, text
+    ):
+        result = one_result(client, text)
+        assert result["ok"] is True
+        response = post_state(
+            client, reverse("literature:item-create"), result["state"]
+        )
+        assert response.status_code == 200, response.json()
+        assert response.json()["ok"] is True
+        stored = to_csl_json(Item.objects.get(pk=response.json()["pk"]))
+        state = result["state"]
+        assert stored["title"] == state["fields"]["title"]
+        assert stored["type"] == state["type"]
+        shown = {row["type"]: row["value"] for row in state["identifiers"]}
+        for kind in ("DOI", "ISBN"):
+            if kind in shown:
+                assert (
+                    stored[kind].replace("-", "")
+                    == shown[kind].replace("-", "").lower()
+                    or stored[kind] == shown[kind]
+                )
+        first = next(row for row in state["contributors"] if row["role"] == "author")
+        assert stored["author"][0]["family"] == first["family"]

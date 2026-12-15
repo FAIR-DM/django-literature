@@ -66,6 +66,13 @@ urlpatterns = [
         views.ItemCitationDraftView.as_view(),
         name="item-citation-draft",
     ),
+    # Finding a reference by an identifier: split a paste, then look each line up.
+    path(
+        "lookup/split/",
+        views.LookupSplitView.as_view(),
+        name="item-lookup-split",
+    ),
+    path("lookup/", views.LookupView.as_view(), name="item-lookup"),
     # Spellings of stored names for the editor's contributor rows to suggest.
     path(
         "names/",
