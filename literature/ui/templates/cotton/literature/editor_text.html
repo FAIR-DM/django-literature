@@ -1,0 +1,60 @@
+{% load i18n %}
+{# @description Every sentence the editor's script shows (problems, hints, counts, labels for its controls), translated here so the script holds no wording of its own. Hidden; the script reads each element's text by its data-string key. A sentence with a count comes as two forms, key.one and key.other; {n}, {name} and the like are filled in by the script. Draw it once inside the editor's root element. #}
+<div hidden data-editor-text>
+  <span data-string="identifier.doi">{% translate "A DOI starts with 10. and a slash, such as 10.1038/nature14539." %}</span>
+  <span data-string="identifier.isbn.shape">{% translate "An ISBN has 10 or 13 digits." %}</span>
+  <span data-string="identifier.issn.shape">{% translate "An ISSN has 8 characters, such as 0028-0836." %}</span>
+  <span data-string="identifier.check">{% translate "The check digit doesn't add up. Check for a typo." %}</span>
+  <span data-string="identifier.url">{% translate "A web address starts with https://, http:// or ftp://." %}</span>
+  <span data-string="identifier.pmid">{% translate "A PubMed id is a number." %}</span>
+  <span data-string="identifier.pmcid">{% translate "A PMCID looks like PMC1234567, or is just the number." %}</span>
+  <span data-string="date.bad">{% translate "Try 2017, 2017-12, 2017-12-04 or 4 Dec 2017." %}</span>
+  <span data-string="date.error">{% translate "Write the date as a year, a year and month, or a full date." %}</span>
+  <span data-string="date.imported">{% blocktranslate with text="{text}" %}Imported as text: {{ text }}{% endblocktranslate %}</span>
+  <span data-string="date.say.full">{% blocktranslate with day="{day}" month="{month}" year="{year}" %}{{ day }} {{ month }} {{ year }}{% endblocktranslate %}</span>
+  <span data-string="date.say.month">{% blocktranslate with month="{month}" year="{year}" %}{{ month }} {{ year }}{% endblocktranslate %}</span>
+  <span data-string="date.end.short">{% translate "end" %}</span>
+  <span data-string="type.required">{% translate "Choose a reference type." %}</span>
+  <span data-string="error.contributor">{% blocktranslate with n="{n}" %}Contributor {{ n }}{% endblocktranslate %}</span>
+  <span data-string="error.identifier">{% translate "Identifier" %}</span>
+  <span data-string="error.type">{% translate "Reference type" %}</span>
+  <span data-string="error.citation_key">{% translate "Citation key" %}</span>
+  <span data-string="problems.one">{% translate "One thing needs fixing before this can be saved." %}</span>
+  <span data-string="problems.other">{% blocktranslate with n="{n}" count counter=2 %}{{ n }} thing needs fixing before this can be saved.{% plural %}{{ n }} things need fixing before this can be saved.{% endblocktranslate %}</span>
+  <span data-string="people.one">{% blocktranslate with n="{n}" count counter=1 %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}</span>
+  <span data-string="people.other">{% blocktranslate with n="{n}" count counter=2 %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}</span>
+  <span data-string="names.added.one">{% blocktranslate with n="{n}" count counter=1 %}{{ n }} name added{% plural %}{{ n }} names added{% endblocktranslate %}</span>
+  <span data-string="names.added.other">{% blocktranslate with n="{n}" count counter=2 %}{{ n }} name added{% plural %}{{ n }} names added{% endblocktranslate %}</span>
+  <span data-string="paste.count.one">{% blocktranslate with n="{n}" count counter=1 %}{{ n }} name{% plural %}{{ n }} names{% endblocktranslate %}</span>
+  <span data-string="paste.count.other">{% blocktranslate with n="{n}" count counter=2 %}{{ n }} name{% plural %}{{ n }} names{% endblocktranslate %}</span>
+  <span data-string="paste.add">{% translate "Add" %}</span>
+  <span data-string="paste.add.n">{% blocktranslate with n="{n}" %}Add {{ n }}{% endblocktranslate %}</span>
+  <span data-string="show.all">{% blocktranslate with n="{n}" %}Show all {{ n }}{% endblocktranslate %}</span>
+  <span data-string="filled">{% blocktranslate with n="{n}" %}{{ n }} filled{% endblocktranslate %}</span>
+  <span data-string="this.name">{% translate "this name" %}</span>
+  <span data-string="move.handle">{% blocktranslate with name="{name}" %}Move {{ name }}. Alt and the arrow keys move it.{% endblocktranslate %}</span>
+  <span data-string="move.up">{% blocktranslate with name="{name}" %}Move {{ name }} up{% endblocktranslate %}</span>
+  <span data-string="move.down">{% blocktranslate with name="{name}" %}Move {{ name }} down{% endblocktranslate %}</span>
+  <span data-string="remove.name">{% blocktranslate with name="{name}" %}Remove {{ name }}{% endblocktranslate %}</span>
+  <span data-string="open.doi">{% translate "Open the DOI" %}</span>
+  <span data-string="open.link">{% translate "Open the link" %}</span>
+  <span data-string="removed">{% blocktranslate with name="{name}" %}Removed {{ name }}{% endblocktranslate %}</span>
+  <span data-string="remove.keyword">{% blocktranslate with name="{name}" %}Remove {{ name }}{% endblocktranslate %}</span>
+  <span data-string="org.is">{% translate "An organisation. Switch to a person" %}</span>
+  <span data-string="org.is.not">{% translate "A person. Switch to an organisation" %}</span>
+  <span data-string="org.switch.person">{% translate "Switch to a person" %}</span>
+  <span data-string="org.switch.org">{% translate "Switch to an organisation" %}</span>
+  <span data-string="save.failed">{% translate "The reference could not be saved. Check your connection and try again." %}</span>
+  <span data-string="start.over.confirm">{% translate "Start over? What you have entered will be lost." %}</span>
+  <span data-string="group.general">{% translate "Notes and cataloguing" %}</span>
+  <span data-string="group.titles">{% translate "Other titles" %}</span>
+  <span data-string="group.container">{% translate "Published in" %}</span>
+  <span data-string="group.publication">{% translate "Publication" %}</span>
+  <span data-string="group.original">{% translate "Original publication" %}</span>
+  <span data-string="group.numbering">{% translate "Numbering" %}</span>
+  <span data-string="group.event">{% translate "Event" %}</span>
+  <span data-string="group.review">{% translate "Reviewed work" %}</span>
+  <span data-string="group.legal">{% translate "Legal" %}</span>
+  <span data-string="group.archive">{% translate "Archive" %}</span>
+  <span data-string="group.physical">{% translate "Physical description" %}</span>
+</div>

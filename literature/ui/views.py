@@ -3,60 +3,86 @@
 import json
 from functools import cached_property
 
+from crispy_forms.layout import Hidden
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
-from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
-from django.forms import MultiWidget
-from django.http import JsonResponse
+from django.core.exceptions import ValidationError
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    F,
+    IntegerField,
+    Prefetch,
+    Q,
+    Value,
+    When,
+)
+from django.db.models.functions import Concat
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.crypto import get_random_string
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.decorators import method_decorator
+from django.utils.http import (
+    content_disposition_header,
+    url_has_allowed_host_and_scheme,
+)
+from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.decorators.csrf import csrf_protect
 from django_tomselect.autocompletes import AutocompleteModelView
 from mvp.views import (
-    MVPCreateView,
     MVPDeleteView,
     MVPDetailView,
     MVPFormView,
     MVPListView,
-    MVPUpdateView,
     PageWidth,
 )
 from mvp_tables.views import MVPTableView
 
 from literature.choices import ItemType, NameRole
+from literature.converters import to_csl_json
 from literature.importers import get_format
-from literature.importers.results import Outcome
 from literature.models import Item, ItemName, Name
-from literature.ui.contributors import contributor_groups, stored_contributor_names
-from literature.ui.fieldgroups import TYPE_DATE_SLOTS, TYPE_ROLES, FieldGroups
-from literature.ui.fields import field_sections
+from literature.ui import kinds
+from literature.ui.citations import STYLES, CitationFormatter
+from literature.ui.contributors import (
+    name_text,
+    spelling_q,
+)
+from literature.ui.editor import EditorConfig, EditorState
+from literature.ui.exports import ItemExport
+from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
-from literature.ui.formlayout import DATE_SLOTS, date_field_name
 from literature.ui.forms import (
-    CONTRIBUTOR_NAMES_DATALIST_ID,
     ConfirmImportForm,
     ImportForm,
-    ItemForm,
 )
-from literature.ui.importing import ImportReport
-from literature.ui.inlines import CONTRIBUTOR_INLINES, IdentifierInline
-from literature.ui.links import web_url
+from literature.ui.importing import (
+    FORMAT_EXTENSIONS,
+    ImportReport,
+    leaving_out,
+    read_entries,
+)
 from literature.ui.picker import item_label
+from literature.ui.preferences import CitationPreferences
+from literature.ui.reference_page import ReferencePage
+from literature.ui.scopes import (
+    JOURNAL,
+    facet_url,
+    scope_summary,
+)
 from literature.ui.staging import StagedUpload
-from literature.ui.tables import ImportReportTable, ItemTable, OutcomeColumn
-from literature.utils import doi_url
+from literature.ui.tables import ItemTable
 
 #: The most references one search answers with.
 SEARCH_LIMIT = 20
 
 #: The most characters of a search the view reads; the rest is dropped.
 SEARCH_TEXT_LIMIT = 200
-
-#: The related-row sets composed on both the create and update pages.
-ITEM_INLINES = [*CONTRIBUTOR_INLINES, IdentifierInline]
 
 #: What the catalogue calls itself wherever a reader is shown its name. Set here
 #: because renaming the model would also rename it in the admin and migrations.
@@ -109,137 +135,6 @@ class HasPermission:
         return user.has_perm(self.permission)
 
 
-#: Every ``ItemType`` value mapped to the group names its form shows by default,
-#: serialised once into every write page.
-TYPE_GROUPS_JSON = json.dumps(
-    {
-        item_type: sorted(FieldGroups.groups_for(item_type))
-        for item_type in ItemType.values
-    }
-)
-
-
-#: The date slots and contributor roles each type leads with, serialised once
-#: into every write page beside ``TYPE_GROUPS_JSON``.
-TYPE_DATES_JSON = json.dumps(
-    {item_type: sorted(slots) for item_type, slots in TYPE_DATE_SLOTS.items()}
-)
-TYPE_ROLES_JSON = json.dumps(
-    {item_type: sorted(roles) for item_type, roles in TYPE_ROLES.items()}
-)
-
-
-def field_group_context(form, inlines, forced_groups=frozenset()):
-    """Build the write form's template context.
-
-    A group holding a field with an error joins the forced groups, so an error is
-    never drawn inside a section the page has hidden.
-
-    Args:
-        form: The bound or unbound ``ItemForm``.
-        inlines: The contributor sets followed by the identifier set.
-        forced_groups: Groups already holding a value on the object being edited
-            (``FieldGroups.groups_holding_values``), shown whatever the item type.
-
-    Returns:
-        The context entries the write form's template reads.
-    """
-    with_errors = {
-        group
-        for group, names in FieldGroups.GROUPS.items()
-        if any(name in form.errors for name in names)
-    }
-    *contributor_sets, identifier_set = inlines
-    # The identifier set fills a tab whose label already names it, so it draws no heading.
-    identifier_set.is_whole_page = True
-    dates_with_errors = {
-        slot
-        for slot, _label in DATE_SLOTS
-        if date_field_name(slot) in form.errors
-        or date_field_name(slot, end=True) in form.errors
-    }
-    roles_held = {
-        formset.prefix.removeprefix("contributors-")
-        for formset in contributor_sets
-        if any(row.instance.pk or row.errors for row in formset.forms)
-    }
-    return {
-        "type_groups_json": TYPE_GROUPS_JSON,
-        "forced_groups_json": json.dumps(sorted(forced_groups | with_errors)),
-        "type_dates_json": TYPE_DATES_JSON,
-        "forced_dates_json": json.dumps(
-            sorted(form.date_slots_holding_values() | dates_with_errors)
-        ),
-        "type_roles_json": TYPE_ROLES_JSON,
-        "forced_roles_json": json.dumps(sorted(roles_held)),
-        "contributor_sets": contributor_sets,
-        "identifier_set": identifier_set,
-        "problems": form_problems(form, inlines),
-    }
-
-
-def form_problems(form, inlines):
-    """Collect every error on the page, in page order, each with the id of the field to fix.
-
-    Drawn as one summary above the form, since an error may sit in a tab the
-    person is not looking at.
-
-    Args:
-        form: The bound ``ItemForm``.
-        inlines: The contributor sets followed by the identifier set.
-
-    Returns:
-        A list of ``{"message", "target"}`` dicts; ``target`` is empty for an
-        error that belongs to no field.
-    """
-    problems = []
-    for message in form.non_field_errors():
-        problems.append({"message": message, "target": ""})
-    for bound in form:
-        label = bound.label
-        if bound.name.startswith("date_") and bound.name.endswith("_end"):
-            label = form[bound.name.removesuffix("_end")].label
-        # A widget in parts, such as a partial date, gives its first part the id.
-        target = bound.auto_id
-        if isinstance(bound.field.widget, MultiWidget):
-            target = f"{target}_0"
-        for message in bound.errors:
-            problems.append({"message": f"{label}: {message}", "target": target})
-    for formset in inlines:
-        for message in formset.non_form_errors():
-            problems.append({"message": message, "target": ""})
-        for row in formset.forms:
-            if not row.errors:
-                continue
-            first = next(iter(row.visible_fields()), None)
-            target = first.auto_id if first else ""
-            for message in row.non_field_errors():
-                problems.append(
-                    {"message": f"{formset.title}: {message}", "target": target}
-                )
-            for bound in row:
-                for message in bound.errors:
-                    problems.append(
-                        {
-                            "message": f"{formset.title}, {bound.label}: {message}",
-                            "target": bound.auto_id,
-                        }
-                    )
-    return problems
-
-
-def contributor_datalist_context():
-    """Build the stored-name suggestions a contributor row's input reads via ``list=``.
-
-    Returns:
-        The datalist id and the family names to offer.
-    """
-    return {
-        "contributor_names_datalist_id": CONTRIBUTOR_NAMES_DATALIST_ID,
-        "contributor_names": stored_contributor_names(),
-    }
-
-
 class CatalogueListMixin:
     """The card-list configuration ``ItemListView`` and ``ContributorDetailView`` share.
 
@@ -249,6 +144,7 @@ class CatalogueListMixin:
 
     model = Item
     page_title = CATALOGUE_TITLE
+    breadcrumbs = [{"text": CATALOGUE_TITLE}]
     # The reference component in a card, so a project's own pages show a reference the same way.
     list_item_template = "literature/ui/item_list_item.html"
 
@@ -273,14 +169,22 @@ class CatalogueListMixin:
             "verbose_name_plural": CATALOGUE_NAME_PLURAL,
         }
 
+    def get_context_data(self, **kwargs):
+        """Add how many references match, across every page."""
+        context = super().get_context_data(**kwargs)
+        paginator = context.get("paginator")
+        context["result_count"] = (
+            paginator.count if paginator else len(context["object_list"])
+        )
+        return context
+
 
 class ItemListView(CatalogueListMixin, MVPListView):
     """The catalogue list (FS-006, #55)."""
 
     filterset_class = ItemFilterSet
-    toolbar_filters = ["q"]
-    # The filters are a drawer at every width, never a column beside the list.
-    filter_panel_attrs = {"position": "end", "breakpoint": False}
+    # The search and filters are the toolbar the filter form's layout draws.
+    template_name = "literature/ui/item_list_page.html"
 
     empty_state_heading = _("Nothing in the catalogue yet")
     empty_state_message = _("References imported or created will appear here.")
@@ -305,21 +209,20 @@ class ItemTableView(MVPTableView):
 
     model = Item
     table_class = ItemTable
+    breadcrumbs = [{"text": CATALOGUE_TITLE}]
 
     # 24 matches the card list; with no page size the table renders every row.
     paginate_by = 24
 
     page_title = CATALOGUE_TITLE
 
-    # Adds Import to the toolbar row, before the Filters button.
+    # The same toolbar as the card list, with Import beside it.
     template_name = "literature/ui/item_table_page.html"
-    toolbar_filters = ["q", "type", "issued_year", "language"]
     directory: list[str] = ["create", "import"]
     show_create_action = HasPermission(ADD_PERMISSION)
     show_import_action = HasPermission(ADD_PERMISSION)
     crud_views = CRUD_VIEWS
     filterset_class = ItemTableFilterSet
-    filter_panel_attrs = {"position": "end", "breakpoint": False}
 
     # No order_by: MVPTableViewMixin raises ImproperlyConfigured if it finds one.
 
@@ -357,23 +260,6 @@ class ItemTableView(MVPTableView):
             "verbose_name_plural": CATALOGUE_NAME_PLURAL,
         }
 
-    def get_context_data(self, **kwargs):
-        """Leave out empty choices and the hidden fields a filter panel would count."""
-        context = super().get_context_data(**kwargs)
-        # A choice with no stored values (Language, say) offers nothing to pick. A panel
-        # holding only the hidden field would add a Filters button that opens nothing.
-        if "toolbar_fields" in context:
-            context["toolbar_fields"] = [
-                f
-                for f in context["toolbar_fields"]
-                if f["kind"] not in ("choice", "multichoice") or f["choices"]
-            ]
-        if "panel_fields" in context:
-            context["panel_fields"] = [
-                f for f in context["panel_fields"] if not f.is_hidden
-            ]
-        return context
-
     def get_active_filters(self, filterset):
         """Leave the hidden ``sort`` field, the table's own ordering, out of the count."""
         active = super().get_active_filters(filterset)
@@ -381,37 +267,165 @@ class ItemTableView(MVPTableView):
         return active
 
 
-class ItemCreateView(PermissionRequiredMixin, MVPCreateView):
+class AddOrChangePermissionMixin(PermissionRequiredMixin):
+    """Admit anyone who may add a reference or change one, and no one else."""
+
+    def has_permission(self):
+        """Return whether the user holds the add or the change permission."""
+        user = self.request.user
+        return user.has_perm(ADD_PERMISSION) or user.has_perm(CHANGE_PERMISSION)
+
+
+class EditorMixin:
+    """The page where a reference is entered or corrected, whole, on one page.
+
+    The page keeps the reference in one value and posts it back as one value: as JSON
+    with ``{"state": {...}}``. The form field ``state`` is read too, for a script or a
+    test that posts a form; the page's own form has no such field. Nothing is written
+    unless every part is valid.
+    """
+
+    template_name = "literature/ui/item_form.html"
+    page_width = PageWidth.WIDE
+    list_view_title = CATALOGUE_TITLE
+    show_list_action = True
+    crud_views = CRUD_VIEWS
+
+    #: Show the line of help under each field. Off for a team that knows the fields
+    #: well.
+    show_help_text = True
+
+    #: Where the live citation sits: ``"footer"`` (a bar along the foot of the page) or
+    #: ``"rail"`` (a column beside the form).
+    preview_position = "footer"
+
+    #: django-mvp leaves a margin under the page, which would hold the footer bar off
+    #: the bottom of the window once the page is scrolled to its end.
+    page_class = "!mb-0"
+
+    #: What a problem-laden post sent back, set only while that page is drawn.
+    posted_state: dict | None = None
+    posted_errors: dict | None = None
+
+    def editor_context(self, state, item=None):
+        """Return the context the editor page reads.
+
+        Args:
+            state: The state the page opens with.
+            item: The reference being corrected, or ``None`` when adding one.
+
+        Returns:
+            The context entries, except the ones that differ between adding and editing.
+        """
+        item_labels = dict(ItemType.choices)
+        return {
+            "item": item,
+            "editor_state": state,
+            "editor_errors": self.posted_errors or {},
+            "editor_config": EditorConfig.build(),
+            "show_help_text": self.show_help_text,
+            "preview_position": self.preview_position,
+            "common_types": [
+                {
+                    "value": value,
+                    "label": str(item_labels[value]),
+                    "icon": kinds.icon(value),
+                    "variant": kinds.variant(value),
+                }
+                for value in COMMON_TYPES
+            ],
+            "styles": STYLES,
+            "style": CitationPreferences.style_for(self.request.user),
+            "name_suggestions_url": reverse("literature:item-name-suggestions"),
+            "preview_url": reverse("literature:item-citation-draft"),
+        }
+
+    def submit(self, item=None):
+        """Check what was posted and save it, or say what is wrong.
+
+        Args:
+            item: The reference being corrected, or ``None`` when adding one.
+
+        Returns:
+            The response to send: JSON for a post of JSON, a redirect to the saved
+            reference for a form post. ``None`` when a form post has problems; the
+            page is drawn again with them, and everything typed, in
+            ``posted_state`` and ``posted_errors``.
+        """
+        sends_json = self.request.content_type == "application/json"
+        if sends_json:
+            try:
+                payload = json.loads(self.request.body or "{}")
+            except (ValueError, RecursionError):
+                payload = {}
+            state = EditorState.from_value(
+                payload.get("state") if isinstance(payload, dict) else None
+            )
+        else:
+            state = EditorState.from_post(self.request.POST.get("state", ""))
+        errors = EditorState.validate(state)
+        saved = None
+        if not errors:
+            try:
+                saved = EditorState.save(state, item)
+            except ValidationError as error:
+                errors = {"": " ".join(error.messages)}
+        if errors:
+            if sends_json:
+                return JsonResponse({"ok": False, "errors": errors}, status=400)
+            self.posted_state, self.posted_errors = state, errors
+            return None
+        messages.success(
+            self.request,
+            _("Saved.") if item else _("Added to the catalogue."),
+        )
+        if sends_json:
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "pk": saved.pk,
+                    "url": saved.get_absolute_url(),
+                    "title": saved.title,
+                }
+            )
+        return redirect(saved.get_absolute_url())
+
+
+class ItemCreateView(PermissionRequiredMixin, EditorMixin, MVPFormView):
     """Enter a reference by hand (FS-008, #74).
 
-    The reference's contributors and identifiers are created in the same
-    transaction as the reference itself through ``inlines``.
+    ``?type=<value>`` starts the page with that type chosen and one empty author row;
+    without it the page starts with the tiles for choosing a type.
     """
 
     model = Item
-    form_class = ItemForm
-    template_name = "literature/ui/item_form.html"
-    inlines = ITEM_INLINES
+    form_class = forms.Form
     permission_required = ADD_PERMISSION
-
-    # No success_url: a saved reference lands on Item.get_absolute_url().
-    show_list_action = True
-    show_detail_action = True
-    crud_views = CRUD_VIEWS
-
-    # Otherwise the breadcrumb falls back to the model's verbose_name_plural ("Items").
-    list_view_title = CATALOGUE_TITLE
-
     page_title = _("Add a reference")
-    success_message = _("%(verbose_name)s added to the catalogue.")
 
     def get_context_data(self, **kwargs):
-        """Add the field-group and contributor-datalist context the write form needs."""
+        """Add the editor's state, errors and configuration."""
         context = super().get_context_data(**kwargs)
-        context.update(field_group_context(context["form"], context["inlines"]))
-        context.update(contributor_datalist_context())
+        item_type = self.request.GET.get("type", "")
+        if item_type not in ItemType.values:
+            item_type = ""
+        state = self.posted_state
+        if state is None:
+            state = EditorState.empty(item_type)
+            if item_type:
+                state["contributors"] = [
+                    EditorState.blank_contributor(FieldLabels.roles_for(item_type)[0])
+                ]
+        context.update(self.editor_context(state))
+        context["mode"] = "edit" if (item_type or self.posted_state) else "start"
         context["cancel_url"] = reverse("literature:item-list")
+        context["delete_url"] = ""
+        context["page_title"] = self.page_title
         return context
+
+    def post(self, request, *args, **kwargs):
+        """Save the posted reference, or draw the page again with what is wrong."""
+        return self.submit() or self.render_to_response(self.get_context_data())
 
 
 #: The session keys carrying a staged file's identity from preview to confirm. They
@@ -422,6 +436,18 @@ IMPORT_FORMAT_SESSION_KEY = "literature_import_format"
 #: Which preview a confirmation is confirming; previewing again supersedes it. Unlike
 #: the token this is safe to render, as alone it authorises nothing.
 IMPORT_PREVIEW_SESSION_KEY = "literature_import_preview"
+
+#: Where each reference manager keeps its export, so the start page can say how to get
+#: a file.
+EXPORT_HELP = [
+    (_("Zotero"), _("File → Export Library…, then BibTeX or RIS")),
+    (_("Mendeley"), _("Select references → File → Export…, then BibTeX")),
+    (_("EndNote"), _("File → Export…, Output style: RefMan (RIS)")),
+    (
+        _("Google Scholar"),
+        _("Settings → Bibliography manager → Show links to import into BibTeX"),
+    ),
+]
 
 
 class ItemImportView(PermissionRequiredMixin, MVPFormView):
@@ -434,12 +460,28 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
 
     model = Item
     form_class = ImportForm
-    template_name = "literature/ui/import_form.html"
+    template_name = "literature/ui/import_start.html"
     permission_required = ADD_PERMISSION
     list_view_title = CATALOGUE_TITLE
     show_list_action = True
     crud_views = CRUD_VIEWS
     page_title = _("Import references")
+
+    def get_context_data(self, **kwargs):
+        """Add the formats."""
+        context = super().get_context_data(**kwargs)
+        formats = list(context["form"].fields["format"].choices)
+        context["formats"] = formats
+        context["export_help"] = EXPORT_HELP
+        available = {choice[0] for choice in formats}
+        context["format_extensions"] = json.dumps(
+            {
+                extension: name
+                for extension, name in FORMAT_EXTENSIONS.items()
+                if name in available
+            }
+        )
+        return context
 
     def dispatch(self, request, *args, **kwargs):
         """Sweep abandoned stagings before every entry to this view."""
@@ -475,11 +517,11 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
         if form.cleaned_data["skip_preview"]:
             # Otherwise an earlier preview would stay confirmable.
             self.discard_staging()
-            result = format_class().import_file(form.cleaned_data["file"])
+            upload = form.cleaned_data["file"]
+            result = format_class().import_file(upload)
+            upload.seek(0)
             context = self.get_context_data(form=form)
-            report = ImportReport(result)
-            context["report"] = report
-            context["table"] = ImportReportTable(report.rows)
+            context["report"] = ImportReport(result, read_entries(format_class, upload))
             # Rendered directly, not redirected to, so the reader sees the report.
             return render(self.request, "literature/ui/import_report.html", context)
 
@@ -494,11 +536,13 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
 
 
 class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
-    """Rebuild the preview from the staged file on every GET (FS-011, #103).
+    """Rebuild the preview from the staged file on every GET (FS-011, #103, #221).
 
     A dry run, not a stored result: reloading re-reads the staged file and
-    changes nothing. ``form_class`` is set only because ``MVPFormView`` wants
-    one; the confirm control's hidden field is built from the session.
+    changes nothing. Each entry is shown as the reference it describes, and one the
+    catalogue already holds is flagged. ``form_class`` is set only because
+    ``MVPFormView`` wants one; the confirm control's hidden field is built from the
+    session.
     """
 
     model = Item
@@ -508,10 +552,8 @@ class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
     list_view_title = CATALOGUE_TITLE
     show_list_action = True
     crud_views = CRUD_VIEWS
-    page_title = _("Preview import")
-    page_subtitle = _(
-        "What importing this file would do. Nothing has been imported yet."
-    )
+    page_title = _("Review import")
+    page_subtitle = ""
     # Read-only: a POST would otherwise fail on the missing success address with a server error.
     http_method_names = ["get", "head", "options"]
 
@@ -528,25 +570,15 @@ class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
             context["nothing_staged"] = True
             return self.render_to_response(context)
 
+        format_class = get_format(format_name)
         with handle:
-            result = get_format(format_name)().import_file(handle, dry_run=True)
+            result = format_class().import_file(handle, dry_run=True)
+            handle.seek(0)
+            entries = read_entries(format_class, handle)
 
-        report = ImportReport(result)
+        report = ImportReport(result, entries, flag_duplicates=True)
         context["report"] = report
-        # The outcome filter narrows rows client-side, so each carries its outcome as an Alpine expression.
-        context["table"] = ImportReportTable(
-            report.rows,
-            row_attrs={
-                "x-show": lambda record: (
-                    f"outcome === 'all' || outcome === '{record.outcome.value}'"
-                )
-            },
-        )
-        # The tone is the outcome badge's own, so the control and the badge match.
-        context["outcome_choices"] = [
-            (outcome.value, outcome.label, OutcomeColumn.VARIANTS[outcome])
-            for outcome in Outcome
-        ]
+        context["flagged_positions"] = [str(at) for at in report.flagged_positions]
         preview_id = request.session.get(IMPORT_PREVIEW_SESSION_KEY)
         context["confirm_form"] = ConfirmImportForm(initial={"preview": preview_id})
         return self.render_to_response(context)
@@ -615,56 +647,80 @@ class ItemImportConfirmView(PermissionRequiredMixin, View):
             )
             return redirect("literature:item-list")
 
+        # What the preview flagged and the person left ticked: not imported.
+        left_out = form.cleaned_data.get("skip", set())
+        format_class = leaving_out(
+            get_format(format_name),
+            left_out,
+            _("Skipped: already in the catalogue."),
+        )
         with handle:
-            result = get_format(format_name)().import_file(handle)
+            result = format_class().import_file(handle)
         staging.discard(token)
 
         report = ImportReport(result)
-        messages.success(
-            request,
-            _("%(created)d created, %(skipped)d skipped, %(failed)d failed.")
-            % {
-                "created": report.created,
-                "skipped": report.skipped,
-                "failed": report.failed,
-            },
-        )
+        skipped_as_held = len([e for e in result if e.index in left_out])
+        parts = [
+            ngettext(
+                "%(count)d reference added",
+                "%(count)d references added",
+                report.created,
+            )
+            % {"count": report.created}
+        ]
+        if skipped_as_held:
+            parts.append(
+                _("%(count)d skipped as possible duplicates")
+                % {"count": skipped_as_held}
+            )
+        if report.failed:
+            parts.append(_("%(count)d couldn't be read") % {"count": report.failed})
+        messages.success(request, ", ".join(parts) + ".")
         return redirect("literature:item-list")
 
 
-class ItemUpdateView(PermissionRequiredMixin, MVPUpdateView):
-    """Correct a reference that is wrong (FS-008, #74).
-
-    The reference's contributors and identifiers are saved in the same
-    transaction as the reference itself through ``inlines``.
-    """
+class ItemUpdateView(PermissionRequiredMixin, EditorMixin, MVPDetailView):
+    """Correct a reference that is wrong (FS-008, #74)."""
 
     model = Item
-    form_class = ItemForm
-    template_name = "literature/ui/item_form.html"
-    inlines = ITEM_INLINES
     permission_required = CHANGE_PERMISSION
-
-    show_list_action = True
     show_detail_action = True
-    crud_views = CRUD_VIEWS
-
     page_title = _("Edit reference")
-    success_message = _("%(verbose_name)s updated.")
+
+    def get_page_title(self):
+        """Title the page by what it does, not by the reference."""
+        return self.page_title
+
+    def get_queryset(self):
+        """Prefetch the related rows the state reads."""
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related("item_names__name", "item_dates", "item_identifiers")
+        )
 
     def get_context_data(self, **kwargs):
-        """Add the same context as create, plus this page's forced-visible groups."""
+        """Add the editor's state, errors and configuration."""
         context = super().get_context_data(**kwargs)
-        context.update(
-            field_group_context(
-                context["form"],
-                context["inlines"],
-                FieldGroups.groups_holding_values(self.object),
-            )
-        )
-        context.update(contributor_datalist_context())
+        state = self.posted_state or EditorState.from_item(self.object)
+        context.update(self.editor_context(state, self.object))
+        context["mode"] = "edit"
         context["cancel_url"] = self.object.get_absolute_url()
+        context["delete_url"] = (
+            reverse("literature:item-delete", kwargs={"pk": self.object.pk})
+            if self.request.user.has_perm(DELETE_PERMISSION)
+            else ""
+        )
+        context["page_title"] = self.page_title
         return context
+
+    def post(self, request, *args, **kwargs):
+        """Save the posted reference, or draw the page again with what is wrong."""
+        self.object = self.get_object()
+        response = self.submit(self.object)
+        return response or self.render_to_response(
+            self.get_context_data(object=self.object)
+        )
 
 
 class ItemDetailView(MVPDetailView):
@@ -698,41 +754,223 @@ class ItemDetailView(MVPDetailView):
         return self.object.title or self.object.citation_key
 
     def get_context_data(self, **kwargs):
-        """Add field sections, grouped contributors and linkable identifiers."""
+        """Add the page's worked-out parts and the citation the bar opens with."""
         context = super().get_context_data(**kwargs)
         item = self.object
-        context["field_sections"] = field_sections(item)
+        user = self.request.user
+        context["reference"] = ReferencePage(item)
         context["year"] = item.year
-        from literature.ui import kinds
-
         context["type_variant"] = kinds.variant(item.type)
         context["type_icon"] = kinds.icon(item.type)
+        context["can_edit"] = user.has_perm(CHANGE_PERMISSION)
+        context["can_delete"] = user.has_perm(DELETE_PERMISSION)
+        style = CitationPreferences.style_for(self.request.user)
+        context["style"] = style
+        context["styles"] = STYLES
+        context["citation"] = CitationFormatter().format(
+            to_csl_json(item), style, get_language()
+        )
+        context["citation_url"] = reverse("literature:item-citation", args=[item.pk])
+        context["style_url"] = reverse("literature:citation-style")
+        return context
 
-        groups = contributor_groups(item)
-        context["byline"] = groups[0] if groups else None
-        context["other_contributors"] = groups[1:]
 
-        numbering = []
-        if item.volume:
-            numbering.append(_("vol. %(volume)s") % {"volume": item.volume})
-        if item.issue:
-            numbering.append(_("no. %(issue)s") % {"issue": item.issue})
-        if item.page:
-            numbering.append(_("pp. %(page)s") % {"page": item.page})
-        context["numbering"] = ", ".join(str(part) for part in numbering)
-        context["publisher"] = ", ".join(
-            value for value in (item.publisher, item.publisher_place) if value
+class CitationAnswerView(View):
+    """A view that answers one reference, formatted in one style, as JSON."""
+
+    def answer(self, csl, style):
+        """Format *csl* in *style* and build the JSON answer.
+
+        Args:
+            csl: One reference as CSL JSON.
+            style: One of the seven style identifiers.
+
+        Returns:
+            The citation as JSON: the style, the entry as markup and as text, the
+            in-text form in both, and whether the style could draw the reference.
+        """
+        citation = CitationFormatter().format(csl, style, get_language())
+        return JsonResponse(
+            {
+                "style": style,
+                "html": citation.html if citation else "",
+                "text": citation.text if citation else "",
+                "in_text": citation.in_text if citation else None,
+                "in_text_html": citation.in_text_html if citation else None,
+                "drawn": citation is not None,
+            }
         )
 
-        # Decided here against a scheme allowlist: a template can only test that a value
-        # looks like a URL, and ``javascript://x`` passes.
-        identifiers = list(item.item_identifiers.all())
-        for identifier in identifiers:
-            identifier.href = web_url(identifier.value)
-            if identifier.href is None and identifier.type == "DOI":
-                identifier.href = doi_url(identifier.value)
-        context["identifiers"] = identifiers
-        return context
+
+class ItemCitationView(CitationAnswerView):
+    """Answer one stored reference, formatted in one of the seven styles, as JSON."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        """Return the citation of reference *pk* in the style named by ``?style=``.
+
+        Args:
+            request: The request; ``style`` is one of the seven identifiers.
+            pk: The reference's primary key.
+
+        Returns:
+            The citation as JSON, 400 for any other style, or 404 for a missing
+            reference.
+        """
+        style = request.GET.get("style")
+        if style not in dict(STYLES):
+            return HttpResponseBadRequest()
+        item = get_object_or_404(Item, pk=pk)
+        return self.answer(to_csl_json(item), style)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ItemCitationDraftView(AddOrChangePermissionMixin, CitationAnswerView):
+    """Answer a reference that is not saved yet, as the editor holds it, as JSON."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        """Return the citation of the CSL JSON record in the request's body.
+
+        Nothing is saved.
+
+        Args:
+            request: The request; its JSON body is ``{"style": ..., "csl": {...}}``.
+
+        Returns:
+            The citation as JSON in the shape ``ItemCitationView`` answers, or 400 for
+            a body that is not JSON, a style outside the seven or a record that is not
+            an object.
+        """
+        try:
+            payload = json.loads(request.body or "{}")
+        except (ValueError, RecursionError):
+            return HttpResponseBadRequest()
+        if not isinstance(payload, dict):
+            return HttpResponseBadRequest()
+        style = payload.get("style")
+        csl = payload.get("csl")
+        if style not in dict(STYLES) or not isinstance(csl, dict):
+            return HttpResponseBadRequest()
+        return self.answer(csl, style)
+
+
+class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):
+    """Answer the spellings of stored names that start with what is being typed."""
+
+    http_method_names = ["get"]
+
+    #: The most spellings one answer holds.
+    LIMIT = 10
+
+    #: The fewest characters worth a lookup.
+    MIN_CHARACTERS = 2
+
+    def get(self, request):
+        """Return up to ten spellings for the text in ``?q=``.
+
+        A suggestion is spelling only, "Family, Given" or an organisation's name, never
+        the id of a stored record: choosing one fills the row with text and links the
+        reference to nothing.
+
+        Args:
+            request: The request.
+
+        Returns:
+            ``{"names": [...]}``, ordered, each spelling once.
+        """
+        text = request.GET.get("q", "")[:SEARCH_TEXT_LIMIT].strip()
+        return JsonResponse({"names": self.spellings(text)})
+
+    def spellings(self, text):
+        """Return the distinct spellings of names starting with *text*.
+
+        Args:
+            text: What has been typed, stripped.
+
+        Returns:
+            The spellings in order, at most :attr:`LIMIT`; none until *text* holds
+            :attr:`MIN_CHARACTERS` characters, so one letter never sorts the table.
+        """
+        if len(text) < self.MIN_CHARACTERS:
+            return []
+        family_and_given = Case(
+            When(~Q(given=""), then=Concat("family", Value(", "), "given")),
+            default=F("family"),
+            output_field=CharField(),
+        )
+        spelling = Case(
+            When(~Q(family=""), then=family_and_given),
+            default=F("literal"),
+            output_field=CharField(),
+        )
+        return list(
+            Name.objects.filter(
+                Q(family__istartswith=text) | Q(literal__istartswith=text)
+            )
+            .annotate(spelling=spelling)
+            .order_by("spelling")
+            .values_list("spelling", flat=True)
+            .distinct()[: self.LIMIT]
+        )
+
+
+class ItemExportView(View):
+    """Serve one reference as a BibTeX, RIS or CSL JSON file."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, kind):
+        """Return reference *pk* as a download of the given *kind*.
+
+        Anyone who can read the reference page can download it.
+
+        Args:
+            request: The request.
+            pk: The reference's primary key.
+            kind: One of the kinds ``ItemExport.kinds()`` lists.
+
+        Returns:
+            The file as an attachment named from the citation key, or 404 for a
+            kind outside the three and for a missing reference.
+        """
+        if kind not in ItemExport.kinds():
+            raise Http404("Unknown export kind.")
+        item = get_object_or_404(Item, pk=pk)
+        export = ItemExport(kind)
+        response = HttpResponse(
+            export.write(to_csl_json(item)), content_type=export.content_type
+        )
+        response["Content-Disposition"] = content_disposition_header(
+            True, export.file_name(item.citation_key)
+        )
+        return response
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class CitationStyleView(View):
+    """Store the citation style a signed-in person chose."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        """Store ``style`` for a signed-in person; do nothing for anyone else.
+
+        Args:
+            request: The request; ``style`` is one of the seven identifiers.
+
+        Returns:
+            204, or 400 for any other style. A failed save is not caught.
+        """
+        style = request.POST.get("style")
+        if style not in dict(STYLES):
+            return HttpResponseBadRequest()
+        if request.user.is_authenticated:
+            request.user.preferences.change("citation", style=style)
+            request.user.preferences.save()
+        return HttpResponse(status=204)
 
 
 class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
@@ -773,12 +1011,17 @@ class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
 
 
 class ContributorDetailView(CatalogueListMixin, MVPListView):
-    """The contributor page (FS-006, #55).
+    """The contributor page (FS-006, #55; redesigned in #219).
 
-    A contributor's page is the catalogue filtered to what they are credited on,
-    so it composes ``CatalogueListMixin``. It declares no filterset, so it has no
-    search box or filter.
+    A contributor's page is the catalogue narrowed to what one name record is
+    credited on, with the same search and filters as every list of references and a
+    sidebar saying who this is in the catalogue. Names are never merged (ADR 0017,
+    ADR 0031): records spelled exactly alike are counted in the sidebar and joined in
+    only on request, with ``?same=1``.
     """
+
+    template_name = "literature/ui/contributor_page.html"
+    filterset_class = ItemFilterSet
 
     empty_state_heading = _("Not credited on anything yet")
     empty_state_message = _(
@@ -790,16 +1033,35 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
         """Return the contributor, resolved once per request before the queryset is built."""
         return get_object_or_404(Name, pk=self.kwargs["pk"])
 
+    @cached_property
+    def same_spelling(self):
+        """Return the primary keys of the other name records spelled exactly alike."""
+        others = Name.objects.filter(spelling_q(self.contributor))
+        return list(others.exclude(pk=self.contributor.pk).values_list("pk", flat=True))
+
+    @cached_property
+    def including_same(self):
+        """Return whether the reader asked to include the records spelled alike."""
+        return self.request.GET.get("same") == "1"
+
+    @cached_property
+    def name_pks(self):
+        """Return the name records this page lists the references of."""
+        return [
+            self.contributor.pk,
+            *(self.same_spelling if self.including_same else []),
+        ]
+
     def get_queryset(self):
-        """Filter the catalogue to items crediting this contributor, deduplicated."""
+        """Filter the catalogue to items crediting these names, deduplicated."""
         # distinct(): a contributor with two roles on one item has two ItemName rows.
         return (
-            super().get_queryset().filter(item_names__name=self.contributor).distinct()
+            super().get_queryset().filter(item_names__name__in=self.name_pks).distinct()
         )
 
     def get_page_title(self):
         """Title the page with the contributor's own name, unsplit."""
-        return str(self.contributor)
+        return name_text(self.contributor) or str(self.contributor)
 
     def get_breadcrumbs(self):
         """Link back to the catalogue, then name this contributor."""
@@ -807,6 +1069,72 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
             {"text": CATALOGUE_TITLE, "href": reverse("literature:item-list")},
             {"text": self.get_page_title()},
         ]
+
+    def get_context_data(self, **kwargs):
+        """Add what the page's heading and sidebar say about this contributor."""
+        context = super().get_context_data(**kwargs)
+        pks = self.name_pks
+        scope = Item.objects.filter(item_names__name__in=pks)
+        summary = scope_summary(scope)
+        roles = dict(NameRole.choices)
+        credited_as = (
+            ItemName.objects.filter(name__in=pks)
+            .values("role")
+            .annotate(held=Count("item", distinct=True))
+            .order_by("-held", "role")
+        )
+
+        # What the card needs travels on each item, as a list draws it from the item
+        # alone.
+        page = context["object_list"]
+        role_labels = {}
+        other_roles = ItemName.objects.filter(name__in=pks, item__in=page).exclude(
+            role=NameRole.AUTHOR
+        )
+        for credit in other_roles.order_by("role"):
+            role_labels.setdefault(credit.item_id, []).append(
+                str(roles.get(credit.role, credit.role))
+            )
+        for item in page:
+            item.highlighted_name_pks = pks
+            item.highlighted_roles = role_labels.get(item.pk, [])
+
+        if self.including_same and "filter" in context:
+            context["filter"].form.helper.layout.append(Hidden("same", "1"))
+
+        picker = {"scope": "contributor", "value": self.contributor.pk}
+        picker_extra = {"same": "1"} if self.including_same else {}
+        name = name_text(self.contributor)
+        is_organisation = bool(self.contributor.literal and not self.contributor.family)
+        context.update(
+            {
+                "contributor": self.contributor,
+                "initials": "".join(
+                    part[0]
+                    for part in (self.contributor.given, self.contributor.family)
+                    if part
+                ).upper()
+                or name[:1].upper(),
+                "is_organisation": is_organisation,
+                "kind_label": _("Organisation")
+                if is_organisation
+                else _("Contributor"),
+                "summary": summary,
+                "credited_as": [
+                    {"label": roles.get(row["role"], row["role"]), "count": row["held"]}
+                    for row in credited_as
+                ],
+                "has_co_contributors": ItemName.objects.filter(item__in=scope)
+                .exclude(name__in=pks)
+                .exists(),
+                "has_journals": scope.filter(JOURNAL.q()).exists(),
+                "co_contributors_url": facet_url("people", **picker, **picker_extra),
+                "journals_url": facet_url("journal", **picker, **picker_extra),
+                "same_spelling_count": len(self.same_spelling),
+                "including_same": self.including_same,
+            }
+        )
+        return context
 
 
 class ReferenceAutocompleteView(AutocompleteModelView):

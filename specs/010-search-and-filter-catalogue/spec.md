@@ -75,19 +75,19 @@ Someone wants the chapters, or everything from 2019, or everything in German. Fi
 
 **Acceptance Scenarios**:
 
-1. **Given** a catalogue page over references carrying issued dates and languages, **When** it is opened, **Then** filters for item type, issued year and language are present.
+1. **Given** a catalogue page over references carrying issued dates and languages, **When** it is opened, **Then** a Type and a Year filter are present, and a Language filter once any reference records a language.
 2. **Given** an item type is chosen, **When** the results are shown, **Then** every result carries that type and no other type appears.
 3. **Given** two item types are chosen, **When** the results are shown, **Then** results carrying either type appear and no other type does.
-4. **Given** the issued year filter is offered, **When** its choices are read, **Then** they are the years the catalogue's issued dates fall in, newest first, each once.
-5. **Given** an issued year is chosen, **When** the results are shown, **Then** every result's issued date falls in that year, including references whose issued date is a year alone.
-6. **Given** an issued year is chosen, **When** the results are shown, **Then** references carrying no issued date at all do not appear.
+4. **Given** the type and language filters are offered, **When** their choices are read, **Then** they are the values the references on the page hold, most held first, each with how many references hold it.
+5. **Given** a year range is chosen, **When** the results are shown, **Then** every result's issued date begins in a year within the range, including references whose issued date is a year alone.
+6. **Given** a year range is chosen, **When** the results are shown, **Then** references carrying no issued date at all do not appear.
 7. **Given** a language is chosen, **When** the results are shown, **Then** every result carries that language value as stored.
 8. **Given** the language filter is offered, **When** its choices are read, **Then** they are the language values the catalogue actually holds and nothing else.
-9. **Given** an item type and an issued year are both chosen, **When** the results are shown, **Then** every result satisfies both.
+9. **Given** an item type and a year range are both chosen, **When** the results are shown, **Then** every result satisfies both.
 10. **Given** a filter and a search term are both in force, **When** the results are shown, **Then** every result satisfies both, and the page states how many matched.
 11. **Given** filters are in force, **When** the page is read, **Then** what is in force is visible on the page and can be cleared from it.
-12. **Given** a filter value that matches no reference, such as a year no reference was issued in, **When** it is applied, **Then** the page reports that nothing matched and does not raise an error. **Given** a value a filter cannot accept at all, such as a year that is not a number, **When** the address carries it, **Then** that filter is ignored, every other filter and the search still apply, and the page does not raise an error.
-13. **Given** a catalogue in which no reference records a language, **When** the table is opened, **Then** its toolbar offers no language filter, and the same holds for the issued year when no reference carries an issued date.
+12. **Given** a filter value that matches no reference, such as a year no reference was issued in, **When** it is applied, **Then** the page reports that nothing matched and does not raise an error. **Given** a value a filter cannot accept at all, such as a year that is not a number or outside 1 to 9999, **When** the address carries it, **Then** that filter is ignored, every other filter and the search still apply, and the page does not raise an error.
+13. **Given** a catalogue in which no reference records a language, **When** the table is opened, **Then** its toolbar offers no language filter, and the same holds for the type filter when it holds no reference.
 
 ---
 
@@ -120,7 +120,7 @@ A project that routes its catalogue at the card list rather than the table gets 
 
 **Acceptance Scenarios**:
 
-1. **Given** the catalogue routed at the card list, **When** the page is opened, **Then** a search box is present, and a Filters button opens the same three filters in a drawer at every screen width.
+1. **Given** the catalogue routed at the card list, **When** the page is opened, **Then** a search box is present with the same Type, Year and Language dropdowns as the table.
 2. **Given** the same search term applied to both presentations, **When** the results are compared, **Then** they contain the same references.
 3. **Given** the same filters applied to both presentations, **When** the results are compared, **Then** they contain the same references.
 4. **Given** a search or filter on the card list spanning several pages, **When** the reader moves to another page, **Then** it survives.
@@ -173,10 +173,10 @@ The demo project serves a catalogue big enough and varied enough to search and f
 
 **Filters**
 
-- **FR-009**: The catalogue MUST offer filters for item type, issued year and language. On the table they MUST sit in the toolbar beside the search box. On the card list they MUST sit in a panel opened from the toolbar, which opens as a drawer at every screen width rather than sitting beside the list.
-- **FR-010**: The item type filter MUST offer the human-readable, translatable label of each type and MUST narrow on the stored type value.
-- **FR-011**: The issued year filter MUST offer the years the catalogue's issued dates fall in, newest first, each once. It MUST also accept a year none of them falls in, which narrows to nothing.
-- **FR-012**: The issued year filter MUST narrow to references whose `issued` date falls in the chosen year, including dates stored as a year alone and ranges beginning in that year, and MUST exclude references carrying no issued date.
+- **FR-009**: The catalogue MUST offer a type filter, a year range and a language filter, each behind a toolbar dropdown beside a joined search box and its button, on the table and on the card list alike.
+- **FR-010**: The item type filter MUST be a tick list of the types the references on the page hold, each with the human-readable, translatable label and its count, and MUST narrow on the stored type value. Ticking several widens to any of them.
+- **FR-011**: The year filter MUST be one joined From and To row, each end a year from 1 to 9999. A range none of the references falls in narrows to nothing.
+- **FR-012**: The year filter MUST narrow to references whose `issued` date begins in a year within the range, including dates stored as a year alone and ranges beginning in that year, and MUST exclude references carrying no issued date.
 - **FR-013**: The language filter MUST offer the distinct language values the catalogue holds, as stored, and MUST NOT offer a value no reference carries. When the catalogue holds no value for a filter whose choices come from it, the table's toolbar MUST leave that filter out.
 - **FR-014**: Choosing more than one value within a filter MUST widen the result to references matching any of them.
 - **FR-015**: Filters MUST combine with each other and with the search so that a result satisfies all of them.
@@ -195,7 +195,7 @@ The demo project serves a catalogue big enough and varied enough to search and f
 
 - **FR-023**: What is searchable and what is filterable MUST be defined once and used by both the table and the card list.
 - **FR-024**: The card list MUST offer the same search and the same filters as the table, narrowing to the same references.
-- **FR-025**: The contributor page MUST be unchanged, offering neither search nor filters.
+- **FR-025**: The contributor, journal and publisher pages MUST carry the same filter toolbar as the catalogue, narrowing the references the page lists, with the type and language choices drawn from the values that page holds.
 
 **Staying fast as the catalogue grows**
 
@@ -224,7 +224,7 @@ No new entity and no changed field. The search and the filters read what the sto
 ### Measurable Outcomes
 
 - **SC-001**: A reader who remembers a fragment of a title, a contributor's surname, or a citation key reaches that reference from a catalogue of thousands in one action.
-- **SC-002**: A reader can narrow the catalogue to a single item type, a single issued year, or a single language, and to any combination of them together with a search, including a search for a contributor's name.
+- **SC-002**: A reader can narrow the catalogue to one or several item types, to a range of issued years, or to one or several languages, and to any combination of them together with a search, including a search for a contributor's name.
 - **SC-003**: A search, a filter and a sort applied together all remain in force after moving to another page of the results.
 - **SC-004**: A catalogue narrowed by search and filters can be bookmarked and reopened to the same result.
 - **SC-005**: The card list returns the same references for the same search and the same filters as the table does.

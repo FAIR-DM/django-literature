@@ -45,7 +45,7 @@ Someone has a project with references already in it — imported from a BibTeX o
 
 **Acceptance Scenarios**:
 
-1. **Given** a project with the core and the interface installed and the URLs included, **When** a reader opens the catalogue page, **Then** the references are listed, most recently added first, each showing its title, item type, authors (or editors when it has no authors), issued year, DOI where it has one, the start of its abstract and its citation key.
+1. **Given** a project with the core and the interface installed and the URLs included, **When** a reader opens the catalogue page, **Then** the references are listed, most recently added first, each as a reference card showing its year, its item type, its citation key, its title, its authors (or editors when it has no authors), where it appeared, the first two lines of its abstract and its DOI where it has one, and the whole card opens the reference.
 2. **Given** a catalogue holding more references than fit on one page, **When** the reader opens the catalogue, **Then** one page of results is rendered with a statement of where in the catalogue they are and a way to move through the rest.
 3. **Given** a catalogue holding no references, **When** the reader opens the catalogue, **Then** the page renders and states that there is nothing stored.
 4. **Given** a listed reference, **When** the reader follows it, **Then** they arrive at that reference's own page.
@@ -54,7 +54,7 @@ Someone has a project with references already in it — imported from a BibTeX o
 
 ### User Story 2 - Read one reference in full (Priority: P2)
 
-A reader has found a reference in the list and wants everything the catalogue holds about it. The reference's page shows its whole record: every scalar field the item actually carries under a readable label, its contributors grouped by role and in the order stored, its dates by slot at the precision they were stored with, and its typed identifiers. Fields the item does not carry are absent rather than shown empty, so a journal article does not display a shelf of blank map and legal-case fields.
+A reader has found a reference in the list and wants everything the catalogue holds about it, and to cite it, read it and get it into their own reference manager. The page opens on a title block: the type and year, the title in a serif face, every author linked (the first eight, then "and N more"), the other roles under them, and where it appeared on one line, with the journal and the publisher linked. Beside it, level with the title and sticking as the page scrolls, sit "Find it" (the identifiers, each linked and with a copy button, and the citation key, with "Read online" as its main button), "Export", and Edit, Copy link and Delete as a row of small buttons; on a phone those buttons are a row under the title. Below the title come the abstract, folded after about fifteen lines, the keywords as tags, a timeline of the dates it holds in plain words, the rest of the record under plain headings, and lists of more by the same authors and of what else appeared in the same journal. An editor is also told what a reference of this type usually holds and this one lacks, each opening the editor on that field. Fields the item does not carry are absent rather than shown empty, so a journal article does not display a shelf of blank map and legal-case fields.
 
 **Why this priority**: It is the half of the request that browsing exists for — the list identifies a reference, this page answers what is known about it. It builds on US1 but is testable and valuable on its own.
 
@@ -62,12 +62,16 @@ A reader has found a reference in the list and wants everything the catalogue ho
 
 **Acceptance Scenarios**:
 
-1. **Given** a stored reference, **When** a reader opens its page, **Then** every scalar field the item carries is shown under a readable label, and no field it does not carry appears.
-2. **Given** a reference with contributors in several roles, **When** the reader opens its page, **Then** the contributors appear grouped by role and in the position order stored within each role.
-3. **Given** a reference carrying a year-only date and one carrying a date range, **When** the reader opens each page, **Then** each date is shown at the precision stored, and a range is shown as a range.
-4. **Given** a reference carrying identifiers, **When** the reader opens its page, **Then** each identifier is shown with its type, and one addressing a resolvable location, or a bare DOI, is followable.
-5. **Given** a reference that does not exist, **When** a reader requests its page, **Then** the response is a not-found, not an error.
-6. **Given** a reference with no contributors, no dates and no identifiers, **When** the reader opens its page, **Then** the page renders without those sections rather than failing.
+1. **Given** a stored reference, **When** a reader opens its page, **Then** every scalar field the item carries is shown under a readable label, in the title block, under the abstract or under a heading of the details, and no field it does not carry appears.
+2. **Given** a reference with contributors in several roles, **When** the reader opens its page, **Then** the authors appear in the title block in the position order stored, and the other roles under them, each grouped by role and in the stored order.
+3. **Given** a reference with more than eight authors, **When** the reader opens its page, **Then** the first eight are named and the rest are counted ("and 33 more"), and the reader can show them all.
+4. **Given** a reference carrying a year-only date, a date range, or a date held only as text, **When** the reader opens its page, **Then** each date is said in plain words at the precision stored ("4–9 Dec 2017"), a range as a range, and the text as imported. A year of issue the title block already shows is not repeated as a timeline.
+5. **Given** a reference carrying identifiers, **When** the reader opens its page, **Then** each identifier is shown with its type and a button that copies it, and one addressing a resolvable location, or a bare DOI, PubMed id, PubMed Central id or ISBN, is followable. An identifier that is not a web address is never made a link.
+6. **Given** a reference with a link to its text, **When** the reader opens its page, **Then** "Read online" opens the DOI, or else a web address, or else the first identifier that links.
+7. **Given** a signed-in editor and a reference lacking what its type usually holds, **When** the editor opens its page, **Then** "Complete this record" lists each missing detail as a button that opens the editor on that field; a reader without permission to change references sees no such prompt and no Edit or Delete.
+8. **Given** a reference whose authors are credited on other references, **When** the reader opens its page, **Then** "More by these authors" lists those other references (matched on how the name is spelled, since names are never merged) and "Also in <journal>" lists others from the same journal, each as a reference card.
+9. **Given** a reference that does not exist, **When** a reader requests its page, **Then** the response is a not-found, not an error.
+10. **Given** a reference with no contributors, no dates and no identifiers, **When** the reader opens its page, **Then** the page renders without those parts rather than failing.
 
 ---
 
@@ -104,6 +108,8 @@ A reader looking at a reference recognises one of its authors and wants to know 
 5. **Given** a contributor stored as an unparsed or institutional name, **When** a reader opens their page, **Then** the name is shown as the store holds it.
 6. **Given** a contributor credited on nothing, **When** a reader opens their page, **Then** the page renders and states that there is nothing stored against them.
 7. **Given** a contributor that does not exist, **When** a reader requests their page, **Then** the response is a not-found, not an error.
+8. **Given** a contributor page, **When** it is opened, **Then** it is headed by the name's initials, the name and the span of years the references were issued in, and its sidebar shows the roles they are credited as, their reference types as bars, and their co-contributors and the journals they appeared in as searchable lists.
+9. **Given** other name records spelled exactly the same, **When** the page is opened, **Then** the sidebar says how many, and "Include their references" widens the list to them, while the records stay separate.
 
 ---
 
@@ -126,10 +132,31 @@ A developer building a project on the package has pages of their own that mentio
 
 ---
 
+### User Story 6 - Follow a journal or a publisher to everything it holds (Priority: P6)
+
+A reader looking at a reference wants the other references from the same journal or the same publisher. The journal and the publisher on the reference page are links. Following one opens that journal's or publisher's own page: its references as cards, with the same filter toolbar as the catalogue, and a sidebar with its abbreviations and ISSN, the types of reference it holds, its frequent contributors and the publishers (or journals) it appears with, each a searchable list. The catalogue's menu also lists every journal and every publisher on index pages, with how many references each holds. Journals and publishers are not stored: a journal is the "published in" text of an article type, a publisher is the publisher text, matched as stored ignoring case, so the same journal written two ways is two pages.
+
+**Why this priority**: It reuses everything the contributor page needs, and nothing else depends on it.
+
+**Independent Test**: Open a reference with a journal and a publisher, follow each, and confirm the page lists exactly the references that hold that text.
+
+**Acceptance Scenarios**:
+
+1. **Given** a reference with a journal and a publisher, **When** its page is opened, **Then** each is a link to its own page.
+2. **Given** the journals index, **When** it is opened, **Then** every journal is listed with how many references it holds, and a search narrows the list by name.
+3. **Given** the publishers index, **When** it is opened, **Then** every publisher is listed in the same way, and neither index links across to the other.
+4. **Given** a journal's page, **When** it is opened, **Then** it lists the references whose "published in" text is the journal's, ignoring case, as cards with the filter toolbar.
+5. **Given** a journal's page, **When** its sidebar is read, **Then** it shows the journal's abbreviations and ISSN where the references carry them, the types it holds as bars, its frequent contributors and the publishers it appears with.
+6. **Given** the catalogue's menu, **When** it is read, **Then** Journals and Publishers are entries.
+7. **Given** a journal or publisher no reference holds, **When** its page is requested, **Then** the response is a not-found, not an error.
+
+---
+
+
 ### Edge Cases
 
 - **A reference with no title.** The list entry stays recognisable by falling back to the handle the store itself falls back to, rather than rendering an empty row.
-- **A very long title, abstract, or contributor list.** The list stays readable at any single entry's size; the reference page shows the whole value rather than truncating what the catalogue holds.
+- **A very long title, abstract, or contributor list.** The list stays readable at any single entry's size; the reference page holds the whole value: a long abstract folds behind a control that reads it all, and a long author list names the first eight and counts the rest behind a control that shows them.
 - **An item type the interface has never been shown.** Every one of the catalogue's item types renders on both pages, because the page is built from the fields the item carries rather than from a per-type layout.
 - **A page number beyond the end of the catalogue.** A stated not-found rather than an unhandled error or a silent empty page.
 - **A contributor stored as an unparsed or institutional name.** Shown as the store holds it, not split into parts it does not have, on the reference page and on their own page alike.
@@ -162,7 +189,7 @@ A developer building a project on the package has pages of their own that mentio
 **The catalogue list**
 
 - **FR-012**: The app MUST offer a page listing the references in the catalogue.
-- **FR-013**: Each entry MUST be the reference component (FR-039) in a card, showing the start of the abstract where the item holds one, followed by the citation key. Where an item has no title, the entry MUST fall back to its citation key rather than rendering empty.
+- **FR-013**: Each entry MUST be a reference card, `<c-literature.item-card>`, used by every list of references: the year, a type badge, the citation key, any role other than author, the title, the names with the contributor whose page it is in bold even past the sixth, where it appeared, two lines of the abstract and a link to the DOI, with the whole card opening the reference.
 - **FR-014**: The list MUST be paginated, and MUST NOT render the whole catalogue on one page at any catalogue size.
 - **FR-015**: The list MUST use one fixed order — most recently added first, the catalogue's declared default. Offering a choice of order is out of scope.
 - **FR-016**: Each entry MUST link to that reference's own page.
@@ -172,23 +199,36 @@ A developer building a project on the package has pages of their own that mentio
 **The reference page**
 
 - **FR-019**: The app MUST offer a page for one reference, addressed by the item's primary key. A citation key MUST NOT address the page, because citation keys are not globally unique.
-- **FR-020**: The page MUST show every scalar field the item carries, each under a human-readable label.
+- **FR-020**: The page MUST show every scalar field the item carries, each under a human-readable label: the title, abstract, keywords, status, language and where it appeared in the title block and its own sections, and every other field under a heading of the details, grouped under plain headings (Publication, Other titles, Original publication, Archive and holding, Legal, Physical).
 - **FR-021**: A field the item does not carry MUST be absent from the page entirely, label included.
 - **FR-022**: The page MUST show the item's contributors grouped by role and in the position order stored within each role, showing an unparsed or institutional name as the store holds it. Each contributor's name MUST link to that contributor's own page.
-- **FR-023**: The page MUST show the item's dates by slot at the precision stored, showing a range as a range and a fallback value where the store holds one.
+- **FR-023**: The page MUST show the item's dates by slot in a timeline, in the order a work happens (submitted, online first, published, event, first published, accessed), each in plain words at the precision stored, showing a range as a range and a fallback value where the store holds one. The timeline MUST be left out unless the item holds more than one date.
 - **FR-024**: The page MUST show the item's identifiers with their type, including types the store does not recognise, and an identifier addressing a resolvable location MUST be followable. A DOI stored without its resolver MUST be followable through `https://doi.org/`.
 - **FR-025**: A request for a reference that does not exist MUST produce a not-found response.
 - **FR-026**: The page MUST render for every one of the catalogue's item types, and for an item carrying no contributors, no dates and no identifiers.
+- **FR-050**: The title block MUST name at most the first eight authors and count the rest, with a control that shows them all; the other roles MUST follow under it, and where the reference appeared MUST be one line in which the journal and the publisher link to their pages (FR-049).
+- **FR-051**: The sidebar MUST sit level with the title and stick as the page scrolls, on a wide screen. It MUST hold "Find it" (each identifier, linked where it can be, with a copy button, and the citation key), "Export" (FS-014) and Edit, Copy link and Delete as a row of small buttons. On a phone the buttons MUST be a row under the title, and the order MUST be the title, the buttons, the completion prompt, the abstract, the cards, then the rest.
+- **FR-052**: "Read online" MUST open the DOI, else a web address, else the first identifier that links, and MUST be absent when none does.
+- **FR-053**: A person who may change references MUST be shown "Complete this record" listing what a reference of its type usually holds and this one lacks, each opening the editor on that field. Nobody else MUST be shown it.
+- **FR-054**: The abstract MUST be folded after about fifteen lines with a control to read the whole of it, and the keywords MUST be tags.
+- **FR-055**: The page MUST list more references by the same authors, matched on spelling, and more from the same journal, each as a reference card (FR-013), leaving out the reference itself and, from the journal list, what the author list already holds.
+- **FR-056**: The citation bar of FS-014 MUST run along the foot of the window, and whether it is folded MUST be remembered in the browser across pages and reloads.
 
 **The contributor page**
 
 - **FR-032**: The app MUST offer a page for one contributor, addressed by the contributor record's primary key. A stored name is not unique and carries no other stable handle, so nothing else can address the page.
 - **FR-033**: The page MUST show the contributor's name as the store holds it, including an unparsed or institutional name, without splitting it into parts it does not have.
-- **FR-034**: The page MUST list the items the contributor is credited on, each entry the catalogue's entry under FR-013, linking to that reference's page.
+- **FR-034**: The page MUST list the items the contributor is credited on, each a reference card under FR-013 that also names any role the contributor held other than author, and carry the same filter toolbar as the catalogue.
 - **FR-035**: An item on which the contributor held more than one role MUST appear once.
 - **FR-036**: The list MUST be paginated and ordered exactly as the catalogue list is under FR-014, FR-015 and FR-017.
 - **FR-037**: A contributor credited on nothing MUST render the page with a stated empty result, and a request for a contributor that does not exist MUST produce a not-found.
 - **FR-038**: Two contributor records holding identical names MUST keep separate pages. The interface MUST NOT merge them or attempt to decide that two stored names are the same person.
+- **FR-044**: The contributor page MUST be headed by the name's initials (an organisation by a mark), the name and how many references over which years, and its sidebar MUST show "Credited as" with counts, the reference types as bars, and "Co-contributors" and "Published in" as searchable lists of links fed by one JSON address.
+- **FR-045**: When other name records carry exactly the same spelling, the page MUST say how many and offer "Include their references", which widens the list to them. Names are never merged.
+- **FR-046**: The app MUST offer index pages for journals and for publishers, each listing every one in the catalogue with how many references it holds, searchable by name, and each an entry in the catalogue's menu. Neither index MUST link to the other.
+- **FR-047**: The app MUST offer a page for one journal and one for one publisher, addressed by the stored text, matched ignoring case, listing its references as cards under FR-013 with the filter toolbar. A journal is the "published in" text of an article type; a publisher is the publisher text. No model is added, and the same text written two ways is two pages.
+- **FR-048**: A journal's or publisher's sidebar MUST show its abbreviations and ISSN, its reference types as bars, its frequent contributors and the publishers (or journals) it appears with, each as a searchable list.
+- **FR-049**: The journal and the publisher on a reference's page MUST link to these pages, and a page for text no reference holds MUST produce a not-found response.
 
 **Showing a reference on a project's page**
 
@@ -209,10 +249,11 @@ A developer building a project on the package has pages of their own that mentio
 ### Requirement coverage
 
 - **User Story 1** carries FR-012 through FR-018, and rests on FR-001, FR-003 and FR-008.
-- **User Story 2** carries FR-019 through FR-026, and rests on the same three.
+- **User Story 2** carries FR-019 through FR-026 and FR-050 through FR-056, and rests on the same three.
 - **User Story 3** carries FR-002 and FR-006, and is what FR-001's separation exists for.
 - **User Story 4** carries FR-032 through FR-038, and depends on FR-022 for the link that reaches it and on FR-013 for what its entries carry.
 - **User Story 5** carries FR-039 through FR-043, and FR-013 makes the catalogue's own entries use the same component.
+- **User Story 6** carries FR-046 through FR-049, and depends on FR-013 for what its entries carry.
 - **FR-004, FR-005, FR-007, FR-010 and FR-011** constrain the feature as a whole and every story's acceptance is judged against them.
 - **FR-009** is a process requirement covering the run, verified by the presence or absence of entries under *Component gaps*.
 - **FR-027 through FR-031** are boundary and documentation requirements, verified by inspection.
@@ -223,7 +264,7 @@ This feature persists nothing and adds no model. The entities it introduces are 
 
 - **UI app** (`literature.ui`): the opt-in Django app carrying the interface. Installed alongside the core, never required by it.
 - **Catalogue list**: the page listing stored items, paginated, in the store's declared default order.
-- **Reference page**: the page showing one item's whole record — its scalar fields, and its contributors, dates and identifiers.
+- **Reference page**: the page showing one item's whole record — a title block, the way to read, cite and export it, the abstract, keywords and timeline, its other fields, and the references related to it.
 - **Contributor page**: the page for one stored contributor, showing the name as held and the items they are credited on, each shown as the catalogue shows it.
 - **Reference component** (`<c-literature.item>`): one reference shown from the item alone, used by the catalogue's entries and by a project's own pages.
 

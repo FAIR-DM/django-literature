@@ -117,6 +117,8 @@ django-mvp-tables = "mvp_tables"
 django-flex-menus = "flex_menu"
 django-crispy-forms = "crispy_forms"
 django-filter = "django_filters"
+citeproc-py = "citeproc"
+django-object-preferences = "object_preferences"
 
 [tool.deptry.per_rule_ignores]
 DEP003 = ["literature"]
@@ -162,6 +164,10 @@ ui = [
     "django-tables2 (>=3.0,<4)",
     "django-filter (>=26.1,<27)",
     "django-tomselect (>=2026.6.2)",
+    # literature.ui.citations formats a reference in a citation style with it.
+    "citeproc-py (>=0.13.1,<0.14)",
+    # literature.ui.preferences registers the citation style preference with it.
+    "django-object-preferences (>=0.3.1,<0.4)",
 ]
 
 [project.urls]

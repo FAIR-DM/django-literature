@@ -31,7 +31,7 @@ Resolved from the intake session's context rather than escalated. Fuller rationa
 - Q: Which columns can the reader sort by? → A: Citation key, item type, title, container title and issued date. The authors column declares itself unsortable: it is assembled from a through-model across two roles and has no single value to order on. A column that appears sortable and then orders on something other than what it displays is worse than one that does not offer it.
 - Q: Sorting by item type — does it order by what the reader sees or by what is stored? → A: By the stored CSL type. The displayed label is translated, so ordering by it would put the catalogue in a different order in each language and could not be done in the database. This is stated in the spec rather than left as a surprise.
 - Q: What is the catalogue's order before the reader sorts it? → A: Newest first, which is what it is today. The change of presentation is not an occasion to change what the page shows first.
-- Q: The table view arrives with a search box and a filter control among its default actions. Whose are they? → A: FS-010's, which owns making a large catalogue findable (#49) and puts the search box and the filters in the table's toolbar. This feature adds no means of choosing which columns appear or in what order they sit.
+- Q: The table view arrives with a search box and filters among its default actions. Whose are they? → A: FS-010's, which owns making a large catalogue findable (#49) and puts the search box and the filters in the table's toolbar. This feature adds no means of choosing which columns appear or in what order they sit.
 - Q: What does "becomes the package default" mean for a project already running the front end? → A: The route the package already documents for the catalogue serves the table after upgrading. The card list is not removed, deprecated or hidden: it stays a public view class a project routes to instead, and the contributor page goes on using it. A project that wants what it had makes a one-line routing change.
 - Q: Does the feature change any model, add a field or ship a migration? → A: No. Every column reads something the store already holds, and the feature is presentation only.
 
@@ -169,7 +169,7 @@ Someone evaluating the package starts the demo and the catalogue they land on is
 
 **Boundaries**
 
-- **FR-024**: The table MUST NOT present any means of choosing which columns appear or in what order they sit. Its search box and filters are specified by FS-010 (`specs/010-search-and-filter-catalogue/`).
+- **FR-024**: The table MUST NOT present any means of choosing which columns appear or in what order they sit. Its search box and filters are specified by FS-010 (`specs/010-search-and-filter-catalogue/`): the same toolbar as every list of references, and applying a filter keeps the column order the reader chose.
 - **FR-025**: The feature MUST NOT change any model, add any field, or ship any migration.
 
 **Packaging and the demo**

@@ -6,6 +6,7 @@
 
 import html
 import http.cookiejar
+import json
 import re
 import sys
 import urllib.error
@@ -194,6 +195,45 @@ def form_fields(body: str) -> dict[str, str]:
     parser = FormFieldParser()
     parser.feed(body)
     return parser.fields
+
+
+EDITOR_STATE_RE = re.compile(
+    r'<script id="literature-editor-state" type="application/json">'
+    r"(?P<state>.*?)</script>",
+    re.DOTALL,
+)
+
+
+def editor_state(body: str) -> dict:
+    """Return the reference the editor page opens with, as its script gets it.
+
+    Args:
+        body: The add or edit page's HTML.
+
+    Returns:
+        The state: the type, citation key, columns, contributors, identifiers and dates.
+
+    Raises:
+        ValueError: The page carries no editor state.
+    """
+    match = EDITOR_STATE_RE.search(body)
+    if match is None:
+        raise ValueError("the page carries no editor state")
+    return json.loads(match.group("state"))
+
+
+def editor_post(body: str, state: dict) -> dict[str, str]:
+    """Return the fields the editor page posts without its script.
+
+    Args:
+        body: The add or edit page's HTML, for its form's CSRF token.
+        state: The state to post.
+
+    Returns:
+        The fields, name to value.
+    """
+    token = form_fields(body).get("csrfmiddlewaretoken", "")
+    return {"csrfmiddlewaretoken": token, "state": json.dumps(state)}
 
 
 def encode_multipart(
@@ -424,6 +464,7 @@ class DemoWalk:
             contributor_name = contributor_match.group("text")
             contributor_url = f"{self.base_url}{contributor_path}"
             contributor_body = self.get(contributor_url)
+            # Both pages write the name given name first.
             if contributor_name not in contributor_body:
                 self.fail(
                     contributor_url,
@@ -442,10 +483,11 @@ class DemoWalk:
     def walk_write_pass(self, list_url, list_body):
         """Create, correct and remove a reference over HTTP (FS-008).
 
-        Every POST carries the whole rendered form back with only the field the step
-        changes: a bare field dict would blank the rest, which is the defect this pass
-        exists to catch. Each step asserts the catalogue changed as claimed, never just
-        a 200 (docs/adr/0018-a-guard-asserts-on-content-not-on-a-status-code.md).
+        Every POST carries the whole reference the page opened with back, with only the
+        part the step changes: a bare state would blank the rest, which is the defect
+        this pass exists to catch. Each step asserts the catalogue changed as claimed,
+        never just a 200
+        (docs/adr/0018-a-guard-asserts-on-content-not-on-a-status-code.md).
 
         Args:
             list_url: The catalogue list's address.
@@ -456,14 +498,17 @@ class DemoWalk:
             self.fail(list_url, 200, "no Add link on the catalogue list", list_body)
         create_url = f"{self.base_url}{create_match.group('path')}"
 
-        create_form_body = self.get(create_url)
-        fields = form_fields(create_form_body)
+        create_form_body = self.get(f"{create_url}?type=book")
+        state = editor_state(create_form_body)
         title = f"Smoke Test Reference {uuid.uuid4().hex[:8]}"
         citation_key = f"smoke-{uuid.uuid4().hex[:8]}"
-        fields["type"] = "book"
-        fields["title"] = title
-        fields["citation_key"] = citation_key
-        detail_body, detail_url = self.post(create_url, create_url, fields)
+        state["fields"]["title"] = title
+        state["citation_key"] = citation_key
+        state["citation_key_auto"] = False
+        state["contributors"] = []
+        detail_body, detail_url = self.post(
+            create_url, create_url, editor_post(create_form_body, state)
+        )
         item_path = urllib.parse.urlparse(detail_url).path
         if not re.fullmatch(r"/catalogue/\d+/", item_path):
             self.fail(
@@ -501,10 +546,12 @@ class DemoWalk:
         edit_url = f"{self.base_url}{edit_match.group('path')}"
 
         edit_form_body = self.get(edit_url)
-        edit_fields = form_fields(edit_form_body)
+        edit_state = editor_state(edit_form_body)
         corrected_title = f"{title} (corrected)"
-        edit_fields["title"] = corrected_title
-        updated_body, updated_url = self.post(edit_url, edit_url, edit_fields)
+        edit_state["fields"]["title"] = corrected_title
+        updated_body, updated_url = self.post(
+            edit_url, edit_url, editor_post(edit_form_body, edit_state)
+        )
         if urllib.parse.urlparse(updated_url).path != item_path:
             self.fail(
                 updated_url,
@@ -569,12 +616,15 @@ class DemoWalk:
             self.fail(list_url, 200, "no Add link on the catalogue list", list_body)
         create_url = f"{self.base_url}{create_match.group('path')}"
 
-        create_form_body = self.get(create_url)
-        fields = form_fields(create_form_body)
-        fields["type"] = "book"
-        fields["title"] = f"Smoke Test Related Rows {uuid.uuid4().hex[:8]}"
-        fields["citation_key"] = f"smoke-related-{uuid.uuid4().hex[:8]}"
-        detail_body, detail_url = self.post(create_url, create_url, fields)
+        create_form_body = self.get(f"{create_url}?type=book")
+        state = editor_state(create_form_body)
+        state["fields"]["title"] = f"Smoke Test Related Rows {uuid.uuid4().hex[:8]}"
+        state["citation_key"] = f"smoke-related-{uuid.uuid4().hex[:8]}"
+        state["citation_key_auto"] = False
+        state["contributors"] = []
+        detail_body, detail_url = self.post(
+            create_url, create_url, editor_post(create_form_body, state)
+        )
         item_path = urllib.parse.urlparse(detail_url).path
         if not re.fullmatch(r"/catalogue/\d+/", item_path):
             self.fail(
@@ -596,10 +646,23 @@ class DemoWalk:
         edit_url = f"{self.base_url}{edit_match.group('path')}"
 
         contributor_name = f"Smoke Contributor {uuid.uuid4().hex[:6]}"
-        contributor_fields = form_fields(self.get(edit_url))
-        contributor_fields["contributors-author-0-family"] = contributor_name
+        contributor_page = self.get(edit_url)
+        contributor_state = editor_state(contributor_page)
+        contributor_state["contributors"].append(
+            {
+                "id": None,
+                "role": "author",
+                "org": False,
+                "family": contributor_name,
+                "given": "",
+                "literal": "",
+                "non_dropping_particle": "",
+                "dropping_particle": "",
+                "suffix": "",
+            }
+        )
         after_contributor_body, landed_url = self.post(
-            edit_url, edit_url, contributor_fields
+            edit_url, edit_url, editor_post(contributor_page, contributor_state)
         )
         if urllib.parse.urlparse(landed_url).path != item_path:
             self.fail(
@@ -617,9 +680,12 @@ class DemoWalk:
             )
 
         date_value = "2021"
-        date_fields = form_fields(self.get(edit_url))
-        date_fields["date_issued_year"] = date_value
-        after_date_body, landed_url = self.post(edit_url, edit_url, date_fields)
+        date_page = self.get(edit_url)
+        date_state = editor_state(date_page)
+        date_state["dates"]["issued"] = {"begin": date_value, "end": "", "text": ""}
+        after_date_body, landed_url = self.post(
+            edit_url, edit_url, editor_post(date_page, date_state)
+        )
         if urllib.parse.urlparse(landed_url).path != item_path:
             self.fail(
                 landed_url,
@@ -636,11 +702,13 @@ class DemoWalk:
             )
 
         identifier_value = f"10.9999/smoke-{uuid.uuid4().hex[:8]}"
-        identifier_fields = form_fields(self.get(edit_url))
-        identifier_fields["item_identifiers-0-type"] = "DOI"
-        identifier_fields["item_identifiers-0-value"] = identifier_value
+        identifier_page = self.get(edit_url)
+        identifier_state = editor_state(identifier_page)
+        identifier_state["identifiers"].append(
+            {"type": "DOI", "value": identifier_value}
+        )
         after_identifier_body, landed_url = self.post(
-            edit_url, edit_url, identifier_fields
+            edit_url, edit_url, editor_post(identifier_page, identifier_state)
         )
         if urllib.parse.urlparse(landed_url).path != item_path:
             self.fail(
@@ -690,7 +758,7 @@ class DemoWalk:
 
         import_form_body = self.get(import_url)
         fields = form_fields(import_form_body)
-        if "format" not in fields or "file" not in fields:
+        if 'name="format"' not in import_form_body or "file" not in fields:
             self.fail(
                 import_url,
                 200,
@@ -810,7 +878,7 @@ class DemoWalk:
                 f"confirming the preview did not redirect to the catalogue (landed on {landed_url})",
                 list_after_confirm_body,
             )
-        if "2 created" not in list_after_confirm_body:
+        if "2 references added" not in list_after_confirm_body:
             self.fail(
                 list_url,
                 200,

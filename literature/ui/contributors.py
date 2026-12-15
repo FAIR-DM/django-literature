@@ -3,10 +3,11 @@
 from itertools import groupby
 from operator import attrgetter
 
+from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext_lazy
 
 from literature.choices import NameRole
-from literature.models import Name
 
 
 class ContributorGroups:
@@ -68,8 +69,37 @@ class ContributorGroups:
         NameRole.TRANSLATOR: ngettext_lazy("Translator", "Translators", "count"),
     }
 
+    #: How the reference page's title block introduces the names of a role it does
+    #: not set in the byline, as a title page would ("Edited by ..."). A role not
+    #: listed here falls back to :meth:`role_label`.
+    TITLE_LABELS = {
+        NameRole.EDITOR: _("Edited by"),
+        NameRole.TRANSLATOR: _("Translated by"),
+        NameRole.CONTAINER_AUTHOR: _("Book by"),
+        NameRole.COLLECTION_EDITOR: _("Series edited by"),
+        NameRole.DIRECTOR: _("Directed by"),
+        NameRole.ILLUSTRATOR: _("Illustrated by"),
+        NameRole.COMPILER: _("Compiled by"),
+        NameRole.CURATOR: _("Curated by"),
+        NameRole.REVIEWED_AUTHOR: _("Reviewed work by"),
+        NameRole.CONTRIBUTOR: _("With contributions by"),
+    }
+
     def __init__(self, item):
         self.item = item
+
+    @classmethod
+    def title_label(cls, role, count):
+        """Return the words the title block puts before the names of ``role``.
+
+        Args:
+            role: The stored role value.
+            count: How many names follow.
+
+        Returns:
+            The title-page phrase for the role, else the role's plural heading.
+        """
+        return cls.TITLE_LABELS.get(role) or cls.role_label(role, count)
 
     @classmethod
     def role_label(cls, role, count):
@@ -129,19 +159,52 @@ def contributor_groups(item):
     return ContributorGroups(item).groups()
 
 
-def stored_contributor_names():
-    """Return the distinct, non-empty family names the catalogue already holds.
+def name_text(name):
+    """Return a name as a reader says it: given name first, family name last.
 
-    Offered as ``<datalist>`` suggestions on every contributor row's family-name
-    input, a spelling aid only: accepting one links the reference to nothing.
-    An unparsed organizational name has no family part, so it is excluded.
+    ``str(name)`` is the sort form, "Family, Given". An organisation, stored as a
+    literal with no family part, is its literal.
+
+    Args:
+        name: The ``Name`` to write out.
 
     Returns:
-        The family names, sorted.
+        The name's parts joined in reading order.
     """
-    return list(
-        Name.objects.exclude(family="")
-        .order_by("family")
-        .values_list("family", flat=True)
-        .distinct()
+    if name.literal and not name.family:
+        return name.literal
+    parts = (
+        name.given,
+        name.dropping_particle,
+        name.non_dropping_particle,
+        name.family,
+        name.suffix,
     )
+    return " ".join(part for part in parts if part)
+
+
+def spelling_q(name):
+    """Return the filter that finds every name record spelled exactly as ``name``.
+
+    Names are never merged (ADR 0017), so two records spelled alike stay two. This
+    finds them to say so, never to join them. A blank part matches only a blank part,
+    and
+    a record with no part at all is spelled like nothing.
+
+    Args:
+        name: The ``Name`` whose spelling to match, ignoring case.
+
+    Returns:
+        A ``Q`` over ``Name``.
+    """
+    parts = (
+        "family",
+        "given",
+        "dropping_particle",
+        "non_dropping_particle",
+        "suffix",
+        "literal",
+    )
+    if not any(getattr(name, part) for part in parts):
+        return Q(pk__in=[])
+    return Q(**{f"{part}__iexact": getattr(name, part) for part in parts})

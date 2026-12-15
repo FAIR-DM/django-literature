@@ -11,16 +11,15 @@ django-mvp-forms 0.8.0, already a dependency of the `ui` extra, ships `TomSelect
 `select[data-tom-select]` on the page, including selects added later (a `MutationObserver`), and
 sends `mvp-forms:tomselect` with the Tom Select instance once each control has started.
 
-The package already extends that control once: `literature/ui/static/literature/creatable.js`
-listens for the event and changes the instance's settings for selects marked `data-create`. The
-picker's script does the same for selects marked with a search address: it gives the instance a
+The picker's script listens for the event and changes the instance's settings for selects marked
+with a search address: it gives the instance a
 `load` function that fetches matches from the search route, turns off Tom Select's own client-side
 filtering and scoring (the server has already matched and ranked), and clears the options between
 searches. Rows an inline formset adds after the page has loaded are started by the same observer,
 so FR-011 needs nothing of its own.
 
 **Decision:** subclass `mvp_forms.widgets.TomSelect` and `TomSelectMultiple`, mark the select with
-`data-search-url`, and add one small script in the pattern of `creatable.js`.
+`data-search-url`, and add one small script that listens for that event.
 
 ## R2 — Which options the select holds
 
@@ -122,11 +121,11 @@ two published tags is neither.
 |---|---|
 | Searchable select control | installed package: `mvp_forms.widgets.TomSelect`, `TomSelectMultiple` |
 | Starting controls on new formset rows | installed package: `mvp_forms/static/mvp_forms/tomselect.js` |
-| Remote loading of options | installed package: Tom Select's own `load` setting, via the existing `mvp-forms:tomselect` event (pattern: `literature/ui/static/literature/creatable.js`) |
+| Remote loading of options | installed package: Tom Select's own `load` setting, via the existing `mvp-forms:tomselect` event |
 | Validating a submitted choice against a restriction | Django: `ModelChoiceField`, `ModelMultipleChoiceField` |
 | Year of a reference | this repo: `Item.year` |
 | Removing a DOI's resolver or `doi:` prefix | this repo: `IdentifierNormalizer.normalize_doi` |
 | Search route | new code: one view and one route in `literature/ui/` |
 | Option label | new code: one function, shared by view and widget |
 | Restricted-search key | new code, following django-select2's cache mechanism |
-| Picker script | new code: one file of about 40 lines beside `creatable.js` |
+| Picker script | new code: one file of about 40 lines |

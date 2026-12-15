@@ -1,0 +1,15 @@
+{# @description The citation bar along the foot of a page: the reference drawn in a citation style, a list to change the style, and buttons to copy the citation and its in-text form. A full-width bar that rests on the bottom edge of the window; its header, "Preview", opens and folds it. Put it in the page's app.footer block. Pair it with c-literature.toasts and load literature/citation.js. #}
+{# @prop citation:text | description:"The reference drawn in the reader's style: a literature.ui.citations.Citation, or nothing when the style cannot draw it. Leave out for the editor's draft." #}
+{# @prop style:text | description:"The identifier of the style the citation is drawn in." #}
+{# @prop styles:text | description:"The styles to offer, as (identifier, label) pairs." #}
+{# @prop citation_url:text | description:"The address that answers the reference in a style, as JSON, when asked with ?style=." #}
+{# @prop style_url:text | description:"The address a chosen style is posted to, to be remembered for a signed-in reader." #}
+{# @prop draft:boolean | default:False | description:"The editor's bar: it draws what is typed so far and, on a phone, carries Cancel and Save." #}
+{# @prop draft_url:text | description:"The address a draft is posted to, as {style, csl}, to be drawn." #}
+{# @prop cancel_url:text | description:"The editor's Cancel address, for a draft bar." #}
+{# @prop save_label:text | description:"What the editor's Save button says, for a draft bar." #}
+<c-vars citation style styles citation_url="" style_url="" draft=False draft_url="" cancel_url="" save_label="" />
+<c-layout.footer class="sticky bottom-0 z-30">
+  <c-literature.preview-card :citation="citation" :style="style" :styles="styles" :citation-url="citation_url" :style-url="style_url"
+                             :draft="draft" :draft-url="draft_url" :cancel_url="cancel_url" :save_label="save_label" />
+</c-layout.footer>

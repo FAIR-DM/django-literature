@@ -71,9 +71,76 @@ Anything you put between the opening and closing tags is shown under the referen
 </c-literature.item>
 ```
 
+## Show a reference as a card
+
+`<c-literature.item-card>` is the card every list of references in the catalogue draws: the year and
+a type badge at the side, the citation key, the title in a reading face, the names, where it appeared,
+the first two lines of the abstract and a link to the DOI. The whole card opens the reference.
+
+```html
+<c-literature.item-card :item="reference" />
+```
+
+| Prop | Default | What it does |
+|---|---|---|
+| `item` | | The `Item` to show. Prefetch `item_names__name`, `item_dates` and `item_identifiers` on a list. |
+| `highlight` | none | Primary keys of the names to set in bold, as a contributor's page sets that contributor, even when the name is past the sixth. |
+| `roles` | none | Labels of the roles the highlighted contributor held, shown as badges. |
+| `abstract` | `True` | Show the first two lines of the abstract. |
+
 ## Change the catalogue's own card
+
+The catalogue's card list draws each reference with `<c-literature.item-card>`, through the template
+`literature/ui/item_list_item.html`. To change it, for example to list every contributor role on the
+card, put a template with the same path in your project's template directory. Django finds yours
+first.
 
 The catalogue's card list wraps the component in a card, with the abstract and the citation key.
 That card is `literature/ui/item_list_item.html`. To change it, for example to list every
 contributor role on the card, put a template with the same path in your project's template
 directory. Django finds yours first.
+
+## Show the citation bar on your own page
+
+Three components draw the bar the catalogue's reference pages and its editor end with. Use them on a page of your own
+that shows one reference.
+
+```html
+{% load static %}
+{% block app.footer %}
+  <c-literature.preview-bar :citation="citation"
+                            :style="style"
+                            :styles="styles"
+                            :citation-url="citation_url"
+                            :style-url="style_url" />
+  <c-literature.toasts />
+{% endblock app.footer %}
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'literature/citation.js' %}"></script>
+{% endblock extra_js %}
+```
+
+`c-literature.preview-bar` takes:
+
+| Attribute | What to pass |
+| --- | --- |
+| `citation` | The reference drawn in the reader's style, or nothing when the style cannot draw it. |
+| `style` | The identifier of the style it is drawn in. |
+| `styles` | The styles to offer, as `(identifier, label)` pairs. |
+| `citation_url` | The address that answers the reference in a style, as JSON, when asked with `?style=`. |
+| `style_url` | The address a chosen style is posted to, to be remembered for a signed-in reader. |
+| `draft` | Set it for a form that draws a reference not yet saved: the bar then waits until the form shows, and draws what the form sends. |
+| `draft_url` | With `draft`, the address the unsaved reference is posted to as `{"style", "csl"}`; it answers as `citation_url` does. The catalogue's is `literature:item-citation-draft`. |
+| `cancel_url`, `save_label` | With `draft`, draw Cancel and Save under the preview on a phone. |
+
+Put it in the page's `app.footer` block so it rests on the bottom edge. Whether it is folded is remembered in the browser. `c-literature.toasts` takes no
+attributes and draws the confirmations that copying sends; keep it beside the bar. `c-literature.preview-card` draws the same preview as a card instead of a bar, for a page that wants it in a side column; the editor does so when its view sets `preview_position = "rail"`, and it takes the same attributes plus `rail`. Both need
+`literature/citation.js` on the page.
+
+To fill the attributes, use the catalogue's own two addresses, `literature:item-citation` and
+`literature:citation-style`, and the helpers in `literature.ui.citations`: `STYLES` lists the seven
+styles and `CitationFormatter().format(csl_json, style, language)` draws one. `CitationPreferences.style_for(user)`
+in `literature.ui.preferences` returns the style a reader has chosen. How the bar behaves is described
+in [The catalogue](catalogue.md#cite-a-reference).
+

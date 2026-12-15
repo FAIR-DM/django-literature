@@ -1,0 +1,20 @@
+{% load i18n %}
+{# @description The heading of a page about one contributor, journal or publisher: a mark, what kind of page it is, its name, and how many references over which years. #}
+{# @prop kind:text | description:"What the page is about, such as Contributor or Journal." #}
+{# @prop kind_href:text | description:"Where the kind links to, such as the journals index. Plain text when empty." #}
+{# @prop count:number | description:"How many references the page holds." #}
+{# @prop first_year:number | description:"The earliest year a reference was issued." #}
+{# @prop last_year:number | description:"The latest year a reference was issued." #}
+{# @prop italic:boolean | default:False | description:"Set the name in italics, as a journal's is." #}
+{# @slot mark — The avatar's content: initials or an icon. #}
+<c-vars kind kind_href="" count first_year="" last_year="" italic=False />
+<header class="flex items-center gap-4 pb-1" {{ attrs }}>
+  {{ mark }}
+  <div class="min-w-0 flex flex-col gap-0.5">
+    {% if kind_href %}<c-link hover href="{{ kind_href }}" class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{{ kind }}</c-link>{% else %}<div class="text-xs font-semibold uppercase tracking-wider text-base-content/60">{{ kind }}</div>{% endif %}
+    <h1 class="text-2xl md:text-3xl font-semibold tracking-tight break-words{% if italic %} italic font-serif{% endif %}">{{ slot }}</h1>
+    <p class="text-sm text-base-content/70">
+      {% blocktranslate count n=count %}{{ n }} reference{% plural %}{{ n }} references{% endblocktranslate %}{% if first_year %} &middot; {% if first_year == last_year %}{{ first_year }}{% else %}{{ first_year }}&ndash;{{ last_year }}{% endif %}{% endif %}
+    </p>
+  </div>
+</header>

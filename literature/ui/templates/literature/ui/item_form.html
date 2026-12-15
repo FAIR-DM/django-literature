@@ -1,51 +1,242 @@
-{% extends "form_view.html" %}
-{% load i18n static crispy_forms_tags %}
+{% extends "page_view.html" %}
+{% load i18n static %}
 {% comment %}
-  ItemForm's helper (literature/ui/formlayout.py) draws the four tabs and every field.
-  page.content is overridden in full so the error summary sits above the form.
+  The page that adds or edits one reference: a start screen that asks for the type (adding only),
+  then one form in six sections, a rail beside it and the citation preview along the foot.
+  The page's data arrives as three JSON documents; every sentence the script shows is drawn by
+  c-literature.editor-text. Context: editor_state, editor_errors, editor_config, show_help_text,
+  preview_position ("footer" or "rail"), item (None when adding), mode ("start" or "edit"),
+  common_types, cancel_url, delete_url, styles, style, name_suggestions_url, preview_url.
 {% endcomment %}
-{% block head %}
-  {{ block.super }}
-  <link rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/css/tom-select.default.min.css"
-        integrity="sha384-ysUSQKRs8NxL3MLtPxj9HZ7KmGXzQJwr8rfFRR8iT5A26QF3slDzsChy8nZ7Q1W2"
-        crossorigin="anonymous">
-  <link rel="stylesheet" href="{% static 'mvp_forms/tomselect.css' %}">
-  <script src="https://cdn.jsdelivr.net/npm/tom-select@2.5.2/dist/js/tom-select.complete.min.js"
-          integrity="sha384-zpRmcxaWZMsftDGxJwwTBxLTwPZrI4VJXe2bYlo01xaeBAdQjHP/nPlVH83BCW0U"
-          crossorigin="anonymous"></script>
-{% endblock head %}
-{% block page.content %}
-  <div class="w-full lg:max-w-4xl flex flex-col gap-4">
-    {% if problems %}
-      {% include "literature/ui/item_form_problems.html" %}
+{% block page.content-wrapper %}
+  {% if item %}{% translate "Save changes" as save_label %}{% else %}{% translate "Add to catalogue" as save_label %}{% endif %}
+  {{ editor_state|json_script:"literature-editor-state" }}
+  {{ editor_errors|json_script:"literature-editor-errors" }}
+  {{ editor_config|json_script:"literature-editor-config" }}
+  <div class="pt-4 md:pt-8 {% if preview_position == 'rail' %}pb-28 lg:pb-10{% else %}pb-12{% endif %}"
+       x-data="literatureEditor"
+       data-mode="{{ mode }}"
+       data-show-help="{{ show_help_text|yesno:'true,false' }}"
+       data-name-suggestions-url="{{ name_suggestions_url }}"
+       data-start-url="{% url 'literature:item-create' %}"
+       data-literature-editor>
+    <c-literature.editor-text />
+    <noscript><div class="alert alert-warning max-w-3xl mx-auto">{% translate "This page needs JavaScript to add or change a reference." %}</div></noscript>
+
+    {% if not item %}
+      <div x-show="mode === 'start'" {% if mode != 'start' %}x-cloak{% endif %} class="max-w-3xl mx-auto flex flex-col gap-8" data-editor-start>
+        <header class="flex flex-col gap-2">
+          <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Add a reference" %}</h1>
+          <p class="text-lg literature-editor-muted">{% translate "Choose what kind of reference it is, then fill in what you know." %}</p>
+        </header>
+        {# Where finding a reference by its identifier goes: a box above the type tiles, and its results. Empty until that feature fills it. #}
+        <div data-editor-seam="find"></div>
+        <section class="flex flex-col gap-4" aria-labelledby="by-hand-h">
+          <h2 id="by-hand-h" class="sr-only">{% translate "Choose a reference type" %}</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-editor-type-tiles>
+            {% for t in common_types %}
+              <c-literature.editor-type-tile :value="t.value" :icon="t.icon" :variant="t.variant" :caption="t.label" />
+            {% endfor %}
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <label for="other-type" class="literature-editor-quiet">{% translate "Something else:" %}</label>
+            <select id="other-type" class="select select-sm w-60" x-on:change="$event.target.value && chooseType($event.target.value)">
+              <option value="">{% translate "Choose a type…" %}</option>
+              <template x-for="g in config.typeGroupsForSelect" :key="g.label">
+                <optgroup x-bind="{ 'label': g.label }"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-effect="$el.textContent = t.label"></option></template></optgroup>
+              </template>
+            </select>
+            <span class="hidden sm:inline literature-editor-muted" aria-hidden="true">&middot;</span>
+            <c-link href="{% url 'literature:item-import' %}" hover class="text-primary">{% translate "Import a whole file instead" %}</c-link>
+          </div>
+        </section>
+      </div>
     {% endif %}
-    <c-mvp.form method="post" action="{{ request.path }}" novalidate :inlines="inlines">
-      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
-      {% include "literature/ui/contributor_datalist.html" with id=contributor_names_datalist_id names=contributor_names %}
-      {% comment %}
-        No |safe: a raw double quote in this JSON would close the attribute early.
-        Autoescaping emits &quot;, which the tokenizer decodes back before Alpine reads it.
-      {% endcomment %}
-      <div x-init="form.showAll = false;
-                   form.showAllRoles = false;
-                   form.typeGroups = {{ type_groups_json }};
-                   form.forcedGroups = {{ forced_groups_json|default:'[]' }};
-                   form.typeDates = {{ type_dates_json }};
-                   form.forcedDates = {{ forced_dates_json }};
-                   form.typeRoles = {{ type_roles_json }};
-                   form.forcedRoles = {{ forced_roles_json }}">
-        {% crispy form %}
+
+    <form x-ref="form" id="literature-editor-form" method="post" action="{{ request.path }}" novalidate
+          x-show="mode === 'edit'" {% if mode != 'edit' %}x-cloak{% endif %} x-on:submit.prevent="submit()" data-editor-form>
+      {% csrf_token %}
+      <div class="lg:max-w-[calc(46rem+20rem+2rem)] mx-auto mb-6">
+        <header class="flex flex-col gap-2">
+          {% if not item %}
+            <button type="button" class="self-start btn btn-ghost btn-sm -ms-3 literature-editor-quiet" x-on:click="startOver()" data-editor-start-over><c-icon name="arrow-left" aria-hidden="true" /> {% translate "Start over" %}</button>
+          {% endif %}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="flex-1 text-2xl md:text-3xl font-semibold tracking-tight">{% if item %}{% translate "Edit reference" %}{% else %}{% translate "Add a reference" %}{% endif %}</h1>
+            {# Where checking a stored reference against its identifier goes: a button here. Empty until that feature fills it. #}
+            <div class="empty:hidden" data-editor-seam="refill"></div>
+          </div>
+          <div x-show="source" x-cloak class="alert alert-info alert-soft text-sm py-2" data-editor-source>
+            <c-icon name="info" aria-hidden="true" />
+            <span x-effect="$el.textContent = source"></span>
+          </div>
+        </header>
       </div>
-      <div class="mt-8 flex flex-col md:flex-row md:items-center gap-2">
-        {% comment %}
-          No name/value pair on Save: the stock block posts default_next=list, which
-          NextURLMixin reads ahead of success_url, and a save would land on the
-          catalogue rather than the reference (FS-008).
-        {% endcomment %}
-        <c-button text="{% translate "Save" %}" type="submit" variant="primary" only />
-        <c-button text="{% translate "Cancel" %}" href="{{ cancel_url }}" ghost only />
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,46rem)_20rem] lg:justify-center items-start">
+        <div class="flex flex-col gap-6 min-w-0">
+          <c-literature.editor-problems />
+
+          {% if preview_position == "rail" %}
+            <details class="lg:hidden rounded-box border border-base-300 bg-base-100 group" data-editor-preview-phone>
+              <summary class="cursor-pointer list-none p-3 flex items-center justify-between gap-2 text-sm font-medium">
+                <span class="flex items-center gap-2"><c-icon name="view" aria-hidden="true" /> {% translate "How it will be cited" %}</span>
+                <c-icon name="chevron-down" aria-hidden="true" class="transition-transform group-open:rotate-180" />
+              </summary>
+              <div class="p-3 pt-0">
+                <c-literature.preview-card rail draft :draft-url="preview_url" :style="style" :styles="styles" />
+              </div>
+            </details>
+          {% endif %}
+
+          <c-literature.editor-section id="sec-what" title="{% translate 'What it is' %}">
+            <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+              <div class="col-span-12 sm:col-span-7">
+                <label for="field-type" class="label text-sm font-medium text-base-content mb-1">{% translate "Reference type" %}</label>
+                <div class="flex items-center gap-2">
+                  <span class="text-lg shrink-0 w-5" :class="typeInfo ? 'text-' + typeInfo.variant : 'literature-editor-muted'" aria-hidden="true">
+                    <span x-show="!typeInfo"><c-icon name="document" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'document'" x-cloak><c-icon name="document" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'bookmark'" x-cloak><c-icon name="bookmark" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'folder'" x-cloak><c-icon name="folder" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'database'" x-cloak><c-icon name="database" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'globe'" x-cloak><c-icon name="globe" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'video'" x-cloak><c-icon name="video" /></span>
+                    <span x-show="typeInfo && typeInfo.icon === 'archive'" x-cloak><c-icon name="archive" /></span>
+                  </span>
+                  <select id="field-type" class="select w-full" x-model="state.type" :class="err('type') && 'select-error'"
+                          :aria-invalid="!!err('type')" aria-describedby="field-type-note" data-editor-field="type">
+                    <option value="">{% translate "Choose…" %}</option>
+                    <template x-for="g in config.typeGroupsForSelect" :key="g.label">
+                      <optgroup x-bind="{ 'label': g.label }"><template x-for="t in g.types" :key="t.value"><option :value="t.value" x-effect="$el.textContent = t.label" :selected="t.value === state.type"></option></template></optgroup>
+                    </template>
+                  </select>
+                </div>
+                <p id="field-type-note" x-show="err('type')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('type')"></p>
+              </div>
+              <div class="col-span-12 sm:col-span-5">
+                <label for="field-citation_key" class="label text-sm font-medium text-base-content mb-1 w-full justify-between">
+                  <span>{% translate "Citation key" %}</span>
+                  <span x-show="state.citation_key_auto" class="badge badge-ghost badge-xs" title="{% translate 'Made from the first author and the year' %}">{% translate "automatic" %}</span>
+                  <button type="button" x-show="!state.citation_key_auto" x-cloak class="link link-hover text-xs text-primary" x-on:click="resetKey()" data-editor-key-auto>{% translate "make automatic" %}</button>
+                </label>
+                <c-form.input id="field-citation_key" class="w-full font-mono" x-bind:value="state.citation_key" x-on:input="typeKey($event.target.value)" x-bind:maxlength="config.limits.citation_key"
+                              placeholder="{% translate 'From the first author and year' %}" autocomplete="off" spellcheck="false"
+                              x-bind:class="err('citation_key') && 'input-error'" aria-describedby="field-citation_key-note" />
+                <p id="field-citation_key-note" x-show="err('citation_key')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('citation_key')"></p>
+              </div>
+              <div class="col-span-12">
+                <label for="field-title" class="label text-sm font-medium text-base-content mb-1">{% translate "Title" %}</label>
+                <c-form.textarea id="field-title" rows="1" class="w-full font-serif text-lg leading-snug resize-none field-sizing-content min-h-12"
+                                 x-model="state.fields.title" x-bind:class="err('fields.title') && 'textarea-error'"
+                                 placeholder="{% translate 'The full title, with its subtitle' %}" aria-describedby="field-title-note" />
+                <p id="field-title-note" x-show="err('fields.title')" class="text-error text-sm mt-1" x-effect="$el.textContent = err('fields.title')"></p>
+              </div>
+            </div>
+          </c-literature.editor-section>
+
+          <c-literature.editor-section id="sec-who" title="{% translate 'Who made it' %}">
+            <c-slot name="aside"><span class="text-sm literature-editor-muted" x-effect="$el.textContent = contributorSummary"></span></c-slot>
+            <p class="text-sm -mt-2 literature-editor-muted">{% translate "In the order the work lists them. Paste a whole author list into a name box to add everyone at once." %}</p>
+            <datalist id="literature-known-names"><template x-for="n in suggestions" :key="n"><option :value="n"></option></template></datalist>
+            <ol class="flex flex-col gap-2" id="contributors" data-editor-contributors aria-label="{% translate 'Contributors' %}">
+              <template x-for="(row, i) in state.contributors" :key="row.key">
+                <c-literature.editor-contributor-row />
+              </template>
+            </ol>
+            <button type="button" x-show="peopleFolded" x-cloak class="btn btn-sm btn-ghost self-start" x-on:click="peopleOpen = true" data-editor-show-people>
+              <c-icon name="chevron-down" aria-hidden="true" /> <span x-effect="$el.textContent = t('show.all', { n: state.contributors.length })"></span>
+            </button>
+            <div x-show="!state.contributors.length" class="rounded-field border border-dashed border-base-300 p-4 text-sm text-center literature-editor-muted">{% translate "No one credited yet." %}</div>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="r in roleButtons" :key="r.value">
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addContributor(r.value)" :data-editor-add-role="r.value"><c-icon name="plus" aria-hidden="true" /> <span x-effect="$el.textContent = r.label"></span></button>
+              </template>
+              <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addOtherContributor()" data-editor-add-other-role><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
+              <span class="hidden sm:inline-block w-px h-6 bg-base-300 self-center mx-1" aria-hidden="true"></span>
+              <c-button type="button" size="sm" ghost icon="copy" text="{% translate 'Paste a list of names' %}" x-on:click="openPaste('author')" data-editor-open-paste />
+            </div>
+          </c-literature.editor-section>
+
+          <c-literature.editor-section id="sec-where" title="{% translate 'Where and when it appeared' %}">
+            <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+              <template x-for="slot in mainDates" :key="slot">
+                <div class="col-span-12 sm:col-span-6"><c-literature.editor-date slot_name="slot" /></div>
+              </template>
+            </div>
+            <template x-for="(row, r) in primaryRows" :key="state.type + r">
+              <div class="grid grid-cols-12 gap-x-4 gap-y-4">
+                <template x-for="f in row" :key="f.name">
+                  <div :class="spanClass(f.span)"><c-literature.editor-field field="f.name" :show-help="show_help_text" /></div>
+                </template>
+              </div>
+            </template>
+            <p x-show="!primaryRows.length" class="text-sm literature-editor-muted">{% translate "Anything else this reference type holds is under More details." %}</p>
+          </c-literature.editor-section>
+
+          <c-literature.editor-section id="sec-find" title="{% translate 'Links and identifiers' %}">
+            <ul class="flex flex-col gap-2" id="find" data-editor-identifiers>
+              <template x-for="(row, i) in state.identifiers" :key="row.key">
+                <c-literature.editor-identifier-row />
+              </template>
+            </ul>
+            <div class="flex flex-wrap items-center gap-2">
+              <template x-for="t in missingIdentifierTypes" :key="t">
+                <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier(t)" :data-editor-add-identifier="t"><c-icon name="plus" aria-hidden="true" /> <span x-effect="$el.textContent = t"></span></button>
+              </template>
+              <button type="button" class="btn btn-sm btn-outline border-dashed" x-on:click="addIdentifier('')" data-editor-add-identifier-other><c-icon name="plus" aria-hidden="true" /> {% translate "Other" %}</button>
+            </div>
+            <template x-if="showAccessed">
+              <div class="grid grid-cols-12 gap-4">
+                <div class="col-span-12 sm:col-span-6"><c-literature.editor-date slot_name="'accessed'" today /></div>
+              </div>
+            </template>
+          </c-literature.editor-section>
+
+          <c-literature.editor-section id="sec-abstract" title="{% translate 'Abstract and keywords' %}">
+            <div>
+              <label for="field-abstract" class="label text-sm font-medium text-base-content mb-1">{% translate "Abstract" %}</label>
+              <c-form.textarea id="field-abstract" rows="4" class="w-full leading-relaxed field-sizing-content min-h-28 max-h-[32rem]" x-model="state.fields.abstract" />
+            </div>
+            <div><c-literature.editor-keywords /></div>
+          </c-literature.editor-section>
+
+          <c-literature.editor-more :show-help="show_help_text" />
+
+          {% if item and delete_url %}
+            <div class="flex justify-end lg:hidden">
+              <c-link href="{{ delete_url }}" hover class="text-sm text-error" data-editor-delete-phone>{% translate "Delete this reference" %}</c-link>
+            </div>
+          {% endif %}
+        </div>
+
+        <c-literature.editor-rail :cancel_url="cancel_url" :delete-url="delete_url" :save_label="save_label">
+          {% if preview_position == "rail" %}
+            <section class="rounded-box border border-base-300 bg-base-100 p-4" data-editor-preview-rail>
+              <c-literature.preview-card rail draft :draft-url="preview_url" :style="style" :styles="styles" />
+            </section>
+          {% endif %}
+        </c-literature.editor-rail>
       </div>
-    </c-mvp.form>
+
+      {% if preview_position == "rail" %}
+        <c-literature.editor-savebar :cancel_url="cancel_url" :save_label="save_label" fixed />
+      {% endif %}
+    </form>
+
+    <c-literature.editor-dialogs />
   </div>
-{% endblock page.content %}
+  <c-literature.toasts />
+{% endblock page.content-wrapper %}
+{% block app.footer %}
+  {% if preview_position == "footer" %}
+    {% if item %}{% translate "Save changes" as save_label %}{% else %}{% translate "Add to catalogue" as save_label %}{% endif %}
+    <c-literature.preview-bar draft :draft-url="preview_url" :style="style" :styles="styles" :cancel_url="cancel_url" :save_label="save_label" />
+  {% else %}
+    {{ block.super }}
+  {% endif %}
+{% endblock app.footer %}
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'literature/citation.js' %}"></script>
+  <script src="{% static 'literature/item-form.js' %}"></script>
+{% endblock extra_js %}

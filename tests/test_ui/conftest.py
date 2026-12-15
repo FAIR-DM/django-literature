@@ -20,6 +20,12 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
 @pytest.fixture
+def tests_data():
+    """Return the directory of the sample files the tests read."""
+    return DATA_DIR
+
+
+@pytest.fixture
 def stage_import(client):
     """Return a function that submits a file to the import form and returns the response.
 
@@ -98,9 +104,9 @@ def populated_item(db):
     return item
 
 
-#: The four fields that are on ``Item`` but never on ``ItemForm``, shared
-#: by ``test_fieldgroups.py`` (which checks the field-group partition against
-#: it) and ``test_forms.py`` (which checks ``ItemForm`` itself against it).
+#: The four fields that are on ``Item`` but never in a field group, shared by
+#: ``test_fieldgroups.py`` (which checks the field-group partition against it) and
+#: ``test_editor.py`` (which checks the editor's columns against it).
 #: ``categories`` and ``custom`` are excluded because the form never carries
 #: them; ``created`` and ``modified`` because they are auto-managed
 #: timestamps, not CSL variables.

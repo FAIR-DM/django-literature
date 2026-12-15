@@ -24,6 +24,7 @@ A Django app for storing, managing, and converting bibliographic references usin
 - **Partial date support** — year-only, year-month, full year-month-day, and date ranges via `django-partial-dates`.
 - **Identifier validation** — model-layer validators for DOI, ISBN, ISSN, URL, PMID, and PMCID formats.
 - **Ordered contributors** — author, editor, and translator order is preserved independently within each role on an item.
+- **Cite and export a reference** — the web interface's reference page draws any reference in APA, Chicago, Harvard, MLA, IEEE, Vancouver or Nature, copies it with its italics, shows the in-text form, and downloads it as BibTeX, RIS or CSL JSON, all on your own server.
 - **i18n ready** — all user-facing strings wrapped with `gettext_lazy`; ships a pre-generated `locale/en/LC_MESSAGES/django.po` catalog.
 
 ---

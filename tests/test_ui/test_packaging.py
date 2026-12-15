@@ -1,6 +1,9 @@
 """Tests proving django-mvp only ever arrives through the opt-in ``ui`` extra."""
 
+import shutil
+import subprocess
 import tomllib
+import zipfile
 from pathlib import Path
 
 PYPROJECT_PATH = Path(__file__).resolve().parents[2] / "pyproject.toml"
@@ -56,3 +59,41 @@ class TestOnlyLiteratureIsPackaged:
         pyproject = load_pyproject()
         wheel = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]
         assert wheel["packages"] == ["literature"]
+
+
+STYLES_DIRECTORY = "literature/ui/static/literature/styles/"
+STYLE_FILES = [
+    "apa.csl",
+    "chicago-author-date.csl",
+    "harvard-cite-them-right.csl",
+    "ieee.csl",
+    "modern-language-association.csl",
+    "nature.csl",
+    "vancouver.csl",
+]
+STOP_WORD_FILES = ["stop-words.json", "stop-words-LICENSE.txt"]
+
+
+class TestCitationStylesArePackaged:
+    def test_the_wheel_holds_the_style_files_the_stop_words_and_their_readme(
+        self, tmp_path
+    ):
+        subprocess.run(  # noqa: S603
+            [shutil.which("uv"), "build", "--wheel", "--out-dir", str(tmp_path)],
+            cwd=PYPROJECT_PATH.parent,
+            check=True,
+            capture_output=True,
+        )
+        (wheel,) = tmp_path.glob("*.whl")
+        with zipfile.ZipFile(wheel) as archive:
+            names = set(archive.namelist())
+        expected = {
+            STYLES_DIRECTORY + name
+            for name in [*STYLE_FILES, *STOP_WORD_FILES, "README.md"]
+        }
+        assert expected <= names
+
+    def test_deptry_maps_the_two_packages_to_their_module_names(self):
+        mapping = load_pyproject()["tool"]["deptry"]["package_module_name_map"]
+        assert mapping["citeproc-py"] == "citeproc"
+        assert mapping["django-object-preferences"] == "object_preferences"

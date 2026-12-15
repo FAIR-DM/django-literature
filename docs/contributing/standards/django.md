@@ -101,8 +101,8 @@ opening it.
   check.
 - **A view deals with the request and the response:** who is asking, what they sent, which model
   or queryset method to call, what to send back, and what the template needs.
-- **Use the hooks the generic view already has:** `get_queryset`, `get_form_kwargs`,
-  `form_valid`, `get_context_data`, `get_success_url`. Do not override `get`, `post` or
+- **Use the hooks the generic view already has:** `get_queryset`, `get_context_data`,
+  `form_valid`, `get_success_url`. Do not override `get`, `post` or
   `dispatch` to do what a hook does.
 - **A view method that makes a decision about the data is in the wrong place.** Move the decision
   to the model and call it.

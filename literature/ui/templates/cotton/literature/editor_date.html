@@ -1,0 +1,48 @@
+{% load i18n %}
+{# @description One date of a reference, typed freely and read back in words: "2017", "2017-12", "4 Dec 2017". It can take an end date, which can be removed again, and a "today" shortcut. Must sit inside the editor's Alpine component, which reads and says back the dates. #}
+{# @prop slot_name:text | description:"The Alpine expression that evaluates to the date's slot, such as slot inside a loop or 'accessed' for one date." #}
+{# @prop today:boolean | default:False | description:"Offer a link that fills in today's date." #}
+<c-vars slot_name today=False />
+<div class="flex items-center justify-between gap-2 mb-1">
+  <label :for="'date-' + {{ slot_name }}" class="label text-sm font-medium text-base-content" x-effect="$el.textContent = dateLabel({{ slot_name }})"></label>
+  <div class="flex items-center gap-2 text-xs">
+    {% if today %}<button type="button" class="link link-hover text-primary" x-on:click="today({{ slot_name }})">{% translate "today" %}</button>{% endif %}
+    <button type="button" class="link link-hover text-primary" x-show="!endShown[{{ slot_name }}]" x-on:click="showEnd({{ slot_name }})" data-editor-add-end>{% translate "add end date" %}</button>
+    <button type="button" class="link link-hover text-error" x-show="endShown[{{ slot_name }}]" x-cloak x-on:click="removeEnd({{ slot_name }})" data-editor-remove-end>{% translate "remove end date" %}</button>
+  </div>
+</div>
+<div class="flex items-start gap-2">
+  <div class="flex-1 min-w-0">
+    <input type="text" :id="'date-' + {{ slot_name }}" class="input w-full tabular-nums"
+           :value="dateInput({{ slot_name }}, 'begin')"
+           x-on:input="setDate({{ slot_name }}, 'begin', $event.target.value)"
+           x-on:blur="tidyDate({{ slot_name }}, 'begin'); $event.target.value = dateInput({{ slot_name }}, 'begin')"
+           placeholder="{% translate '2017, 2017-12 or 4 Dec 2017' %}"
+           :aria-describedby="'date-' + {{ slot_name }} + '-note'"
+           :aria-invalid="!!dateProblem({{ slot_name }}, 'begin')"
+           :class="dateProblem({{ slot_name }}, 'begin') && 'input-error'"
+           autocomplete="off" :data-editor-date="{{ slot_name }}">
+    <p :id="'date-' + {{ slot_name }} + '-note'" class="text-xs mt-1"
+       :class="dateProblem({{ slot_name }}, 'begin') ? 'text-error' : 'literature-editor-muted'"
+       x-show="dateNote({{ slot_name }}, 'begin') || err('dates.' + {{ slot_name }} + '.begin') || importedText({{ slot_name }})"
+       x-effect="$el.textContent = err('dates.' + {{ slot_name }} + '.begin') || (dateNote({{ slot_name }}, 'begin') || {}).text || t('date.imported', { text: importedText({{ slot_name }}) })"></p>
+  </div>
+  <template x-if="endShown[{{ slot_name }}]">
+    <div class="flex-1 min-w-0">
+      <label class="sr-only" :for="'date-' + {{ slot_name }} + '-end'">{% translate "End date" %}</label>
+      <input type="text" :id="'date-' + {{ slot_name }} + '-end'" class="input w-full tabular-nums"
+             :value="dateInput({{ slot_name }}, 'end')"
+             x-on:input="setDate({{ slot_name }}, 'end', $event.target.value)"
+             x-on:blur="tidyDate({{ slot_name }}, 'end'); $event.target.value = dateInput({{ slot_name }}, 'end')"
+             placeholder="{% translate 'until…' %}"
+             :aria-describedby="'date-' + {{ slot_name }} + '-end-note'"
+             :aria-invalid="!!dateProblem({{ slot_name }}, 'end')"
+             :class="dateProblem({{ slot_name }}, 'end') && 'input-error'"
+             autocomplete="off">
+      <p :id="'date-' + {{ slot_name }} + '-end-note'" class="text-xs mt-1"
+         :class="dateProblem({{ slot_name }}, 'end') ? 'text-error' : 'literature-editor-muted'"
+         x-show="dateNote({{ slot_name }}, 'end') || err('dates.' + {{ slot_name }} + '.end')"
+         x-effect="$el.textContent = err('dates.' + {{ slot_name }} + '.end') || (dateNote({{ slot_name }}, 'end') || {}).text"></p>
+    </div>
+  </template>
+</div>

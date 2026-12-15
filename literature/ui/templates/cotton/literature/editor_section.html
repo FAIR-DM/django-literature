@@ -1,0 +1,17 @@
+{# @description One card of the editor: a heading, an optional line beside it (a count, a link) and the section's fields. The card is a landmark named by its heading, and the rail's links scroll to its id. #}
+{# @prop id:text | description:"The card's id, such as sec-who; the rail links to it." #}
+{# @prop title:text | description:"The heading." #}
+{# @slot aside — Optional: what sits beside the heading, on the right. #}
+{# @slot The section's content. #}
+<c-vars id title />
+<section id="{{ id }}" class="literature-editor-card flex flex-col gap-4" aria-labelledby="{{ id }}-h" {{ attrs }}>
+  {% if aside %}
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="{{ id }}-h" class="font-semibold text-lg">{{ title }}</h2>
+      {{ aside }}
+    </div>
+  {% else %}
+    <h2 id="{{ id }}-h" class="font-semibold text-lg">{{ title }}</h2>
+  {% endif %}
+  {{ slot }}
+</section>

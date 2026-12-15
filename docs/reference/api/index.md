@@ -9,6 +9,7 @@ models
 converters
 importers
 choices
+duplicates
 validators
 utils
 ui

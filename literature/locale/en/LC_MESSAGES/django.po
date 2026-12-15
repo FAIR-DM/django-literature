@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 15:02+0000\n"
+"POT-Creation-Date: 2026-12-15 01:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,1223 +18,1183 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: choices.py:27
+#: choices.py:18
 msgid "Article"
 msgstr ""
 
-#: choices.py:28
+#: choices.py:19
 msgid "Journal Article"
 msgstr ""
 
-#: choices.py:29
+#: choices.py:20
 msgid "Magazine Article"
 msgstr ""
 
-#: choices.py:30
+#: choices.py:21
 msgid "Newspaper Article"
 msgstr ""
 
-#: choices.py:31
+#: choices.py:22
 msgid "Bill"
 msgstr ""
 
-#: choices.py:32
+#: choices.py:23
 msgid "Book"
 msgstr ""
 
-#: choices.py:33
+#: choices.py:24
 msgid "Broadcast"
 msgstr ""
 
-#: choices.py:34
+#: choices.py:25 ui/fieldgroups.py:337
 msgid "Chapter"
 msgstr ""
 
-#: choices.py:35
+#: choices.py:26
 msgid "Classic"
 msgstr ""
 
-#: choices.py:36
+#: choices.py:27 ui/fieldgroups.py:392
 msgid "Collection"
 msgstr ""
 
-#: choices.py:37
+#: choices.py:28
 msgid "Dataset"
 msgstr ""
 
-#: choices.py:38
+#: choices.py:29
 msgid "Document"
 msgstr ""
 
-#: choices.py:39
+#: choices.py:30
 msgid "Entry"
 msgstr ""
 
-#: choices.py:40
+#: choices.py:31
 msgid "Dictionary Entry"
 msgstr ""
 
-#: choices.py:41
+#: choices.py:32
 msgid "Encyclopedia Entry"
 msgstr ""
 
-#: choices.py:42 ui/fieldgroups.py:82
+#: choices.py:33 ui/fieldgroups.py:75 ui/fieldgroups.py:326
+#: ui/templates/cotton/literature/editor_text.html:55
 msgid "Event"
 msgstr ""
 
-#: choices.py:43
+#: choices.py:34
 msgid "Figure"
 msgstr ""
 
-#: choices.py:44
+#: choices.py:35
 msgid "Graphic"
 msgstr ""
 
-#: choices.py:45
+#: choices.py:36
 msgid "Hearing"
 msgstr ""
 
-#: choices.py:46
+#: choices.py:37
 msgid "Interview"
 msgstr ""
 
-#: choices.py:47
+#: choices.py:38
 msgid "Legal Case"
 msgstr ""
 
-#: choices.py:48
+#: choices.py:39
 msgid "Legislation"
 msgstr ""
 
-#: choices.py:49
+#: choices.py:40
 msgid "Manuscript"
 msgstr ""
 
-#: choices.py:50
+#: choices.py:41
 msgid "Map"
 msgstr ""
 
-#: choices.py:51
+#: choices.py:42
 msgid "Motion Picture"
 msgstr ""
 
-#: choices.py:52
+#: choices.py:43
 msgid "Musical Score"
 msgstr ""
 
-#: choices.py:53
+#: choices.py:44
 msgid "Pamphlet"
 msgstr ""
 
-#: choices.py:54
+#: choices.py:45
 msgid "Conference Paper"
 msgstr ""
 
-#: choices.py:55
+#: choices.py:46
 msgid "Patent"
 msgstr ""
 
-#: choices.py:56
+#: choices.py:47
 msgid "Performance"
 msgstr ""
 
-#: choices.py:57
+#: choices.py:48
 msgid "Periodical"
 msgstr ""
 
-#: choices.py:58
+#: choices.py:49
 msgid "Personal Communication"
 msgstr ""
 
-#: choices.py:59
+#: choices.py:50
 msgid "Post"
 msgstr ""
 
-#: choices.py:60
+#: choices.py:51
 msgid "Blog Post"
 msgstr ""
 
-#: choices.py:61
+#: choices.py:52
 msgid "Regulation"
 msgstr ""
 
-#: choices.py:62
+#: choices.py:53
 msgid "Report"
 msgstr ""
 
-#: choices.py:63
+#: choices.py:54
 msgid "Review"
 msgstr ""
 
-#: choices.py:64
+#: choices.py:55
 msgid "Book Review"
 msgstr ""
 
-#: choices.py:65
+#: choices.py:56
 msgid "Software"
 msgstr ""
 
-#: choices.py:66
+#: choices.py:57
 msgid "Song"
 msgstr ""
 
-#: choices.py:67
+#: choices.py:58
 msgid "Speech"
 msgstr ""
 
-#: choices.py:68
+#: choices.py:59
 msgid "Standard"
 msgstr ""
 
-#: choices.py:69
+#: choices.py:60
 msgid "Thesis"
 msgstr ""
 
-#: choices.py:70
+#: choices.py:61
 msgid "Treaty"
 msgstr ""
 
-#: choices.py:71
+#: choices.py:62
 msgid "Webpage"
 msgstr ""
 
-#: choices.py:83 ui/contributors.py:39
+#: choices.py:75 ui/contributors.py:28
 msgid "Author"
 msgid_plural "Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:84 ui/contributors.py:40
+#: choices.py:76 ui/contributors.py:29
 msgid "Chair"
 msgid_plural "Chairs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:85 ui/contributors.py:41
+#: choices.py:77 ui/contributors.py:31
 msgid "Collection Editor"
 msgid_plural "Collection Editors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:86 ui/contributors.py:42
+#: choices.py:78 ui/contributors.py:33
 msgid "Compiler"
 msgid_plural "Compilers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:87 ui/contributors.py:43
+#: choices.py:79 ui/contributors.py:34
 msgid "Composer"
 msgid_plural "Composers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:88 ui/contributors.py:44
+#: choices.py:80 ui/contributors.py:36
 msgid "Container Author"
 msgid_plural "Container Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:89 ui/contributors.py:45 ui/filters.py:146
+#: choices.py:81 ui/contributors.py:38 ui/views.py:1121
 msgid "Contributor"
 msgid_plural "Contributors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:90 ui/contributors.py:46
+#: choices.py:82 ui/contributors.py:39
 msgid "Curator"
 msgid_plural "Curators"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:91 ui/contributors.py:47
+#: choices.py:83 ui/contributors.py:40
 msgid "Director"
 msgid_plural "Directors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:92 ui/contributors.py:48
+#: choices.py:84 ui/contributors.py:41
 msgid "Editor"
 msgid_plural "Editors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:93 ui/contributors.py:49
+#: choices.py:85 ui/contributors.py:43
 msgid "Editorial Director"
 msgid_plural "Editorial Directors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:94 ui/contributors.py:50
+#: choices.py:86 ui/contributors.py:46
 msgid "Executive Producer"
 msgid_plural "Executive Producers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:95 ui/contributors.py:51
+#: choices.py:87 ui/contributors.py:48
 msgid "Guest"
 msgid_plural "Guests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:96 ui/contributors.py:52
+#: choices.py:88 ui/contributors.py:49
 msgid "Host"
 msgid_plural "Hosts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:97 ui/contributors.py:53
+#: choices.py:89 ui/contributors.py:50
 msgid "Illustrator"
 msgid_plural "Illustrators"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:98 ui/contributors.py:54
+#: choices.py:90 ui/contributors.py:51
 msgid "Interviewer"
 msgid_plural "Interviewers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:99 ui/contributors.py:55
+#: choices.py:91 ui/contributors.py:52
 msgid "Narrator"
 msgid_plural "Narrators"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:100 ui/contributors.py:56
+#: choices.py:92 ui/contributors.py:53
 msgid "Organizer"
 msgid_plural "Organizers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:101 ui/contributors.py:57
+#: choices.py:93 ui/contributors.py:55
 msgid "Original Author"
 msgid_plural "Original Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:102 ui/contributors.py:58
+#: choices.py:94 ui/contributors.py:57
 msgid "Performer"
 msgid_plural "Performers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:103 ui/contributors.py:59
+#: choices.py:95 ui/contributors.py:58
 msgid "Producer"
 msgid_plural "Producers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:104 ui/contributors.py:60
+#: choices.py:96 ui/contributors.py:59
 msgid "Recipient"
 msgid_plural "Recipients"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:105 ui/contributors.py:61
+#: choices.py:97 ui/contributors.py:61
 msgid "Reviewed Author"
 msgid_plural "Reviewed Authors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:106 ui/contributors.py:62
+#: choices.py:98 ui/contributors.py:64
 msgid "Script Writer"
 msgid_plural "Script Writers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:107 ui/contributors.py:63
+#: choices.py:99 ui/contributors.py:67
 msgid "Series Creator"
 msgid_plural "Series Creators"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:108 ui/contributors.py:64
+#: choices.py:100 ui/contributors.py:69
 msgid "Translator"
 msgid_plural "Translators"
 msgstr[0] ""
 msgstr[1] ""
 
-#: choices.py:120
+#: choices.py:113 ui/fieldgroups.py:534
 msgid "Accessed"
 msgstr ""
 
-#: choices.py:121
+#: choices.py:114
 msgid "Available Date"
 msgstr ""
 
-#: choices.py:122
+#: choices.py:115
 msgid "Event Date"
 msgstr ""
 
-#: choices.py:123 ui/tables.py:168
-#: ui/templates/literature/ui/item_list_item.html:34
+#: choices.py:116 ui/tables.py:113
 msgid "Issued"
 msgstr ""
 
-#: choices.py:124
+#: choices.py:117
 msgid "Original Date"
 msgstr ""
 
-#: choices.py:125
+#: choices.py:118 ui/fieldgroups.py:537
 msgid "Submitted"
 msgstr ""
 
-#: converters.py:295
+#: converters.py:270
 msgid "CSL JSON item missing both 'citation-key' and 'id' fields"
 msgstr ""
 
-#: converters.py:400
+#: converters.py:391
 msgid "CSL JSON item missing required 'type' field"
 msgstr ""
 
-#: converters.py:402
+#: converters.py:394
 #, python-brace-format
 msgid "Unknown CSL JSON item type: '{type}'"
 msgstr ""
 
-#: importers/base.py:57
+#: importers/base.py:48
 #, python-brace-format
 msgid "{error}: {message}"
 msgstr ""
 
-#: importers/base.py:58
+#: importers/base.py:49
 #, python-brace-format
 msgid "{error} (no further detail)"
 msgstr ""
 
-#: importers/bibtex.py:646
+#: importers/bibtex.py:601 ui/templates/literature/ui/item_detail.html:36
 msgid "BibTeX"
 msgstr ""
 
-#: importers/bibtex.py:724 importers/ris.py:118
+#: importers/bibtex.py:638 importers/ris.py:123
 #, python-brace-format
 msgid ""
 "Could not decode this file as {encoding}: invalid byte at offset {offset}."
 msgstr ""
 
-#: importers/bibtex.py:732
+#: importers/bibtex.py:647
 msgid "No BibTeX entries found. Is this a BibTeX file?"
 msgstr ""
 
-#: importers/bibtex.py:738
+#: importers/bibtex.py:653
 msgid "This file nests braces too deeply to read."
 msgstr ""
 
-#: importers/bibtex.py:768
+#: importers/bibtex.py:667
 msgid "This is a @preamble block, not a bibliographic record."
 msgstr ""
 
-#: importers/bibtex.py:769
+#: importers/bibtex.py:669
 msgid "This is a @comment block, not a bibliographic record."
 msgstr ""
 
-#: importers/config.py:51
+#: importers/config.py:45
 #, python-brace-format
 msgid ""
 "LITERATURE must be a dict, not {actual} — the format list goes under a "
 "'BIB_FORMATS' key."
 msgstr ""
 
-#: importers/config.py:58
+#: importers/config.py:52
 msgid ""
 "LITERATURE['BIB_FORMATS'] must be a list of dotted paths, not {actual}: "
 "{value!r}"
 msgstr ""
 
-#: importers/config.py:68
+#: importers/config.py:62
 #, python-brace-format
 msgid "'{path}' in LITERATURE['BIB_FORMATS'] could not be imported: {error}"
 msgstr ""
 
-#: importers/config.py:72
+#: importers/config.py:68
 #, python-brace-format
 msgid "'{path}' in LITERATURE['BIB_FORMATS'] is not a BibFormat subclass."
 msgstr ""
 
-#: importers/config.py:77
+#: importers/config.py:75
 #, python-brace-format
 msgid ""
 "'{path}' in LITERATURE['BIB_FORMATS'] does not implement {missing} and "
 "cannot be used."
 msgstr ""
 
-#: importers/config.py:84
+#: importers/config.py:82
 #, python-brace-format
 msgid "'{path}' in LITERATURE['BIB_FORMATS'] must set a non-empty 'name'."
 msgstr ""
 
-#: importers/exceptions.py:73
+#: importers/exceptions.py:63
 #, python-brace-format
 msgid "No import format named '{name}'. Configured formats: {available}."
 msgstr ""
 
-#: importers/exceptions.py:78
+#: importers/exceptions.py:70
 #, python-brace-format
 msgid "No import format named '{name}'. No import formats are configured."
 msgstr ""
 
-#: importers/results.py:26
+#: importers/results.py:18
 msgid "Created"
 msgstr ""
 
-#: importers/results.py:27
+#: importers/results.py:19 ui/templates/cotton/literature/import_rows.html:37
+#: ui/templates/cotton/literature/import_rows.html:42
 msgid "Skipped"
 msgstr ""
 
-#: importers/results.py:28
+#: importers/results.py:20
 msgid "Failed"
 msgstr ""
 
-#: importers/ris.py:145
+#: importers/ris.py:151
 msgid ""
 "No RIS tag lines found. Is this an RIS file, or in an unexpected encoding?"
 msgstr ""
 
-#: importers/ris.py:147
+#: importers/ris.py:157
 msgid "This file carries RIS tags but no 'TY' (reference type) tag anywhere."
 msgstr ""
 
-#: importers/ris.py:1040
+#: importers/ris.py:1179 ui/templates/literature/ui/item_detail.html:37
 msgid "RIS"
 msgstr ""
 
-#: importers/ris.py:1068
+#: importers/ris.py:1203
 msgid "This is header material, not a record."
 msgstr ""
 
-#: importers/ris.py:1072
+#: importers/ris.py:1207
 msgid "This entry carries no 'TY' (reference type) tag."
 msgstr ""
 
-#: importers/ris.py:1075
+#: importers/ris.py:1212
 msgid ""
 "This entry carries only a 'TY' (reference type) tag and no other content."
 msgstr ""
 
-#: importers/ris.py:1117
+#: importers/ris.py:1256
 #, python-brace-format
 msgid ""
 "This entry's citation key is {length} characters, which is longer than the "
 "{limit}-character limit."
 msgstr ""
 
-#: models.py:41
+#: models.py:28
 msgid "citation key"
 msgstr ""
 
-#: models.py:42
+#: models.py:29
 msgid "CSL JSON: citation-key (or id fallback). Need not be unique."
 msgstr ""
 
-#: models.py:47
+#: models.py:34
 msgid "type"
 msgstr ""
 
-#: models.py:49
+#: models.py:36
 msgid "CSL JSON: type"
 msgstr ""
 
-#: models.py:57
+#: models.py:43
 msgid "title"
 msgstr ""
 
-#: models.py:58
+#: models.py:44
 msgid "CSL JSON: title"
 msgstr ""
 
-#: models.py:63
+#: models.py:49
 msgid "short title"
 msgstr ""
 
-#: models.py:64
+#: models.py:50
 msgid "CSL JSON: title-short (also imports deprecated shortTitle)"
 msgstr ""
 
-#: models.py:69
+#: models.py:55
 msgid "original title"
 msgstr ""
 
-#: models.py:70
+#: models.py:56
 msgid "CSL JSON: original-title"
 msgstr ""
 
-#: models.py:76
+#: models.py:62
 msgid "container title"
 msgstr ""
 
-#: models.py:77
+#: models.py:63
 msgid "CSL JSON: container-title"
 msgstr ""
 
-#: models.py:82
+#: models.py:68
 msgid "container title short"
 msgstr ""
 
-#: models.py:83
+#: models.py:69
 msgid "CSL JSON: container-title-short"
 msgstr ""
 
-#: models.py:88
+#: models.py:74
 msgid "collection title"
 msgstr ""
 
-#: models.py:89
+#: models.py:75
 msgid "CSL JSON: collection-title"
 msgstr ""
 
-#: models.py:94
+#: models.py:80
 msgid "volume title"
 msgstr ""
 
-#: models.py:95
+#: models.py:81
 msgid "CSL JSON: volume-title"
 msgstr ""
 
-#: models.py:100
+#: models.py:86
 msgid "volume title short"
 msgstr ""
 
-#: models.py:101
+#: models.py:87
 msgid "CSL JSON: volume-title-short"
 msgstr ""
 
-#: models.py:106
+#: models.py:92
 msgid "part title"
 msgstr ""
 
-#: models.py:107
+#: models.py:93
 msgid "CSL JSON: part-title"
 msgstr ""
 
-#: models.py:112
+#: models.py:98
 msgid "reviewed title"
 msgstr ""
 
-#: models.py:113
+#: models.py:99
 msgid "CSL JSON: reviewed-title"
 msgstr ""
 
-#: models.py:118
+#: models.py:104
 msgid "reviewed genre"
 msgstr ""
 
-#: models.py:119
+#: models.py:105
 msgid "CSL JSON: reviewed-genre"
 msgstr ""
 
-#: models.py:125
+#: models.py:110
 msgid "abstract"
 msgstr ""
 
-#: models.py:126
+#: models.py:111
 msgid "CSL JSON: abstract"
 msgstr ""
 
-#: models.py:130
+#: models.py:115
 msgid "note"
 msgstr ""
 
-#: models.py:131
+#: models.py:116
 msgid "CSL JSON: note"
 msgstr ""
 
-#: models.py:135
+#: models.py:120
 msgid "annotation"
 msgstr ""
 
-#: models.py:136
+#: models.py:121
 msgid "CSL JSON: annote"
 msgstr ""
 
-#: models.py:144
+#: models.py:128
 msgid "publisher"
 msgstr ""
 
-#: models.py:145
+#: models.py:129
 msgid "CSL JSON: publisher"
 msgstr ""
 
-#: models.py:150
+#: models.py:134
 msgid "publisher place"
 msgstr ""
 
-#: models.py:151
+#: models.py:135
 msgid "CSL JSON: publisher-place"
 msgstr ""
 
-#: models.py:156
+#: models.py:140
 msgid "original publisher"
 msgstr ""
 
-#: models.py:157
+#: models.py:141
 msgid "CSL JSON: original-publisher"
 msgstr ""
 
-#: models.py:162
+#: models.py:146
 msgid "original publisher place"
 msgstr ""
 
-#: models.py:163
+#: models.py:147
 msgid "CSL JSON: original-publisher-place"
 msgstr ""
 
-#: models.py:170
+#: models.py:153
 msgid "event title"
 msgstr ""
 
-#: models.py:171
+#: models.py:154
 msgid "CSL JSON: event-title (also imports deprecated event)"
 msgstr ""
 
-#: models.py:176
+#: models.py:159
 msgid "event place"
 msgstr ""
 
-#: models.py:177
+#: models.py:160
 msgid "CSL JSON: event-place"
 msgstr ""
 
-#: models.py:184
+#: models.py:166
 msgid "volume"
 msgstr ""
 
-#: models.py:185
+#: models.py:167
 msgid "CSL JSON: volume (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:190
+#: models.py:172
 msgid "issue"
 msgstr ""
 
-#: models.py:191
+#: models.py:173
 msgid "CSL JSON: issue (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:196
+#: models.py:178
 msgid "page"
 msgstr ""
 
-#: models.py:197
+#: models.py:179
 msgid "CSL JSON: page (e.g. '171-175')"
 msgstr ""
 
-#: models.py:202
+#: models.py:184
 msgid "page first"
 msgstr ""
 
-#: models.py:203
+#: models.py:185
 msgid "CSL JSON: page-first (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:208
+#: models.py:190
 msgid "number"
 msgstr ""
 
-#: models.py:209
+#: models.py:191
 msgid "CSL JSON: number"
 msgstr ""
 
-#: models.py:214
+#: models.py:196
 msgid "number of pages"
 msgstr ""
 
-#: models.py:215
+#: models.py:197
 msgid "CSL JSON: number-of-pages (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:220
+#: models.py:202
 msgid "number of volumes"
 msgstr ""
 
-#: models.py:221
+#: models.py:203
 msgid "CSL JSON: number-of-volumes (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:226
+#: models.py:208
 msgid "edition"
 msgstr ""
 
-#: models.py:227
+#: models.py:209
 msgid "CSL JSON: edition (string-or-number, e.g. '2nd', 3)"
 msgstr ""
 
-#: models.py:232
+#: models.py:214
 msgid "version"
 msgstr ""
 
-#: models.py:233
+#: models.py:215
 msgid "CSL JSON: version"
 msgstr ""
 
-#: models.py:238
+#: models.py:220
 msgid "chapter number"
 msgstr ""
 
-#: models.py:239
+#: models.py:221
 msgid "CSL JSON: chapter-number (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:244
+#: models.py:226
 msgid "collection number"
 msgstr ""
 
-#: models.py:245
+#: models.py:227
 msgid "CSL JSON: collection-number (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:250
+#: models.py:232
 msgid "section"
 msgstr ""
 
-#: models.py:251
+#: models.py:233
 msgid "CSL JSON: section"
 msgstr ""
 
-#: models.py:256
+#: models.py:238
 msgid "part"
 msgstr ""
 
-#: models.py:257
+#: models.py:239
 msgid "CSL JSON: part (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:262
+#: models.py:244
 msgid "supplement"
 msgstr ""
 
-#: models.py:263
+#: models.py:245
 msgid "CSL JSON: supplement (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:268
+#: models.py:250
 msgid "printing"
 msgstr ""
 
-#: models.py:269
+#: models.py:251
 msgid "CSL JSON: printing (string-or-number stored as string)"
 msgstr ""
 
-#: models.py:276
+#: models.py:257
 msgid "status"
 msgstr ""
 
-#: models.py:277
+#: models.py:258
 msgid "CSL JSON: status"
 msgstr ""
 
-#: models.py:282
+#: models.py:263
 msgid "medium"
 msgstr ""
 
-#: models.py:283
+#: models.py:264
 msgid "CSL JSON: medium"
 msgstr ""
 
-#: models.py:288
+#: models.py:269
 msgid "genre"
 msgstr ""
 
-#: models.py:289
+#: models.py:270
 msgid "CSL JSON: genre"
 msgstr ""
 
-#: models.py:294
+#: models.py:275
 msgid "language"
 msgstr ""
 
-#: models.py:295
+#: models.py:276
 msgid "CSL JSON: language (BCP 47 tag, e.g. 'en')"
 msgstr ""
 
-#: models.py:302
+#: models.py:282
 msgid "archive"
 msgstr ""
 
-#: models.py:303
+#: models.py:283
 msgid "CSL JSON: archive"
 msgstr ""
 
-#: models.py:308
+#: models.py:288
 msgid "archive collection"
 msgstr ""
 
-#: models.py:309
+#: models.py:289
 msgid "CSL JSON: archive_collection (note: underscored in CSL JSON)"
 msgstr ""
 
-#: models.py:314
+#: models.py:294
 msgid "archive location"
 msgstr ""
 
-#: models.py:315
+#: models.py:295
 msgid "CSL JSON: archive_location (note: underscored in CSL JSON)"
 msgstr ""
 
-#: models.py:320
+#: models.py:300
 msgid "archive place"
 msgstr ""
 
-#: models.py:321
+#: models.py:301
 msgid "CSL JSON: archive-place"
 msgstr ""
 
-#: models.py:326
+#: models.py:306
 msgid "authority"
 msgstr ""
 
-#: models.py:327
+#: models.py:307
 msgid "CSL JSON: authority"
 msgstr ""
 
-#: models.py:332
+#: models.py:312
 msgid "jurisdiction"
 msgstr ""
 
-#: models.py:333
+#: models.py:313
 msgid "CSL JSON: jurisdiction"
 msgstr ""
 
-#: models.py:338
+#: models.py:318
 msgid "call number"
 msgstr ""
 
-#: models.py:339
+#: models.py:319
 msgid "CSL JSON: call-number"
 msgstr ""
 
-#: models.py:344
+#: models.py:324
 msgid "dimensions"
 msgstr ""
 
-#: models.py:345
+#: models.py:325
 msgid "CSL JSON: dimensions"
 msgstr ""
 
-#: models.py:350
+#: models.py:330
 msgid "division"
 msgstr ""
 
-#: models.py:351
+#: models.py:331
 msgid "CSL JSON: division"
 msgstr ""
 
-#: models.py:356
+#: models.py:336
 msgid "scale"
 msgstr ""
 
-#: models.py:357
+#: models.py:337
 msgid "CSL JSON: scale"
 msgstr ""
 
-#: models.py:362
+#: models.py:342
 msgid "source"
 msgstr ""
 
-#: models.py:363
+#: models.py:343
 msgid "CSL JSON: source"
 msgstr ""
 
-#: models.py:367
+#: models.py:347 ui/templates/literature/ui/import_preview.html:54
 msgid "references"
 msgstr ""
 
-#: models.py:368
+#: models.py:348
 msgid "CSL JSON: references"
 msgstr ""
 
-#: models.py:375
+#: models.py:354
 msgid "journal abbreviation"
 msgstr ""
 
-#: models.py:376
+#: models.py:355
 msgid "CSL JSON: journalAbbreviation (camelCase in CSL JSON)"
 msgstr ""
 
-#: models.py:381
-msgid "citation label"
-msgstr ""
-
-#: models.py:382
-msgid "CSL JSON: citation-label (processor-generated; stored for round-trip)"
-msgstr ""
-
-#: models.py:387
-msgid "citation number"
-msgstr ""
-
-#: models.py:388
-msgid "CSL JSON: citation-number (string-or-number stored as string)"
-msgstr ""
-
-#: models.py:393
-msgid "first reference note number"
-msgstr ""
-
-#: models.py:394
-msgid ""
-"CSL JSON: first-reference-note-number (string-or-number stored as string)"
-msgstr ""
-
-#: models.py:399
-msgid "locator"
-msgstr ""
-
-#: models.py:400
-msgid "CSL JSON: locator (string-or-number stored as string)"
-msgstr ""
-
-#: models.py:405
-msgid "year suffix"
-msgstr ""
-
-#: models.py:406
-msgid "CSL JSON: year-suffix"
-msgstr ""
-
-#: models.py:412
+#: models.py:360
 msgid "keyword"
 msgstr ""
 
-#: models.py:413
+#: models.py:361
 msgid "CSL JSON: keyword (single comma-separated string)"
 msgstr ""
 
-#: models.py:420
+#: models.py:367
 msgid "categories"
 msgstr ""
 
-#: models.py:421
+#: models.py:368
 msgid "CSL JSON: categories (string array)"
 msgstr ""
 
-#: models.py:426
+#: models.py:373
 msgid "custom"
 msgstr ""
 
-#: models.py:427
+#: models.py:374
 msgid "CSL JSON: custom (arbitrary key-value pairs)"
 msgstr ""
 
-#: models.py:431 models.py:508
+#: models.py:377 models.py:521
 msgid "created"
 msgstr ""
 
-#: models.py:432 models.py:509
+#: models.py:378 models.py:522
 msgid "modified"
 msgstr ""
 
-#: models.py:435 models.py:543 models.py:614 models.py:759
+#: models.py:381 models.py:556 models.py:626 models.py:758
 msgid "item"
 msgstr ""
 
-#: models.py:436
+#: models.py:382
 msgid "items"
 msgstr ""
 
-#: models.py:460
+#: models.py:473
 msgid "family name"
 msgstr ""
 
-#: models.py:461
+#: models.py:474
 msgid "CSL JSON: family"
 msgstr ""
 
-#: models.py:466
+#: models.py:479
 msgid "given name"
 msgstr ""
 
-#: models.py:467
+#: models.py:480
 msgid "CSL JSON: given"
 msgstr ""
 
-#: models.py:472
+#: models.py:485
 msgid "dropping particle"
 msgstr ""
 
-#: models.py:473
+#: models.py:486
 msgid "CSL JSON: dropping-particle (e.g. 'von', 'van')"
 msgstr ""
 
-#: models.py:478
+#: models.py:491
 msgid "non-dropping particle"
 msgstr ""
 
-#: models.py:479
+#: models.py:492
 msgid "CSL JSON: non-dropping-particle (e.g. 'van der', 'de')"
 msgstr ""
 
-#: models.py:484
+#: models.py:497
 msgid "suffix"
 msgstr ""
 
-#: models.py:485
+#: models.py:498
 msgid "CSL JSON: suffix (e.g. 'Jr.', 'III')"
 msgstr ""
 
-#: models.py:490 models.py:649
+#: models.py:503 models.py:667
 msgid "literal"
 msgstr ""
 
-#: models.py:491
+#: models.py:504
 msgid "CSL JSON: literal (institutional names or unparsed strings)"
 msgstr ""
 
-#: models.py:495
+#: models.py:508
 msgid "comma suffix"
 msgstr ""
 
-#: models.py:496
+#: models.py:509
 msgid "CSL JSON: comma-suffix"
 msgstr ""
 
-#: models.py:500
+#: models.py:513
 msgid "static ordering"
 msgstr ""
 
-#: models.py:501
+#: models.py:514
 msgid "CSL JSON: static-ordering (e.g. for East Asian names)"
 msgstr ""
 
-#: models.py:505
+#: models.py:518
 msgid "parse names"
 msgstr ""
 
-#: models.py:506
+#: models.py:519
 msgid "CSL JSON: parse-names (signal to CSL processor)"
 msgstr ""
 
-#: models.py:512 models.py:550
+#: models.py:525 models.py:563
 msgid "name"
 msgstr ""
 
-#: models.py:513
+#: models.py:526
 msgid "names"
 msgstr ""
 
-#: models.py:544
+#: models.py:557
 msgid "The bibliographic item this name is associated with."
 msgstr ""
 
-#: models.py:551
+#: models.py:564
 msgid "The name record for this contributor."
 msgstr ""
 
-#: models.py:556
+#: models.py:569
 msgid "role"
 msgstr ""
 
-#: models.py:557
+#: models.py:570
 msgid "CSL JSON name-variable field (e.g. author, editor, translator)."
 msgstr ""
 
-#: models.py:561
+#: models.py:574
 msgid "order"
 msgstr ""
 
-#: models.py:562
+#: models.py:575
 msgid "Position of this contributor within the (item, role) group."
 msgstr ""
 
-#: models.py:566
+#: models.py:579
 msgid "item name"
 msgstr ""
 
-#: models.py:567
+#: models.py:580
 msgid "item names"
 msgstr ""
 
-#: models.py:615
+#: models.py:627
 msgid "The bibliographic item this date belongs to."
 msgstr ""
 
-#: models.py:620
+#: models.py:632
 msgid "date type"
 msgstr ""
 
-#: models.py:621
+#: models.py:633
 msgid "CSL JSON date-variable slot (e.g. issued, accessed, event-date)."
 msgstr ""
 
-#: models.py:626
+#: models.py:638
 msgid "begin date"
 msgstr ""
 
-#: models.py:627
+#: models.py:640
 msgid ""
 "CSL JSON: date-parts[0] — start or single date with partial-date precision."
 msgstr ""
 
-#: models.py:632
+#: models.py:646
 msgid "end date"
 msgstr ""
 
-#: models.py:633
+#: models.py:648
 msgid ""
 "CSL JSON: date-parts[1] — end date for ranges. Must not be set without begin."
 msgstr ""
 
-#: models.py:638
+#: models.py:654
 msgid "season"
 msgstr ""
 
-#: models.py:639
+#: models.py:656
 msgid ""
 "CSL JSON: season ('1'=Spring, '2'=Summer, '3'=Autumn, '4'=Winter or custom)"
 msgstr ""
 
-#: models.py:643
+#: models.py:661
 msgid "circa"
 msgstr ""
 
-#: models.py:644
+#: models.py:662
 msgid "CSL JSON: circa — approximate date flag."
 msgstr ""
 
-#: models.py:650
+#: models.py:669
 msgid ""
 "CSL JSON: literal — free-text date when structured representation is "
 "impossible."
 msgstr ""
 
-#: models.py:655
+#: models.py:675
 msgid "raw"
 msgstr ""
 
-#: models.py:656
+#: models.py:676
 msgid "CSL JSON: raw — unparsed date string from source."
 msgstr ""
 
-#: models.py:661
+#: models.py:681
 msgid "raw date parts"
 msgstr ""
 
-#: models.py:662
+#: models.py:683
 msgid ""
 "CSL JSON: date-parts — stores original array when normalization to "
 "PartialDate fails."
 msgstr ""
 
-#: models.py:666
+#: models.py:688
 msgid "item date"
 msgstr ""
 
-#: models.py:667
+#: models.py:689
 msgid "item dates"
 msgstr ""
 
-#: models.py:720
+#: models.py:722
 msgid "A date range's end must not be set without a begin."
 msgstr ""
 
-#: models.py:722
+#: models.py:726
 msgid "A date range's end must not fall before its begin."
 msgstr ""
 
-#: models.py:760
+#: models.py:759
 msgid "The bibliographic item this identifier belongs to."
 msgstr ""
 
-#: models.py:764
+#: models.py:763
 msgid "identifier type"
 msgstr ""
 
@@ -1242,417 +1202,2030 @@ msgstr ""
 msgid "Identifier type string (e.g. DOI, ISBN, ISSN, PMID, PMCID, URL, arXiv)."
 msgstr ""
 
-#: models.py:769
+#: models.py:770
 msgid "value"
 msgstr ""
 
-#: models.py:770
+#: models.py:771
 msgid "The identifier value string."
 msgstr ""
 
-#: models.py:774
+#: models.py:775
 msgid "item identifier"
 msgstr ""
 
-#: models.py:775
+#: models.py:776
 msgid "item identifiers"
 msgstr ""
 
-#: ui/apps.py:10
+#: ui/apps.py:12
 msgid "Literature UI"
 msgstr ""
 
-#: ui/catalogue.py:49
+#: ui/catalogue.py:39
 #, python-brace-format
 msgid ""
 "LITERATURE must be a dict, not {actual} — the catalogue view goes under a "
 "'CATALOGUE_VIEW' key."
 msgstr ""
 
-#: ui/catalogue.py:56
+#: ui/catalogue.py:46
 msgid ""
 "LITERATURE['CATALOGUE_VIEW'] must be a dotted path to a view class, not "
 "{actual}: {value!r}"
 msgstr ""
 
-#: ui/catalogue.py:64
+#: ui/catalogue.py:54
 #, python-brace-format
 msgid "'{path}' in LITERATURE['CATALOGUE_VIEW'] could not be imported: {error}"
 msgstr ""
 
-#: ui/catalogue.py:68
+#: ui/catalogue.py:60
 #, python-brace-format
 msgid "'{path}' in LITERATURE['CATALOGUE_VIEW'] is not a class-based view."
 msgstr ""
 
-#: ui/fieldgroups.py:75
-msgid "Core"
+#: ui/citations.py:42
+msgid "Chicago"
 msgstr ""
 
-#: ui/fieldgroups.py:76
-msgid "General"
+#: ui/citations.py:43
+msgid "Harvard"
 msgstr ""
 
-#: ui/fieldgroups.py:77
-msgid "Alternate titles"
+#: ui/citations.py:46
+msgid "Vancouver"
 msgstr ""
 
-#: ui/fieldgroups.py:78
-msgid "Container"
+#: ui/citations.py:47
+msgid "Nature"
 msgstr ""
 
-#: ui/fieldgroups.py:79
-msgid "Publication"
+#: ui/contributors.py:76
+msgid "Edited by"
 msgstr ""
 
-#: ui/fieldgroups.py:80
-msgid "Original publication"
+#: ui/contributors.py:77
+msgid "Translated by"
 msgstr ""
 
-#: ui/fieldgroups.py:81
-msgid "Numbering and pagination"
+#: ui/contributors.py:78
+msgid "Book by"
 msgstr ""
 
-#: ui/fieldgroups.py:83
-msgid "Reviewed work"
+#: ui/contributors.py:79
+msgid "Series edited by"
 msgstr ""
 
-#: ui/fieldgroups.py:84
-msgid "Legal"
+#: ui/contributors.py:80
+msgid "Directed by"
 msgstr ""
 
-#: ui/fieldgroups.py:85
-msgid "Archive"
+#: ui/contributors.py:81
+msgid "Illustrated by"
 msgstr ""
 
-#: ui/fieldgroups.py:86
-msgid "Physical description"
+#: ui/contributors.py:82
+msgid "Compiled by"
 msgstr ""
 
-#: ui/fieldgroups.py:87
-msgid "Processor-generated"
+#: ui/contributors.py:83
+msgid "Curated by"
 msgstr ""
 
-#: ui/filters.py:144 ui/tables.py:121
-msgid "Type"
+#: ui/contributors.py:84
+msgid "Reviewed work by"
 msgstr ""
 
-#: ui/filters.py:147
-msgid "Language"
+#: ui/contributors.py:85
+msgid "With contributions by"
 msgstr ""
 
-#: ui/filters.py:148
-msgid "Year"
+#: ui/editor.py:194
+msgid "The record is not shaped as CSL JSON is."
 msgstr ""
 
-#: ui/forms.py:145
-msgid "A contributor needs a family name or an unparsed name."
+#: ui/editor.py:323 ui/editor.py:360 ui/editor.py:378 ui/editor.py:396
+msgid "This is not in the form the editor sends."
 msgstr ""
 
-#: ui/forms.py:358
-msgid "Format"
+#: ui/editor.py:333
+msgid "This contains a character that cannot be stored."
 msgstr ""
 
-#: ui/forms.py:359
-msgid "The bibliographic file syntax to read the upload as."
-msgstr ""
-
-#: ui/forms.py:362
-msgid "File"
-msgstr ""
-
-#: ui/forms.py:363
-msgid "The bibliography file to import."
-msgstr ""
-
-#: ui/forms.py:366
-msgid "Skip the preview and import immediately"
-msgstr ""
-
-#: ui/forms.py:367
-msgid "Import the file in one step, without a preview to confirm first."
-msgstr ""
-
-#: ui/inlines.py:86 ui/templates/literature/ui/item_detail.html:10
-msgid "Contributors"
-msgstr ""
-
-#: ui/inlines.py:147
+#: ui/editor.py:524
 #, python-format
-msgid "This reference already has a %(slot)s date."
+msgid "A reference can hold at most %(limit)d contributors."
 msgstr ""
 
-#: ui/inlines.py:171 ui/templates/literature/ui/item_detail.html:22
-msgid "Dates"
+#: ui/editor.py:537
+msgid "Enter the organisation's name, or remove this row."
 msgstr ""
 
-#: ui/inlines.py:258
+#: ui/editor.py:541
+msgid "Enter a family name, or remove this row."
+msgstr ""
+
+#: ui/editor.py:544
+msgid "Choose a role."
+msgstr ""
+
+#: ui/editor.py:613
+#, python-format
+msgid "A reference can hold at most %(limit)d identifiers."
+msgstr ""
+
+#: ui/editor.py:626
+msgid "Choose the identifier type."
+msgstr ""
+
+#: ui/editor.py:629
 #, python-format
 msgid "This reference already has a %(kind)s identifier."
 msgstr ""
 
-#: ui/inlines.py:275 ui/templates/literature/ui/item_detail.html:34
-msgid "Identifiers"
+#: ui/editor.py:676 ui/templates/cotton/literature/editor_text.html:12
+msgid "Write the date as a year, a year and month, or a full date."
 msgstr ""
 
-#: ui/tables.py:109 ui/tables.py:282
-msgid "Citation key"
+#: ui/editor.py:694
+msgid "An end date needs a start date."
 msgstr ""
 
-#: ui/tables.py:132
+#: ui/editor.py:696
+msgid "The end date is before the start date."
+msgstr ""
+
+#: ui/fieldgroups.py:68
+msgid "Core"
+msgstr ""
+
+#: ui/fieldgroups.py:69
+msgid "General"
+msgstr ""
+
+#: ui/fieldgroups.py:70
+msgid "Alternate titles"
+msgstr ""
+
+#: ui/fieldgroups.py:71 ui/fieldgroups.py:297 ui/tables.py:98
+#: ui/templates/cotton/literature/editor_text.html:51
+#: ui/templates/literature/ui/contributor_page.html:30
+msgid "Published in"
+msgstr ""
+
+#: ui/fieldgroups.py:72 ui/reference_page.py:43
+#: ui/templates/cotton/literature/editor_text.html:52
+msgid "Publication"
+msgstr ""
+
+#: ui/fieldgroups.py:73 ui/reference_page.py:77
+#: ui/templates/cotton/literature/editor_text.html:53
+msgid "Original publication"
+msgstr ""
+
+#: ui/fieldgroups.py:74
+msgid "Numbering and pagination"
+msgstr ""
+
+#: ui/fieldgroups.py:76 ui/templates/cotton/literature/editor_text.html:56
+msgid "Reviewed work"
+msgstr ""
+
+#: ui/fieldgroups.py:77 ui/reference_page.py:89
+#: ui/templates/cotton/literature/editor_text.html:57
+msgid "Legal"
+msgstr ""
+
+#: ui/fieldgroups.py:78 ui/fieldgroups.py:349
+#: ui/templates/cotton/literature/editor_text.html:58
+msgid "Archive"
+msgstr ""
+
+#: ui/fieldgroups.py:79 ui/templates/cotton/literature/editor_text.html:59
+msgid "Physical description"
+msgstr ""
+
+#: ui/fieldgroups.py:291 ui/tables.py:91
+#: ui/templates/literature/ui/item_form.html:128
 msgid "Title"
 msgstr ""
 
-#: ui/tables.py:148
-msgid "Container title"
+#: ui/fieldgroups.py:292
+msgid "Short title"
 msgstr ""
 
-#: ui/tables.py:153
+#: ui/fieldgroups.py:292
+msgid "A shorter form some styles print."
+msgstr ""
+
+#: ui/fieldgroups.py:294
+msgid "Original title"
+msgstr ""
+
+#: ui/fieldgroups.py:295
+msgid "The title in its original language, for a translation."
+msgstr ""
+
+#: ui/fieldgroups.py:299
+msgid "Short journal or book title"
+msgstr ""
+
+#: ui/fieldgroups.py:300
+msgid "As some styles print it."
+msgstr ""
+
+#: ui/fieldgroups.py:303
+msgid "Journal abbreviation"
+msgstr ""
+
+#: ui/fieldgroups.py:304
+msgid "As styles print it, such as Phys. Rev. Lett."
+msgstr ""
+
+#: ui/fieldgroups.py:306 ui/fieldgroups.py:386
+msgid "Series"
+msgstr ""
+
+#: ui/fieldgroups.py:306
+msgid "A series the work belongs to."
+msgstr ""
+
+#: ui/fieldgroups.py:307
+msgid "Number in series"
+msgstr ""
+
+#: ui/fieldgroups.py:308
+msgid "Volume title"
+msgstr ""
+
+#: ui/fieldgroups.py:309
+msgid "Short volume title"
+msgstr ""
+
+#: ui/fieldgroups.py:310
+msgid "Part title"
+msgstr ""
+
+#: ui/fieldgroups.py:311
+msgid "Title of the reviewed work"
+msgstr ""
+
+#: ui/fieldgroups.py:312
+msgid "Reviewed work type"
+msgstr ""
+
+#: ui/fieldgroups.py:313 ui/templates/cotton/literature/abstract_fold.html:6
+#: ui/templates/cotton/literature/abstract_fold.html:7
+#: ui/templates/literature/ui/item_form.html:197
+msgid "Abstract"
+msgstr ""
+
+#: ui/fieldgroups.py:315 ui/templates/literature/ui/item_detail.html:134
+msgid "Note"
+msgstr ""
+
+#: ui/fieldgroups.py:316
+msgid "Printed by some styles, such as extra publication details."
+msgstr ""
+
+#: ui/fieldgroups.py:319
+msgid "Your annotation"
+msgstr ""
+
+#: ui/fieldgroups.py:320
+msgid "For your own notes. Not part of the citation."
+msgstr ""
+
+#: ui/fieldgroups.py:322 ui/scopes.py:124
+msgid "Publisher"
+msgstr ""
+
+#: ui/fieldgroups.py:323
+msgid "Place"
+msgstr ""
+
+#: ui/fieldgroups.py:323
+msgid "Where the publisher is based."
+msgstr ""
+
+#: ui/fieldgroups.py:324
+msgid "Original publisher"
+msgstr ""
+
+#: ui/fieldgroups.py:325
+msgid "Original place"
+msgstr ""
+
+#: ui/fieldgroups.py:326
+msgid "The conference, meeting or exhibition."
+msgstr ""
+
+#: ui/fieldgroups.py:327
+msgid "Event location"
+msgstr ""
+
+#: ui/fieldgroups.py:328
+msgid "Volume"
+msgstr ""
+
+#: ui/fieldgroups.py:329
+msgid "Issue"
+msgstr ""
+
+#: ui/fieldgroups.py:330
+msgid "Pages"
+msgstr ""
+
+#: ui/fieldgroups.py:330
+msgid "A page or a range, such as 379–423."
+msgstr ""
+
+#: ui/fieldgroups.py:331
+msgid "First page"
+msgstr ""
+
+#: ui/fieldgroups.py:332
+msgid "Number"
+msgstr ""
+
+#: ui/fieldgroups.py:333
+msgid "Number of pages"
+msgstr ""
+
+#: ui/fieldgroups.py:334
+msgid "Number of volumes"
+msgstr ""
+
+#: ui/fieldgroups.py:335
+msgid "Edition"
+msgstr ""
+
+#: ui/fieldgroups.py:335
+msgid "Such as 2nd, or Revised."
+msgstr ""
+
+#: ui/fieldgroups.py:336
+msgid "Version"
+msgstr ""
+
+#: ui/fieldgroups.py:338
+msgid "Section"
+msgstr ""
+
+#: ui/fieldgroups.py:339
+msgid "Part"
+msgstr ""
+
+#: ui/fieldgroups.py:340
+msgid "Supplement"
+msgstr ""
+
+#: ui/fieldgroups.py:341
+msgid "Printing"
+msgstr ""
+
+#: ui/fieldgroups.py:343
+msgid "Status"
+msgstr ""
+
+#: ui/fieldgroups.py:344
+msgid "Only for unpublished work, such as in press or forthcoming."
+msgstr ""
+
+#: ui/fieldgroups.py:346
+msgid "Medium"
+msgstr ""
+
+#: ui/fieldgroups.py:346
+msgid "Such as CD-ROM, or Online."
+msgstr ""
+
+#: ui/fieldgroups.py:347 ui/filters.py:184 ui/filters.py:229 ui/tables.py:84
+msgid "Type"
+msgstr ""
+
+#: ui/fieldgroups.py:348 ui/filters.py:189 ui/filters.py:237
+msgid "Language"
+msgstr ""
+
+#: ui/fieldgroups.py:348
+msgid "A language code, such as en or de."
+msgstr ""
+
+#: ui/fieldgroups.py:350
+msgid "Collection in the archive"
+msgstr ""
+
+#: ui/fieldgroups.py:351
+msgid "Location in the archive"
+msgstr ""
+
+#: ui/fieldgroups.py:351
+msgid "Box, folder or shelf mark."
+msgstr ""
+
+#: ui/fieldgroups.py:352
+msgid "Archive location"
+msgstr ""
+
+#: ui/fieldgroups.py:353
+msgid "Authority"
+msgstr ""
+
+#: ui/fieldgroups.py:353
+msgid "The court, legislature or body that issued it."
+msgstr ""
+
+#: ui/fieldgroups.py:354
+msgid "Jurisdiction"
+msgstr ""
+
+#: ui/fieldgroups.py:355
+msgid "Call number"
+msgstr ""
+
+#: ui/fieldgroups.py:355
+msgid "The library's shelf mark."
+msgstr ""
+
+#: ui/fieldgroups.py:356
+msgid "Dimensions"
+msgstr ""
+
+#: ui/fieldgroups.py:356
+msgid "Size or running time."
+msgstr ""
+
+#: ui/fieldgroups.py:357
+msgid "Division"
+msgstr ""
+
+#: ui/fieldgroups.py:358
+msgid "Scale"
+msgstr ""
+
+#: ui/fieldgroups.py:358
+msgid "Such as 1:50,000."
+msgstr ""
+
+#: ui/fieldgroups.py:359
+msgid "Source"
+msgstr ""
+
+#: ui/fieldgroups.py:359
+msgid "Where you found this record, such as a database."
+msgstr ""
+
+#: ui/fieldgroups.py:360
+msgid "References"
+msgstr ""
+
+#: ui/fieldgroups.py:360
+msgid "Cross-references, for legal material."
+msgstr ""
+
+#: ui/fieldgroups.py:361 ui/templates/cotton/literature/editor_keywords.html:3
+#: ui/templates/literature/ui/item_detail.html:101
+msgid "Keywords"
+msgstr ""
+
+#: ui/fieldgroups.py:366 ui/fieldgroups.py:372 ui/fieldgroups.py:373
+#: ui/scopes.py:111
+msgid "Journal"
+msgstr ""
+
+#: ui/fieldgroups.py:367
+msgid "Magazine"
+msgstr ""
+
+#: ui/fieldgroups.py:369
+msgid "Newspaper"
+msgstr ""
+
+#: ui/fieldgroups.py:370
+msgid "Section of the paper"
+msgstr ""
+
+#: ui/fieldgroups.py:375
+msgid "Book title"
+msgstr ""
+
+#: ui/fieldgroups.py:376
+msgid "Chapter number"
+msgstr ""
+
+#: ui/fieldgroups.py:378
+msgid "Encyclopedia"
+msgstr ""
+
+#: ui/fieldgroups.py:379
+msgid "Dictionary"
+msgstr ""
+
+#: ui/fieldgroups.py:380
+msgid "Reference work"
+msgstr ""
+
+#: ui/fieldgroups.py:381
+msgid "Proceedings"
+msgstr ""
+
+#: ui/fieldgroups.py:382
+msgid "Website"
+msgstr ""
+
+#: ui/fieldgroups.py:382
+msgid "Site owner"
+msgstr ""
+
+#: ui/fieldgroups.py:383
+msgid "Blog"
+msgstr ""
+
+#: ui/fieldgroups.py:384
+msgid "Forum or platform"
+msgstr ""
+
+#: ui/fieldgroups.py:387
+msgid "Institution"
+msgstr ""
+
+#: ui/fieldgroups.py:388
+msgid "Report number"
+msgstr ""
+
+#: ui/fieldgroups.py:389
+msgid "Report type"
+msgstr ""
+
+#: ui/fieldgroups.py:391
+msgid "University"
+msgstr ""
+
+#: ui/fieldgroups.py:391
+msgid "Thesis type"
+msgstr ""
+
+#: ui/fieldgroups.py:392
+msgid "Repository"
+msgstr ""
+
+#: ui/fieldgroups.py:393
+msgid "Publisher or repository"
+msgstr ""
+
+#: ui/fieldgroups.py:394
+msgid "Patent number"
+msgstr ""
+
+#: ui/fieldgroups.py:394
+msgid "Patent office"
+msgstr ""
+
+#: ui/fieldgroups.py:395
+msgid "Standard number"
+msgstr ""
+
+#: ui/fieldgroups.py:395
+msgid "Standards body"
+msgstr ""
+
+#: ui/fieldgroups.py:396
+msgid "Bill number"
+msgstr ""
+
+#: ui/fieldgroups.py:397
+msgid "Distributor"
+msgstr ""
+
+#: ui/fieldgroups.py:398
+msgid "Album"
+msgstr ""
+
+#: ui/fieldgroups.py:403
+msgid "PhD thesis"
+msgstr ""
+
+#: ui/fieldgroups.py:404
+msgid "Technical report"
+msgstr ""
+
+#: ui/fieldgroups.py:532
+msgid "Published"
+msgstr ""
+
+#: ui/fieldgroups.py:533
+msgid "Online first"
+msgstr ""
+
+#: ui/fieldgroups.py:535
+msgid "Event date"
+msgstr ""
+
+#: ui/fieldgroups.py:536
+msgid "First published"
+msgstr ""
+
+#: ui/filters.py:186 ui/filters.py:212
+msgid "From"
+msgstr ""
+
+#: ui/filters.py:188 ui/filters.py:212
+msgid "To"
+msgstr ""
+
+#: ui/filters.py:211
+msgid "Search titles, names, DOIs"
+msgstr ""
+
+#: ui/filters.py:232
+msgid "Year"
+msgstr ""
+
+#: ui/filters.py:243 ui/templates/literature/ui/venue_index.html:10
+#: ui/templates/literature/ui/venue_index.html:13
+#: ui/templates/literature/ui/venue_page.html:26
+msgid "Search"
+msgstr ""
+
+#: ui/filters.py:270
+msgid "Sort"
+msgstr ""
+
+#: ui/forms.py:19
+msgid "Format"
+msgstr ""
+
+#: ui/forms.py:20
+msgid "The bibliographic file syntax to read the upload as."
+msgstr ""
+
+#: ui/forms.py:23
+msgid "File"
+msgstr ""
+
+#: ui/forms.py:24
+msgid "The bibliography file to import."
+msgstr ""
+
+#: ui/forms.py:27
+msgid "Skip the preview and import immediately"
+msgstr ""
+
+#: ui/forms.py:28
+msgid "Import the file in one step, without a preview to confirm first."
+msgstr ""
+
+#: ui/kinds.py:14
+msgid "Articles"
+msgstr ""
+
+#: ui/kinds.py:15
+msgid "Books"
+msgstr ""
+
+#: ui/kinds.py:16
+msgid "Reports and theses"
+msgstr ""
+
+#: ui/kinds.py:17
+msgid "Data and software"
+msgstr ""
+
+#: ui/kinds.py:18
+msgid "Web"
+msgstr ""
+
+#: ui/kinds.py:19
+msgid "Media"
+msgstr ""
+
+#: ui/kinds.py:20
+msgid "Legal and standards"
+msgstr ""
+
+#: ui/mounted.py:34 ui/views.py:89
+msgid "Publications"
+msgstr ""
+
+#: ui/mounted.py:40 ui/templates/literature/ui/item_form.html:29
+#: ui/templates/literature/ui/item_form.html:65 ui/views.py:404
+msgid "Add a reference"
+msgstr ""
+
+#: ui/mounted.py:46 ui/templates/literature/ui/import_start.html:21
+#: ui/views.py:468
+msgid "Import references"
+msgstr ""
+
+#: ui/mounted.py:51 ui/scopes.py:110
+msgid "Journals"
+msgstr ""
+
+#: ui/mounted.py:56 ui/scopes.py:123
+msgid "Publishers"
+msgstr ""
+
+#: ui/mounted.py:59 ui/mounted.py:66
+msgid "Literature"
+msgstr ""
+
+#: ui/mounted.py:68
+msgid "The papers, books and datasets the project cites."
+msgstr ""
+
+#: ui/preferences.py:17
+msgid "Citations"
+msgstr ""
+
+#: ui/preferences.py:22 ui/templates/cotton/literature/preview_card.html:43
+msgid "Citation style"
+msgstr ""
+
+#: ui/reference_page.py:64 ui/templates/cotton/literature/editor_text.html:50
+msgid "Other titles"
+msgstr ""
+
+#: ui/reference_page.py:79
+msgid "Archive and holding"
+msgstr ""
+
+#: ui/reference_page.py:90
+msgid "Physical"
+msgstr ""
+
+#: ui/reference_page.py:220
+#, python-format
+msgid "Vol. %(volume)s"
+msgstr ""
+
+#: ui/reference_page.py:222 ui/templates/cotton/literature/item.html:32
+#, python-format
+msgid "no. %(issue)s"
+msgstr ""
+
+#: ui/reference_page.py:225 ui/templates/cotton/literature/item.html:32
+#, python-format
+msgid "pp. %(page)s"
+msgstr ""
+
+#: ui/reference_page.py:225
+#, python-format
+msgid "p. %(page)s"
+msgstr ""
+
+#: ui/reference_page.py:420
+#, python-format
+msgid "%(date)s date"
+msgstr ""
+
+#: ui/scopes.py:113
+msgid ""
+"Every journal, magazine and newspaper the catalogue's articles appeared in."
+msgstr ""
+
+#: ui/scopes.py:125
+msgid "Every publisher, institution and repository named in the catalogue."
+msgstr ""
+
+#: ui/tables.py:74 ui/templates/cotton/literature/editor_text.html:21
+#: ui/templates/cotton/literature/item_card.html:16
+#: ui/templates/literature/ui/item_form.html:118
+msgid "Citation key"
+msgstr ""
+
+#: ui/tables.py:103
 msgid "Authors"
 msgstr ""
 
-#: ui/tables.py:197 ui/tables.py:292
+#: ui/tables.py:133
 msgid "Nothing to show."
 msgstr ""
 
-#: ui/tables.py:200 ui/tables.py:293
+#: ui/tables.py:134
 msgid "—"
 msgstr ""
 
-#: ui/tables.py:278
-msgid "Position"
+#: ui/templates/cotton/literature/abstract_fold.html:13
+msgid "Read the whole abstract"
 msgstr ""
 
-#: ui/tables.py:284
-msgid "Outcome"
+#: ui/templates/cotton/literature/abstract_fold.html:14
+msgid "Show less"
 msgstr ""
 
-#: ui/tables.py:288
-msgid "Reason"
+#: ui/templates/cotton/literature/complete_record.html:7
+#: ui/templates/cotton/literature/complete_record.html:11
+msgid "Complete this record"
 msgstr ""
 
-#: ui/templates/cotton/filter.html:29
-msgid "All"
-msgstr ""
-
-#: ui/templates/cotton/page/list/actions/import.html:2
-#: ui/templates/literature/ui/import_form.html:41
-msgid "Import"
-msgstr ""
-
-#: ui/templates/literature/ui/contributor_item.html:10
-msgid "Credited as"
-msgstr ""
-
-#: ui/templates/literature/ui/import_form.html:22
-msgid ""
-"\n"
-"        By default, the file is previewed before import. Review the report\n"
-"        and confirm the import to proceed.\n"
-"      "
-msgstr ""
-
-#: ui/templates/literature/ui/import_form.html:28
-msgid ""
-"\n"
-"        Select \"Skip the preview and import immediately\" to import the "
-"file\n"
-"        without a preview.\n"
-"      "
-msgstr ""
-
-#: ui/templates/literature/ui/import_form.html:34
-msgid ""
-"\n"
-"        Duplicate files are not detected and will be imported again.\n"
-"      "
-msgstr ""
-
-#: ui/templates/literature/ui/import_preview.html:21
-msgid ""
-"\n"
-"        There is nothing staged to preview. Start a new import to see one.\n"
-"      "
-msgstr ""
-
-#: ui/templates/literature/ui/import_preview.html:28
-msgid ""
-"\n"
-"          Some entries were skipped or could not be imported. Read the\n"
-"          table below before confirming.\n"
-"        "
-msgstr ""
-
-#: ui/templates/literature/ui/import_preview.html:35
+#: ui/templates/cotton/literature/complete_record.html:12
 #, python-format
-msgid ""
-"\n"
-"        %(created)s created, %(skipped)s skipped, %(failed)s failed.\n"
-"      "
+msgid "A %(type)s usually has these. Citations print them when they're there."
 msgstr ""
 
-#: ui/templates/literature/ui/import_preview.html:44
-#: ui/templates/literature/ui/import_report.html:24
-msgid "Back to the catalogue"
+#: ui/templates/cotton/literature/detail_actions.html:8
+#: ui/templates/literature/ui/item_detail.html:13
+msgid "Read online"
 msgstr ""
 
-#: ui/templates/literature/ui/import_preview.html:47
-msgid "Restart import"
-msgstr ""
-
-#: ui/templates/literature/ui/import_preview.html:55
-msgid "Confirm import"
-msgstr ""
-
-#: ui/templates/literature/ui/import_report.html:18
-#, python-format
-msgid ""
-"\n"
-"      %(created)s created, %(skipped)s skipped, %(failed)s failed.\n"
-"    "
-msgstr ""
-
-#: ui/templates/literature/ui/import_report.html:25
-msgid "Import another file"
-msgstr ""
-
-#: ui/templates/literature/ui/item_form.html:56
-msgid "Show every field"
-msgstr ""
-
-#: ui/templates/literature/ui/item_form.html:89
-msgid "Save"
-msgstr ""
-
-#: ui/templates/literature/ui/item_list_item.html:40
-msgid "Cite key"
-msgstr ""
-
-#: ui/templates/literature/ui/table_actions.html:15
+#: ui/templates/cotton/literature/detail_actions.html:9
 msgid "Edit"
 msgstr ""
 
-#: ui/templates/literature/ui/table_contributors.html:13
+#: ui/templates/cotton/literature/detail_actions.html:12
+msgid "Link copied"
+msgstr ""
+
+#: ui/templates/cotton/literature/detail_actions.html:15
+msgid "Copy link"
+msgstr ""
+
+#: ui/templates/cotton/literature/detail_actions.html:16
+#: ui/templates/cotton/literature/preview_card.html:80
+msgid "Copied"
+msgstr ""
+
+#: ui/templates/cotton/literature/detail_actions.html:19
+#: ui/templates/cotton/literature/editor_rail.html:32
+msgid "Delete"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:13
+msgid "Role"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:16
+msgid "Other roles"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:22
+#: ui/templates/cotton/literature/editor_contributor_row.html:24
+msgid "Family name"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:33
+#: ui/templates/cotton/literature/editor_contributor_row.html:35
+msgid "Given names"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:44
+#: ui/views.py:1119
+msgid "Organisation"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:46
+msgid "Organisation, exactly as it should be printed"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_contributor_row.html:64
+msgid "Particles and suffix"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:9
+msgid "today"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:10
+msgid "add end date"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:11
+msgid "remove end date"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:20
+msgid "2017, 2017-12 or 4 Dec 2017"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:32
+msgid "End date"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_date.html:37
+msgid "until…"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:5
+#: ui/templates/literature/ui/item_form.html:156
+msgid "Paste a list of names"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:6
+msgid ""
+"One per line, or separated by semicolons or “and”. “Family, Given” and "
+"“Given Family” both work."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:7
+msgid "Names"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:8
+msgid "Vaswani, Ashish; Shazeer, Noam; Parmar, Niki"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:10
+msgid "Add them as"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:27
+#: ui/templates/cotton/literature/editor_rail.html:31
+#: ui/templates/cotton/literature/editor_savebar.html:11
+msgid "Cancel"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:32
+#: ui/templates/cotton/literature/editor_dialogs.html:49
+msgid "close"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:37
+msgid "Parts of the name"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:40
+msgid ""
+"Only for names that need them. Styles place and sort these parts differently."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:41
+msgid "Particle kept with the family name"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:41
+msgid "van, de, von"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:42
+msgid "Particle dropped when sorting"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:42
+msgid "de (in Charles de Gaulle)"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:43
+msgid "Suffix"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:43
+msgid "Jr., III"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:44
+msgid "Reads as"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_dialogs.html:47
+msgid "Done"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_identifier_row.html:8
+#: ui/templates/cotton/literature/editor_identifier_row.html:14
+msgid "Identifier type"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_identifier_row.html:13
+msgid "arXiv, Handle…"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_identifier_row.html:23
+#: ui/templates/cotton/literature/editor_text.html:19
+msgid "Identifier"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_keywords.html:13
+msgid "Type and press Enter"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_more.html:8
+#: ui/templates/cotton/literature/editor_rail.html:12
+msgid "More details"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_more.html:9
+msgid "Series, other titles, notes, archive, other dates"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_more.html:28
+msgid "Other dates"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_more.html:37
+msgid "Show fields other reference types use"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:8
+msgid "Preview and save"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:10
+msgid "Sections"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:12
+#: ui/templates/literature/ui/item_form.html:91
+msgid "What it is"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:12
+#: ui/templates/literature/ui/item_form.html:137
+msgid "Who made it"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:12
+msgid "Where and when"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:12
+#: ui/templates/literature/ui/item_form.html:176
+msgid "Links and identifiers"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:12
+#: ui/templates/literature/ui/item_form.html:195
+msgid "Abstract and keywords"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:26
+#: ui/templates/cotton/literature/editor_savebar.html:12
+msgid "Unsaved changes"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:27
+msgid "No changes yet"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:28
+msgid "Ctrl"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_rail.html:28
+msgid "S"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:4
+msgid "A DOI starts with 10. and a slash, such as 10.1038/nature14539."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:5
+msgid "An ISBN has 10 or 13 digits."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:6
+msgid "An ISSN has 8 characters, such as 0028-0836."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:7
+msgid "The check digit doesn't add up. Check for a typo."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:8
+msgid "A web address starts with https://, http:// or ftp://."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:9
+msgid "A PubMed id is a number."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:10
+msgid "A PMCID looks like PMC1234567, or is just the number."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:11
+msgid "Try 2017, 2017-12, 2017-12-04 or 4 Dec 2017."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:13
+#, python-format
+msgid "Imported as text: %(text)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:14
+#, python-format
+msgid "%(day)s %(month)s %(year)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:15
+#, python-format
+msgid "%(month)s %(year)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:16
+msgid "end"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:17
+msgid "Choose a reference type."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:18
+#, python-format
+msgid "Contributor %(n)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:20
+#: ui/templates/literature/ui/item_form.html:94
+msgid "Reference type"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:22
+msgid "One thing needs fixing before this can be saved."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:23
+#, python-format
+msgid "%(n)s thing needs fixing before this can be saved."
+msgid_plural "%(n)s things need fixing before this can be saved."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/editor_text.html:24
+#: ui/templates/cotton/literature/editor_text.html:25
+#, python-format
+msgid "%(n)s person"
+msgid_plural "%(n)s people"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/editor_text.html:26
+#: ui/templates/cotton/literature/editor_text.html:27
+#, python-format
+msgid "%(n)s name added"
+msgid_plural "%(n)s names added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/editor_text.html:28
+#: ui/templates/cotton/literature/editor_text.html:29
+#, python-format
+msgid "%(n)s name"
+msgid_plural "%(n)s names"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/editor_text.html:30
+#: ui/templates/literature/ui/import_preview.html:54
+msgid "Add"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:31
+#, python-format
+msgid "Add %(n)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:32
+#, python-format
+msgid "Show all %(n)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:33
+#, python-format
+msgid "%(n)s filled"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:34
+msgid "this name"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:35
+#, python-format
+msgid "Move %(name)s. Alt and the arrow keys move it."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:36
+#, python-format
+msgid "Move %(name)s up"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:37
+#, python-format
+msgid "Move %(name)s down"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:38
+#: ui/templates/cotton/literature/editor_text.html:42
+#, python-format
+msgid "Remove %(name)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:39
+#: ui/templates/cotton/literature/item_card.html:38
+msgid "Open the DOI"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:40
+msgid "Open the link"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:41
+#, python-format
+msgid "Removed %(name)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:43
+msgid "An organisation. Switch to a person"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:44
+msgid "A person. Switch to an organisation"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:45
+msgid "Switch to a person"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:46
+msgid "Switch to an organisation"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:47
+msgid "The reference could not be saved. Check your connection and try again."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:48
+msgid "Start over? What you have entered will be lost."
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:49
+msgid "Notes and cataloguing"
+msgstr ""
+
+#: ui/templates/cotton/literature/editor_text.html:54
+msgid "Numbering"
+msgstr ""
+
+#: ui/templates/cotton/literature/filter_toolbar.html:10
+#: ui/templates/cotton/literature/page_heading.html:17
+#: ui/templates/literature/ui/venue_index.html:23
+#, python-format
+msgid "%(n)s reference"
+msgid_plural "%(n)s references"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/filter_toolbar.html:11
+msgid "Clear filters"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:23
+msgid "Untitled entry"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:23
+msgid "Entry without a key"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:24
+msgid "no title in the file"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:29
+msgid "Already in the catalogue:"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:36
+msgid "Skip this entry"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:37
+#: ui/templates/cotton/literature/import_rows.html:40
+msgid "New"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:40
+msgid "Added"
+msgstr ""
+
+#: ui/templates/cotton/literature/import_rows.html:44
+msgid "Error"
+msgstr ""
+
+#: ui/templates/cotton/literature/item.html:22
+#: ui/templates/cotton/literature/item.html:26
+msgid "et al."
+msgstr ""
+
+#: ui/templates/cotton/literature/item.html:27
+msgid "(ed.)"
+msgid_plural "(eds.)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/item.html:32
+#, python-format
+msgid "vol. %(volume)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/item_card.html:25
+#, python-format
+msgid "name %(position)s"
+msgstr ""
+
+#: ui/templates/cotton/literature/item_card.html:25
+#, python-format
+msgid "and %(n)s more"
+msgid_plural "and %(n)s more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/cotton/literature/item_card.html:38
+msgid "DOI"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:27
+#, python-brace-format
+msgid "{style} citation copied"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:28
+msgid "In-text citation copied"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:40
+msgid "Preview"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:64
+msgid "Fill in a title and a name to see it."
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:67
+msgid "This style could not be drawn."
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:79
+msgid "Copy"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:87
+msgid "In text"
+msgstr ""
+
+#: ui/templates/cotton/literature/preview_card.html:94
+msgid "Copy the in-text citation"
+msgstr ""
+
+#: ui/templates/cotton/literature/side_picker.html:12
+msgid "None found"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:18
+msgid "About this contributor"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:22
+msgid "Credited as"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:28
+#: ui/templates/literature/ui/venue_page.html:24
+msgid "Reference types"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:29
+msgid "Co-contributors"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:29
+msgid "Search co-contributors"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:30
+msgid "Search journals"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:33
+#, python-format
+msgid ""
+"%(n)s other name record has exactly this spelling. It may or may not be the "
+"same person."
+msgid_plural ""
+"%(n)s other name records have exactly this spelling. They may or may not be "
+"the same person."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/contributor_page.html:35
+msgid "Show this record's references only"
+msgstr ""
+
+#: ui/templates/literature/ui/contributor_page.html:37
+msgid "Include their references"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:6 ui/views.py:555
+msgid "Review import"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:7
+msgid "This is what the file holds. Nothing has been saved yet."
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:11
+msgid "There's no file waiting to be imported."
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:11
+msgid "Choose a file"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:16
+msgid "new"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:19
+msgid "flagged"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:22
+msgid "skipped"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:25
+msgid "error"
+msgid_plural "errors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/import_preview.html:29
+#, python-format
+msgid "%(n)s entry"
+msgid_plural "%(n)s entries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/import_preview.html:30
+msgid "Show all"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:33
+#, python-format
+msgid "%(n)s of %(n)s possible duplicates will be skipped"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:34
+#, python-format
+msgid "__SKIPPED__ of %(n)s possible duplicates will be skipped"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:36
+msgid ""
+"Each is ticked to be skipped. Untick any that aren't the same reference, and "
+"it will be added."
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:38
+msgid "Review them"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:39
+msgid "Skip them all"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:40
+msgid "Add them all"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:48
+msgid "Choose another file"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:54
+msgid "reference"
+msgstr ""
+
+#: ui/templates/literature/ui/import_preview.html:54
+#, python-format
+msgid "Add %(n)s reference"
+msgid_plural "Add %(n)s references"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/import_preview.html:58
+msgid "Nothing in this file can be added."
+msgstr ""
+
+#: ui/templates/literature/ui/import_report.html:6
+msgid "Import finished"
+msgstr ""
+
+#: ui/templates/literature/ui/import_report.html:8
+#, python-format
+msgid "%(n)s reference added"
+msgid_plural "%(n)s references added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/import_report.html:8
+#, python-format
+msgid "%(n)s skipped"
+msgstr ""
+
+#: ui/templates/literature/ui/import_report.html:8
+#, python-format
+msgid "%(n)s couldn't be read"
+msgstr ""
+
+#: ui/templates/literature/ui/import_report.html:13
+msgid "Back to the catalogue"
+msgstr ""
+
+#: ui/templates/literature/ui/import_report.html:14
+msgid "Import another file"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:22
+msgid ""
+"Bring in a whole bibliography from your reference manager. You see every "
+"entry before anything is saved."
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:41
+msgid "Drop a file here, or choose one"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:42
+msgid "A .bib (BibTeX) or .ris file"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:48
+msgid "choose another"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:55
+msgid "Read it as"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:64
+msgid "Chosen from the file's name. Change it if that's wrong."
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:69
+msgid "Preview the import"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:70
+msgid "Import without a preview"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:76
+msgid "Getting the file"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:84
+msgid "Good to know"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:86
+msgid "Nothing is saved until you confirm the preview."
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:87
+msgid ""
+"The preview marks entries the catalogue already holds and leaves them out "
+"unless you untick them."
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:88
+msgid "Adding one or two?"
+msgstr ""
+
+#: ui/templates/literature/ui/import_start.html:88
+msgid "Add them one at a time"
+msgstr ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:21
+msgid "This deletes the reference for good."
+msgstr ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:24
+#, python-format
+msgid "Its %(counter)s contributor credit"
+msgid_plural "Its %(counter)s contributor credits"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:25
+#, python-format
+msgid "%(counter)s date"
+msgid_plural "%(counter)s dates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:26
+msgid "and"
+msgstr ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:27
+#, python-format
+msgid "%(counter)s identifier"
+msgid_plural "%(counter)s identifiers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/item_confirm_delete.html:28
+msgid "go with it. The contributors themselves stay in the catalogue."
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:9
+msgid "Cite and find"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:11
+#: ui/templates/literature/ui/item_detail.html:12
+msgid "Find it"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:21
+#, python-format
+msgid "Copy %(type)s"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:21
+#, python-format
+msgid "%(type)s copied"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:25
+msgid "Key"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:27
+msgid "Copy citation key"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:27
+msgid "Citation key copied"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:33
+msgid "Export"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:34
+msgid "For a reference manager"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:36
+msgid "BibTeX downloaded"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:37
+msgid "RIS downloaded"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:38
+msgid "CSL JSON downloaded"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:38
+msgid "CSL JSON"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:62
+#, python-format
+msgid "and %(count)s more"
+msgid_plural "and %(count)s more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/item_detail.html:64
+msgid "show fewer"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:95
+msgid "No abstract yet."
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:96
+msgid "Add one"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:107
+#: ui/templates/literature/ui/item_detail.html:108
+msgid "Timeline"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:121
+#: ui/templates/literature/ui/item_detail.html:122
+msgid "Details"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:137
+msgid "Annotation"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:144
+msgid "Related references by the same authors"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:145
+msgid "More by this author"
+msgid_plural "More by these authors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/item_detail.html:152
+msgid "Related references from the same journal"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:153
+#, python-format
+msgid "Also in %(title)s"
+msgstr ""
+
+#: ui/templates/literature/ui/item_detail.html:161
+#, python-format
+msgid "Added %(created)s &middot; Last changed %(modified)s"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:12
+#: ui/templates/literature/ui/item_form.html:232
+msgid "Save changes"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:12
+#: ui/templates/literature/ui/item_form.html:232
+msgid "Add to catalogue"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:24
+msgid "This page needs JavaScript to add or change a reference."
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:30
+msgid "Choose what kind of reference it is, then fill in what you know."
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:35
+msgid "Choose a reference type"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:42
+msgid "Something else:"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:44
+msgid "Choose a type…"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:50
+msgid "Import a whole file instead"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:62
+msgid "Start over"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:65 ui/views.py:688
+msgid "Edit reference"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:82
+msgid "How it will be cited"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:108
+msgid "Choose…"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:119
+msgid "Made from the first author and the year"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:119
+msgid "automatic"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:120
+msgid "make automatic"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:123
+msgid "From the first author and year"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:131
+msgid "The full title, with its subtitle"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:139
+msgid ""
+"In the order the work lists them. Paste a whole author list into a name box "
+"to add everyone at once."
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:141
+#: ui/templates/literature/ui/venue_page.html:25
+msgid "Contributors"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:149
+msgid "No one credited yet."
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:154
+#: ui/templates/literature/ui/item_form.html:186
+msgid "Other"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:160
+msgid "Where and when it appeared"
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:173
+msgid "Anything else this reference type holds is under More details."
+msgstr ""
+
+#: ui/templates/literature/ui/item_form.html:207
+msgid "Delete this reference"
+msgstr ""
+
+#: ui/templates/literature/ui/item_table_page.html:13
+msgid "Import"
+msgstr ""
+
+#: ui/templates/literature/ui/table_contributors.html:3
 #, python-format
 msgid "and %(counter)s other"
 msgid_plural "and %(counter)s others"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/views.py:58
-msgid "Publications"
+#: ui/templates/literature/ui/venue_index.html:10
+#, python-format
+msgid "Search %(plural)s"
 msgstr ""
 
-#: ui/views.py:63
+#: ui/templates/literature/ui/venue_index.html:16
+#, python-format
+msgid "%(n)s found"
+msgid_plural "%(n)s found"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/templates/literature/ui/venue_index.html:29
+msgid "Previous"
+msgstr ""
+
+#: ui/templates/literature/ui/venue_index.html:30
+msgid "Next"
+msgstr ""
+
+#: ui/templates/literature/ui/venue_index.html:34
+msgid "Nothing matches."
+msgstr ""
+
+#: ui/templates/literature/ui/venue_page.html:16
+#, python-format
+msgid "About this %(kind)s"
+msgstr ""
+
+#: ui/templates/literature/ui/venue_page.html:20
+msgid "Abbreviated as"
+msgstr ""
+
+#: ui/templates/literature/ui/venue_page.html:21
+msgid "ISSN"
+msgstr ""
+
+#: ui/templates/literature/ui/venue_page.html:25
+msgid "Search contributors"
+msgstr ""
+
+#: ui/views.py:93
 msgid "publications"
 msgstr ""
 
-#: ui/views.py:228 ui/views.py:346
+#: ui/views.py:189 ui/views.py:235
 msgid "Nothing in the catalogue yet"
 msgstr ""
 
-#: ui/views.py:229 ui/views.py:347
+#: ui/views.py:190 ui/views.py:236
 msgid "References imported or created will appear here."
 msgstr ""
 
-#: ui/views.py:353
-msgid "No references match your search"
+#: ui/views.py:380
+msgid "Saved."
 msgstr ""
 
-#: ui/views.py:354
-msgid "Try a different search term, or clear the search and filters."
+#: ui/views.py:380
+msgid "Added to the catalogue."
 msgstr ""
 
-#: ui/views.py:496
-#, python-format
-msgid "Add %(verbose_name)s"
+#: ui/views.py:443
+msgid "Zotero"
 msgstr ""
 
-#: ui/views.py:497
-#, python-format
-msgid "%(verbose_name)s added to the catalogue."
+#: ui/views.py:443
+msgid "File → Export Library…, then BibTeX or RIS"
 msgstr ""
 
-#: ui/views.py:541
-msgid "Import references"
+#: ui/views.py:444
+msgid "Mendeley"
 msgstr ""
 
-#: ui/views.py:626
-msgid "Preview import"
+#: ui/views.py:444
+msgid "Select references → File → Export…, then BibTeX"
 msgstr ""
 
-#: ui/views.py:627
-msgid "What importing this file would do. Nothing has been imported yet."
+#: ui/views.py:445
+msgid "EndNote"
 msgstr ""
 
-#: ui/views.py:720 ui/views.py:736
+#: ui/views.py:445
+msgid "File → Export…, Output style: RefMan (RIS)"
+msgstr ""
+
+#: ui/views.py:447
+msgid "Google Scholar"
+msgstr ""
+
+#: ui/views.py:448
+msgid "Settings → Bibliography manager → Show links to import into BibTeX"
+msgstr ""
+
+#: ui/views.py:628 ui/views.py:645
 msgid "There was nothing to confirm. The staged file is no longer available."
 msgstr ""
 
-#: ui/views.py:747
-#, python-format
-msgid "%(created)d created, %(skipped)d skipped, %(failed)d failed."
+#: ui/views.py:655
+msgid "Skipped: already in the catalogue."
 msgstr ""
 
-#: ui/views.py:775
+#: ui/views.py:665
 #, python-format
-msgid "Edit %(verbose_name)s"
+msgid "%(count)d reference added"
+msgid_plural "%(count)d references added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/views.py:673
+#, python-format
+msgid "%(count)d skipped as possible duplicates"
 msgstr ""
 
-#: ui/views.py:776
+#: ui/views.py:677
 #, python-format
-msgid "%(verbose_name)s updated."
+msgid "%(count)d couldn't be read"
 msgstr ""
 
-#: ui/views.py:861
-#, python-format
-msgid "Delete %(verbose_name)s"
+#: ui/views.py:992
+msgid "Delete reference"
 msgstr ""
 
-#: ui/views.py:862
-#, python-format
-msgid "%(verbose_name)s deleted."
+#: ui/views.py:993
+msgid "Reference deleted."
 msgstr ""
 
-#: ui/views.py:909
+#: ui/views.py:1026
 msgid "Not credited on anything yet"
 msgstr ""
 
-#: ui/views.py:910
+#: ui/views.py:1028
 msgid "This contributor has no credited references in the catalogue."
 msgstr ""
 
-#: utils.py:47
+#: utils.py:52
 #, python-format
 msgid "%(parts)s is not a valid date."
 msgstr ""
 
-#: validators.py:50
+#: validators.py:52
 msgid "Enter a valid DOI (e.g. 10.1000/xyz123)."
 msgstr ""
 
-#: validators.py:112
+#: validators.py:120
 msgid ""
 "This ISBN's check digit does not match. Check the number for a mistyped "
 "character."
 msgstr ""
 
-#: validators.py:117
+#: validators.py:126
 msgid "Enter a valid ISBN-10 or ISBN-13 (e.g. 978-0-306-40615-7)."
 msgstr ""
 
-#: validators.py:141
+#: validators.py:190
+msgid ""
+"This ISSN's check digit does not match. Check the number for a mistyped "
+"character."
+msgstr ""
+
+#: validators.py:196
 msgid "Enter a valid ISSN (e.g. 1742-2094)."
 msgstr ""
 
-#: validators.py:165
+#: validators.py:219
 msgid "Enter a valid URL (http, https, or ftp)."
 msgstr ""
 
-#: validators.py:187
+#: validators.py:240
 msgid "Enter a valid PubMed ID (numeric string, e.g. 12345678)."
 msgstr ""
 
-#: validators.py:205
+#: validators.py:261
 msgid "Enter a valid PubMed Central ID (e.g. PMC2728067 or 2728067)."
 msgstr ""

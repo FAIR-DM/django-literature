@@ -1,15 +1,17 @@
 {% extends "page_view.html" %}
 {% load i18n %}
-{# Renders only the skip-preview path (FS-011); the preview has its own page. #}
-{% block page.content %}
-  <c-mvp.text class="mb-4">
-    {% blocktranslate with created=report.created skipped=report.skipped failed=report.failed %}
-      {{ created }} created, {{ skipped }} skipped, {{ failed }} failed.
-    {% endblocktranslate %}
-  </c-mvp.text>
-  <c-mvp-tables.django-table :table="table" />
-  <c-mvp.group collapse wrap class="mt-4">
-    <c-button href="{% url 'literature:item-list' %}" text="{% trans 'Back to the catalogue' %}" icon="arrow-left" />
-    <c-button href="{% url 'literature:item-import' %}" text="{% trans 'Import another file' %}" />
-  </c-mvp.group>
-{% endblock page.content %}
+{% block page.content-wrapper %}
+  <div class="pt-4 md:pt-8 pb-10 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all' }" data-import-report-page>
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Import finished" %}</h1>
+      <p class="text-lg text-base-content/70" data-import-summary>
+        {% blocktranslate count n=report.created %}{{ n }} reference added{% plural %}{{ n }} references added{% endblocktranslate %}{% if report.skipped %}, {% blocktranslate with n=report.skipped %}{{ n }} skipped{% endblocktranslate %}{% endif %}{% if report.failed %}, {% blocktranslate with n=report.failed %}{{ n }} couldn't be read{% endblocktranslate %}{% endif %}.
+      </p>
+    </header>
+    <c-literature.import-rows :rows="report.rows" />
+    <div class="flex flex-wrap gap-2">
+      <c-button variant="primary" href="{% url 'literature:item-list' %}" text="{% translate 'Back to the catalogue' %}" />
+      <c-button ghost href="{% url 'literature:item-import' %}" text="{% translate 'Import another file' %}" />
+    </div>
+  </div>
+{% endblock page.content-wrapper %}

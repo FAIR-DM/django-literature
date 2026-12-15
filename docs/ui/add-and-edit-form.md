@@ -1,128 +1,255 @@
 # Add and edit form
 
-The form the web interface's add and edit pages share, `literature.ui.forms.ItemForm` with its
-contributor and identifier sets. It has four tabs: Reference, Contributors, Identifiers and More.
-Why a reference's type decides which sections are shown is explained
-[below](#why-the-form-shows-different-fields-for-each-type).
+Adding a reference and correcting one are one page, the editor. It keeps the whole reference in
+one value and posts it back as one value, so there is one place to look at it, one Save and one
+list of what is wrong. The page needs JavaScript; the view also takes the same value as a plain
+form post, which is what a test or a script sends. Why a reference's type decides which fields
+are shown is explained [below](#why-the-page-shows-different-fields-for-each-type).
 
-## Sections
+## The page
 
-Every scalar field of `Item` belongs to one of twelve groups, except the two JSON fields and the
-two timestamps, which are not on the form. Core and General are shown for every reference. Every
-other group is shown for the types `literature.ui.fieldgroups` assigns it to.
+Six sections read from top to bottom, with no tabs:
 
-| Group | What it covers |
+| Section | What it holds |
 |---|---|
-| Core | Type, citation key, title, abstract: shown for every reference, on every page |
-| General | Note, annotation, keywords, language, status, source, call number: shown for every reference, the notes and catalogue fields on the More tab |
-| Alternate titles | A short title, an original title, a part title, a volume title. On the More tab for every type |
-| Published in | The larger work a reference sits inside: a journal, a book, a collection |
-| Publication | Publisher, place, edition, medium, genre, version |
-| Original publication | The publisher and place of an earlier edition, for a republished or translated work |
-| Numbering and pagination | Volume, issue, page range, chapter and section numbers |
-| Event | The name and place of an event a reference records |
-| Reviewed work | The title and genre of a work under review |
-| Legal | Authority, jurisdiction, division and cross-references, for legal and legislative references |
-| Archive | Where a physical or held item is kept |
-| Physical description | Dimensions and scale |
+| What it is | The type, the title and the citation key |
+| Who made it | The contributors, in credited order, grouped by role |
+| Where and when it appeared | The fields the type reads first, such as the journal, volume and pages for an article, and the dates |
+| Links and identifiers | One row for each identifier |
+| Abstract and keywords | The abstract and the keywords as tags |
+| More details | Every other field, folded, with a count of the ones filled in |
 
-"Show sections other types use" shows every group. A field that already holds a value is shown
-whatever the reference's type.
+Problems are listed above the form, each linking to its field, and everything typed stays where it
+is. Leaving the page with unsaved changes asks first. On a wide screen a rail beside the form
+lists the sections with a tick on each one that has something in it, and holds the Save button
+with a marker for unsaved changes, then Cancel and Delete. Ctrl+S saves. The live citation sits in
+a bar along the foot of the window, or in the rail when the view says so.
 
-## Dates
+### Adding
 
-Each of CSL JSON's six date slots is a field in the Dates section of the Reference tab:
+Adding starts from tiles for the common types: a journal article, a book, a chapter, a conference
+paper, a report, a thesis, a dataset, software and a web page. Choosing one opens the editor with
+that type chosen and one empty contributor row. The same page opens directly with a type through
+`?type=`, which takes any value of `literature.choices.ItemType`:
 
-| Field | CSL JSON slot |
-|---|---|
-| Submitted | `submitted` |
-| Published | `issued` |
-| Available online | `available-date` |
-| Event date | `event-date` |
-| Originally published | `original-date` |
-| Accessed | `accessed` |
+```python
+from django.urls import reverse
 
-- **Precision.** A date is a year, then optionally a month, then optionally a day. A year alone
-  stores a year-only date, a year and a month store both, and all three store a full date. A
-  stored date is shown at the precision it was entered at.
-- **Spans.** An event date can take an end date. The two ends can hold different precisions. Any
-  other slot already holding a span shows its end date too. An end date without a start, or one
-  before its start, is refused with a message.
-- **Which slots are shown.** Published is always shown. The slots typical for the reference's type
-  are shown beside it: Available online for a journal article, Accessed for a webpage, Event date
-  for a conference paper. A slot that already holds a value is always shown, and changing the type
-  never drops a date. "Show sections other types use" shows every slot.
-- **Imported text.** A date imported as text that could not be read as a date shows that text in
-  place of the date. Typing a date over it stores the date. The text stays in the record either
-  way.
-- **Clearing.** Emptying a slot's field removes its date and touches no other slot. Text kept from
-  an import stays.
+reverse("literature:item-create") + "?type=book"
+```
 
-## Contributors tab
+A `type` that is not a reference type is ignored and the tiles are shown.
 
-One list for each of CSL JSON's 26 name roles, each under its own heading. A name's role is the
-list it is entered in.
+### Fields follow the type
 
-- **Which roles are listed.** Authors are always listed. Beside them are the roles the reference's
-  type usually credits, such as editors and translators for a book or a director and a producer
-  for a film, and any role that already holds a name. "Show other roles" lists the rest.
-- **A row.** A family name and a given name. "An organisation", in the row's name details, takes
-  one name recorded as a single string instead, for a publisher or a working group. The name
-  details also hold the particles, such as "van" or "de", and the suffixes, such as "Jr." or "III".
-  A dot on the name details button shows that a row holds one.
-- **Required.** A row needs a family name or an organisation name. A row with neither is refused
-  with a message.
-- **Completion.** Typing a family name offers names the catalogue already holds. Accepting one
-  fills in the text. The row is saved as a new name record, whether the text was accepted or
-  typed. Editing a credited name creates a new record when anything else is credited under the old
-  one, and updates the record when nothing else is. See
+Labels and fields follow the reference's type: a journal article's container is its "Journal", a
+chapter's its "Book title". "Show fields other reference types use" shows every field. A field
+that already holds a value is shown whatever the type.
+
+### Contributors
+
+One list in credited order, grouped by role. Role buttons add a row for each role the type usually
+credits (an editor and a translator for a book, a director and a producer for a film), and "Other"
+reaches the rest of CSL JSON's 26 name roles. Each row has its controls inline: move up and down
+(and drag, within a role, on a wide screen), organisation, name details for the particles and the
+suffix, and remove. Pasting a whole author list into a row splits it into rows.
+
+- **Required.** A row needs a family name, or an organisation name when it is an organisation.
+  Roles are credited per role: moving a row changes its place among that role's rows only.
+- **Completion.** Typing a family name asks the server for spellings that start with the text:
+  at most ten, "Family, Given" or an organisation's name, once each. Accepting one fills in the
+  text. Nothing identifies a stored record, so a row is always saved as a name record of its own.
+  Correcting a credited name creates a new record when another reference credits the old one, and
+  updates the record when nothing else does. See
   [Why a contributor is never linked to an existing record](#why-a-contributor-is-never-linked-to-an-existing-record).
-- **Order.** Contributors are credited in the order their list shows them. Each row's move up and
-  move down buttons change that order, within its own role only.
 - **Removing.** Removing a row removes the reference's credit only. The name record stays in the
   catalogue with its own page, even when it is credited on nothing.
 
-## Identifiers tab
+### Dates
+
+Each of CSL JSON's six date slots is typed and said back in plain words: "March 2019" for what
+was typed as `2019-03`.
+
+| Slot | CSL JSON slot |
+|---|---|
+| Submitted | `submitted` |
+| Published | `issued` |
+| Online first | `available-date` |
+| Event date | `event-date` |
+| First published | `original-date` |
+| Accessed | `accessed` |
+
+- **Precision.** A date is a year, then optionally a month, then optionally a day. A year alone
+  stores a year-only date. A stored date is shown at the precision it was entered at.
+- **End dates.** A date can take an end date, which can be removed again. The two ends can hold
+  different precisions. An end date without a start, or one before its start, is refused with a
+  message.
+- **Which slots are shown.** Published is always shown. The slots typical for the type are shown
+  beside it: Online first for a journal article, Accessed for a web page, Event date for a
+  conference paper. A slot that already holds a value is always shown, and changing the type
+  never drops a date.
+- **Imported text.** A date imported as text that could not be read as a date shows that text in
+  place of the date. Typing a date over it stores the date, and the text stays in the record
+  either way.
+- **Clearing.** Emptying a slot removes its date and touches no other slot. Text kept from an
+  import stays.
+
+### Identifiers
 
 One row for each identifier: a type and a value.
 
-- **Type.** Chosen from the six known types: DOI, ISBN, ISSN, URL, PMID and PMCID. A known type
-  typed in another case, `isbn` for `ISBN`, is the same type. Any other type, such as arXiv or
-  Handle, can be typed in and is stored as typed.
+- **Type.** The six known types are DOI, ISBN, ISSN, URL, PMID and PMCID. A known type typed in
+  another case, `isbn` for `ISBN`, is the same type. Any other type, such as arXiv or Handle, can
+  be typed in and is stored as typed.
+- **Order.** Identifiers are listed, and the add buttons offered, in the order DOI, URL, ISBN,
+  ISSN, PMID, PMCID (`IDENTIFIER_ORDER` in `literature.ui.fieldgroups`); any other type follows.
+  Saving keeps that order.
 - **One of each type.** A reference holds at most one identifier of each type. A second of a type
-  it already holds is refused with a message.
-- **Checking.** A value of a known type is checked against that type's shape before it is stored.
-  A value of any other type is stored unchecked.
-- **Messages.** A rejected value is not stored, and the message describes the shape a valid value
-  has. For ISBN and ISSN, a value of the right shape whose check digit does not add up gets a
-  message of its own.
+  it already holds is refused with a message on that row.
+- **Checking.** A value of a known type is checked against that type's shape as it is typed and
+  again when it is saved. A value of any other type is stored unchecked.
 
-## More tab
+### Keywords and the citation key
 
-Notes, annotation, alternate titles, source and call number.
+Keywords are tags, stored as the one string CSL JSON keeps. The citation key is made from the
+first author's family name and the year of the issued date, `Vaswani2017`, until someone types
+their own. Another reference may hold the same key
+([ADR 0023](../adr/0023-citation-key-uniqueness-is-the-readers-concern.md)).
 
-## Saving
+## How the page saves
 
-The reference, its dates, its contributors and its identifiers are saved in one submission. If
-anything on the page is refused, nothing is stored, and the page comes back with every error
-listed above the tabs and everything entered still in it.
+The page posts the reference as one JSON value, the state:
 
-Adding needs the `literature.add_item` permission and editing needs `literature.change_item`.
+```json
+{
+  "type": "article-journal",
+  "citation_key": "Vaswani2017",
+  "citation_key_auto": true,
+  "fields": {"title": "Attention is all you need", "container_title": "NeurIPS"},
+  "contributors": [{"id": null, "role": "author", "org": false, "family": "Vaswani",
+                    "given": "Ashish", "literal": "", "non_dropping_particle": "",
+                    "dropping_particle": "", "suffix": ""}],
+  "identifiers": [{"type": "DOI", "value": "10.5555/3295222.3295349"}],
+  "dates": {"issued": {"begin": "2017-12", "end": "", "text": ""}}
+}
+```
 
-## Why the form shows different fields for each type
+`fields` holds every column of the reference besides the type and the key. A `contributors` row
+with `org` true is an organisation and is stored by `literal` alone. `dates` is keyed by CSL JSON
+slot, and a slot the value does not name keeps whatever it holds.
 
-The form scopes a reference to the fields its type typically carries: choosing "Journal Article"
+`citation_key_auto` says whether the key is made from the first author and the year. When it is
+`true`, or when a post leaves it out, the key the post carries is replaced by the made one, so a
+post that means to keep its own key sends `"citation_key_auto": false` with it. The page needs the
+flag to keep a key someone typed and still follow the author and year while the key is automatic.
+
+With its script the page posts `{"state": {...}}` as `application/json` to its own address. The
+answer is `200` with `{"ok": true, "pk": ..., "url": ..., "title": ...}` and the reference is
+saved, or `400` with `{"ok": false, "errors": {...}}`, each error keyed by the part it belongs to
+(`type`, `citation_key`, `fields.title`, `contributors.2.family`, `identifiers.0.value`,
+`dates.issued.end`) and nothing saved. A value of the wrong shape, a name part or identifier longer
+than its column, and a post with more than 500 contributors or 100 identifiers are refused the same
+way. The page's own form has no `state` field and does not work without its script. For a script
+or a test that posts a form, the same value in the form field `state` is read too: a problem
+draws the page again with the errors and everything typed, and a save redirects to the reference
+with a message ("Saved." or "Added to the catalogue."), which the reference page shows.
+
+The reference, its contributors, its identifiers and its dates are written in one transaction, so
+anything refused stores nothing. Adding needs the `literature.add_item` permission and editing
+needs `literature.change_item`.
+
+`literature.ui.editor.EditorState` does the reading, checking and writing, so a caller that is not
+the page can use it:
+
+```python
+from literature.ui.editor import EditorState
+
+state = EditorState.empty("book")
+state["fields"]["title"] = "A title"
+state["citation_key"] = "Doe2020"
+state["contributors"] = [{**EditorState.blank_contributor(), "family": "Doe"}]
+
+assert EditorState.validate(state) == {}   # {path: message}, empty when it can be saved
+item = EditorState.save(state)             # the new Item; pass one to update it
+
+EditorState.from_item(item)                # a stored reference as a state
+EditorState.from_post(json_text)           # a posted value, read forgivingly
+```
+
+`EditorState.from_csl(record)` reads a CSL JSON record into a state without storing anything, for a
+page that fills the editor from a record it found. `literature.ui.editor.csl_state` is the same
+function under the name other code imports.
+
+### What the view takes
+
+`ItemCreateView` and `ItemUpdateView` take two settings, as class attributes or `as_view()`
+arguments:
+
+- `show_help_text`, `True` by default, draws the line of help under each field. Set it to `False`
+  for a team that knows the fields well.
+- `preview_position` is `"footer"` by default, the live citation in a bar along the foot of the
+  window, or `"rail"` for the side column. The live citation shows what the server draws for
+  what is typed so far, even an empty draft; "Fill in a title and a name to see it." appears only
+  when the server cannot draw it. It carries no Copy buttons: those belong to the reference page.
+
+```python
+from literature.ui import views
+
+
+class CompactItemCreateView(views.ItemCreateView):
+    show_help_text = False
+    preview_position = "rail"
+```
+
+Mount it in place of the packaged route, under the same name:
+
+```python
+path("add/", CompactItemCreateView.as_view(), name="item-create")
+```
+
+The editor's own words are in its templates, so they translate with the rest of the page. The page
+reads these context keys, which a subclass can extend in `get_context_data()`: `editor_state`,
+`editor_errors`, `editor_config`, `show_help_text`, `preview_position`, `item` (`None` when adding),
+`mode` (`"start"` for the tiles, `"edit"`), `common_types`, `cancel_url`, `delete_url` (empty when the
+person may not delete, and when adding), `styles`, `style`, `name_suggestions_url`, `preview_url`
+and `page_title`.
+
+### Replacing a piece
+
+The page is the template `literature/ui/item_form.html` and a set of Cotton components under
+`literature/ui/templates/cotton/literature/` whose names start `editor_`, each taking the part of
+the value it draws. To change one, provide a template of the same name earlier on the template
+search path, or give the view a `template_name` of your own. A script that needs another kind of
+type layout reads `editor_config`, which `literature.ui.editor.EditorConfig.build()` returns as
+plain data: the type groups, each field's label and help, the type-specific labels, the fields
+each type leads with, the roles each type credits, the date slots, the identifier types and the
+CSL JSON key each field is sent under.
+
+### Name suggestions and the live citation
+
+Two routes serve the page, both asking for the add or the change permission:
+
+- `literature:item-name-suggestions`, `GET names/?q=<text>`, answers `{"names": [...]}` as
+  described above. Text that matches nothing, or fewer than two characters, answers an empty list.
+- `literature:item-citation-draft`, `POST citation/`, takes `{"style": "<one of the seven>",
+  "csl": {...CSL JSON...}}` and answers what `GET <pk>/citation/` answers for a stored reference,
+  formatted in the active language. It saves nothing. A style outside the seven, or a `csl` that is
+  not an object, answers 400, and a request without a CSRF token is refused.
+
+## Why the page shows different fields for each type
+
+The page scopes a reference to the fields its type typically carries: choosing "Journal Article"
 shows a different set of fields than choosing "Map". This section covers where that mapping comes
 from, what it does and does not decide, and how to raise a disagreement with it.
 
 ### It is presentation only, never storage
 
 Nothing about which fields a reference *can* hold depends on this mapping. Every scalar field of
-`Item` is part of the form on every page, always, and every value already stored survives a save
+`Item` is in the state on every page, always, and every value already stored survives a save
 regardless of which fields the current type's groups happen to show. The mapping only decides
-which fields are visible without asking. A section a reference's type does not usually carry is one
-click away behind the form's "Show sections other types use" toggle, and any field already holding
-a value is shown automatically even if the current type would not otherwise offer it.
+which fields are visible without asking. A field a reference's type does not usually carry is one
+click away behind "Show fields other reference types use", and any field already holding a value
+is shown automatically even if the current type would not otherwise offer it.
 
 ### CSL JSON has no such mapping
 
@@ -164,23 +291,25 @@ project.
 ## Why a contributor is never linked to an existing record
 
 A contributor is stored as a name record, credited on a reference in a role. Entering a
-contributor on this form never links to a record the catalogue already holds. How names and roles
+contributor on this page never links to a record the catalogue already holds. How names and roles
 are modelled is recorded in [ADR 0003](../adr/0003-names-are-role-neutral-and-shared.md).
 
 ### Completion is a spelling aid, not a link
 
-As you type a family name, the form offers names the catalogue already holds. Accepting one fills
-in the text exactly as typing it would. Nothing about the reference is linked to the record the
-suggestion came from: what gets stored is a new record carrying that text. The same holds when a
-credited name is corrected. No other reference's contributor list changes because of an edit on
-this one.
+As you type a family name, the page asks for names the catalogue already holds. Accepting one
+fills in the text exactly as typing it would. Nothing about the reference is linked to the record
+the suggestion came from: the answer carries spellings and never a record's identifier, and what
+gets stored is a new record carrying that text. The same holds when a credited name is corrected.
+No other reference's contributor list changes because of an edit on this one.
 
 A stored name carries no identifier of its own, so nothing in it can tell two people who share a
 spelling apart. A control that appeared to join two entries into one would be asserting something
 the catalogue has no way to know. Where identity is ambiguous, a second record is the recoverable
 choice: it can be joined later, once someone looks at the evidence and decides. Linking to the
 wrong person's record cannot be undone the same way. The decision is recorded in
-[ADR 0031](../adr/0031-completion-suggests-a-spelling-never-a-record.md).
+[ADR 0031](../adr/0031-completion-suggests-a-spelling-never-a-record.md), and
+[ADR 0041](../adr/0041-the-editor-posts-the-whole-reference-as-one-value.md) records how the page
+asks for the spellings.
 
 ### Duplicates accumulate, and that is expected
 
@@ -190,4 +319,4 @@ already does the same. Entering references by hand adds no new kind of problem. 
 accumulation happens one row at a time instead of one file at a time.
 
 Joining records that turn out to name the same person is tracked as
-[issue 112](https://github.com/FAIR-DM/django-literature/issues/112). The form does not do it.
+[issue 112](https://github.com/FAIR-DM/django-literature/issues/112). The page does not do it.

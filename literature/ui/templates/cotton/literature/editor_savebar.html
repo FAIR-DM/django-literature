@@ -1,0 +1,17 @@
+{% load i18n %}
+{# @description Cancel and Save under the editor on a phone, where there is no rail: Cancel, a dot that shows unsaved changes, and a Save button that submits the editor's form. It follows the editor through literature-editor-status events. #}
+{# @prop cancel_url:text | description:"Where Cancel goes." #}
+{# @prop save_label:text | description:"What the Save button says." #}
+{# @prop form_id:text | default:"literature-editor-form" | description:"The id of the form Save submits." #}
+{# @prop fixed:boolean | default:False | description:"Fix the bar to the foot of the window instead of leaving it where it is drawn." #}
+<c-vars cancel_url save_label form_id="literature-editor-form" fixed=False />
+<div x-data="literatureEditorStatus"
+     class="lg:hidden flex items-center gap-3 {% if fixed %}literature-editor-savebar-fixed fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 px-4 pt-3{% else %}pt-2 border-t border-base-300{% endif %}"
+     x-show="mode === 'edit'" x-cloak data-editor-savebar>
+  <a href="{{ cancel_url }}" class="btn btn-ghost {% if not fixed %}btn-sm{% endif %}">{% translate "Cancel" %}</a>
+  <span x-show="dirty" class="status status-warning" role="img" aria-label="{% translate 'Unsaved changes' %}"></span>
+  <button type="submit" class="btn btn-primary {% if not fixed %}btn-sm{% endif %} flex-1" :disabled="saving" form="{{ form_id }}" data-editor-save-phone>
+    <span x-show="saving" class="loading loading-spinner loading-sm"></span>
+    {{ save_label }}
+  </button>
+</div>

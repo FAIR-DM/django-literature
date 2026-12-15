@@ -1,1 +1,1 @@
-{% if item_date %}{% include "literature/ui/date_value.html" %}{% else %}{{ default }}{% endif %}
+{% load literature_ui %}{% if item_date %}{{ item_date|plain_date }}{% else %}{{ default }}{% endif %}

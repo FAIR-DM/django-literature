@@ -1,0 +1,15 @@
+{% load i18n %}
+{# @description A button that copies a value to the clipboard, shows a tick for a moment and confirms in the toast list. Pair it with c-literature.toasts and load literature/reference-page.js. #}
+{# @prop value:text | description:"The text to copy. Leave empty to copy the page's own address." #}
+{# @prop label:text | description:"The accessible name, such as Copy DOI." #}
+{# @prop copied:text | description:"The confirmation shown in the toast, such as DOI copied." #}
+<c-vars value="" label copied />
+<span x-data="literatureCopy"
+      class="inline-flex"
+      data-copied="{{ copied }}"
+      {% if value %}data-copy-value="{{ value }}"{% else %}data-copy-address{% endif %}>
+  <c-button type="button" ghost size="xs" square x-on:click="copy()" aria-label="{{ label }}">
+    <span x-show="!done"><c-icon name="copy" aria-hidden="true" /></span>
+    <span x-show="done" x-cloak class="text-success"><c-icon name="check" aria-hidden="true" /></span>
+  </c-button>
+</span>

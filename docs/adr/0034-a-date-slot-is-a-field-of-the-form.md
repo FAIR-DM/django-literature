@@ -1,6 +1,6 @@
 # ADR 0034 — A date slot is a field of the form, not a row of a set
 
-**Status:** accepted
+**Status:** superseded by [ADR 0041](0041-the-editor-posts-the-whole-reference-as-one-value.md)
 
 ## Decision
 

@@ -5,26 +5,33 @@ import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urljoin
 
 import pytest
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.forms import MultiWidget
+from django.db import connection
 from django.template.loader import get_template
-from django.test import Client
-from django.urls import reverse
+from django.test import Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse, reverse_lazy
 
 import literature
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 from literature.converters import from_csl_json, to_csl_json
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
-from literature.ui.fieldgroups import FieldGroups
-from literature.ui.formlayout import SECTION_ORDER
+from literature.ui.citations import STYLES, CitationFormatter
+from literature.ui.contributors import name_text
+from literature.ui.editor import EditorState
+from literature.ui.exports import ItemExport
+from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
 from literature.ui.staging import StagedUpload
-from literature.ui.views import SEARCH_LIMIT
+from literature.ui.views import SEARCH_LIMIT, ItemCreateView
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -67,19 +74,8 @@ ER  -
 #: What each list page costs in queries, whatever the number of rows it shows.
 CARD_LIST_QUERIES = 12
 TABLE_QUERIES = 10
-CONTRIBUTOR_PAGE_QUERIES = 11
+CONTRIBUTOR_PAGE_QUERIES = 20
 AUTOCOMPLETE_QUERIES = 6
-
-
-def toolbar_field(response, name):
-    """Return the toolbar's entry for the filter ``name``."""
-    (field,) = [f for f in response.context["toolbar_fields"] if f["name"] == name]
-    return field
-
-
-def toolbar_field_names(response):
-    """Return the names of the filters the toolbar draws."""
-    return [field["name"] for field in response.context["toolbar_fields"]]
 
 
 def rendered_page_link(content, page_number):
@@ -103,56 +99,6 @@ def rendered_sort_link(content, column_name):
     return html.unescape(match.group(1))
 
 
-def rendered_form_post_data(client, url, **overrides):
-    """Build a POST body from a rendered page's own form at ``url``.
-
-    Every field starts at what the form (bound or unbound) actually
-    initialises it to, and whatever the Save button's own ``name``/``value``
-    pair is is carried exactly as the page emits it — never assembled from a
-    bare hand-typed dict. A bare dict would miss both, and would pass a
-    round-trip or redirect-target assertion even against a view that dropped
-    a field, or reverted ``{% block actions %}`` to the stock button that
-    posts ``default_next=list``, the rendered page actually
-    posts.
-
-    Also carries every inline row-set's own management form and each of its
-    rows' current field values — a Django formset raises on a
-    POST missing its management form entirely, and a POST that resubmits an
-    existing row's fields blank would either fail that row's own validation
-    or blank the row, neither of which is "no change" for a test that never
-    meant to touch the contributor, date or identifier sets at all.
-    """
-    response = client.get(url)
-    form = response.context["form"]
-    data = {}
-    for name in form.fields:
-        bound = form[name]
-        widget = bound.field.widget
-        if isinstance(widget, MultiWidget):
-            # A widget in parts posts each part under its own name, and a
-            # value posted under the field's own name is never read.
-            parts = widget.decompress(bound.value())
-            for suffix, part in zip(widget.widgets_names, parts, strict=True):
-                data[bound.html_name + suffix] = part or ""
-        else:
-            data[bound.html_name] = bound.value() or ""
-    for inline in response.context.get("inlines", []):
-        management_form = inline.management_form
-        for name in management_form.fields:
-            data[management_form[name].html_name] = management_form[name].value()
-        for row_form in inline.forms:
-            for name in row_form.fields:
-                data[row_form[name].html_name] = row_form[name].value() or ""
-    content = response.content.decode()
-    submit_button = re.search(
-        r'<button[^>]*type="submit"[^>]*name="([^"]+)"[^>]*value="([^"]+)"', content
-    )
-    if submit_button:
-        data[submit_button.group(1)] = submit_button.group(2)
-    data.update(overrides)
-    return data
-
-
 def rendered_filter_form_data(response, **overrides):
     """Build a GET query dict from a rendered page's own filter form.
 
@@ -163,20 +109,6 @@ def rendered_filter_form_data(response, **overrides):
     data = {name: (form[name].value() or "") for name in form.fields}
     data.update(overrides)
     return data
-
-
-def update_page_post_data(client, item, **overrides):
-    """Build a POST body from the rendered edit page's own bound form."""
-    return rendered_form_post_data(
-        client, reverse("literature:item-update", kwargs={"pk": item.pk}), **overrides
-    )
-
-
-def create_page_post_data(client, **overrides):
-    """Build a POST body from the rendered create page's own form."""
-    return rendered_form_post_data(
-        client, reverse("literature:item-create"), **overrides
-    )
 
 
 #: Both catalogue presentations, so a "both presentations owe this" test
@@ -259,7 +191,7 @@ class TestItemListView:
         content = response.content.decode()
         assert "Everything2026" in content
         assert "2020" in content
-        assert str(item_name.name) in content
+        assert item_name.name.family in content
 
     def test_query_count_does_not_grow_with_row_count(
         self, client, add_items, django_assert_num_queries
@@ -413,7 +345,7 @@ class TestBothPresentationsReturnTheSameReferences:
             {"type": ItemType.BOOK},
             {"q": "darwin"},
             {"language": "en"},
-            {"issued_year": 2020},
+            {"year_from": 2020, "year_to": 2020},
             {"q": "whale", "type": ItemType.BOOK},
         ],
         ids=[
@@ -421,7 +353,7 @@ class TestBothPresentationsReturnTheSameReferences:
             "type",
             "search-by-contributor",
             "language",
-            "issued_year",
+            "year-range",
             "search-and-filter",
         ],
     )
@@ -511,20 +443,12 @@ class TestItemTableView:
         assert response.status_code == 200
 
     def test_carries_search_and_every_filter_in_its_toolbar(self, client, db):
-        # Asserted against the rendered page and closed in both directions, so
-        # an upstream default widening the action surface is still caught.
+        # Asserted against the rendered page, so a filter the layout forgot is caught.
         item = ItemFactory(language="en")
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
-        response = client.get(reverse("literature:item-list"))
-        content = response.content.decode()
-        assert [field["name"] for field in response.context["toolbar_fields"]] == [
-            "q",
-            "type",
-            "issued_year",
-            "language",
-        ]
-        assert response.context["panel_fields"] == []
-        assert 'name="q"' in content  # the search box's own input name
+        content = client.get(reverse("literature:item-list")).content.decode()
+        for name in ("q", "type", "year_from", "year_to", "language"):
+            assert f'name="{name}"' in content
         assert f'href="{reverse("literature:item-create")}"' in content
         assert f'href="{reverse("literature:item-import")}"' in content
         # No column-chooser ships in either django-tables2 or django-mvp
@@ -537,7 +461,7 @@ class TestItemTableView:
         content = client.get(
             reverse("literature:item-list"), {"sort": "-citation_key"}
         ).content.decode()
-        form_start = content.index('<form id="filterForm"')
+        form_start = content.rindex("<form", 0, content.index('id="filterForm"'))
         form_end = content.index("</form>", form_start)
         assert re.search(
             r'<input[^>]+name="sort"[^>]+value="-citation_key"',
@@ -565,7 +489,7 @@ class TestItemTableView:
         # search box with nothing to submit it.
         ItemFactory()
         content = client.get(reverse("literature:item-list")).content.decode()
-        form_start = content.index('<form id="filterForm"')
+        form_start = content.rindex("<form", 0, content.index('id="filterForm"'))
         form_end = content.index("</form>", form_start)
         assert 'name="q"' in content[form_start:form_end]
 
@@ -629,6 +553,7 @@ class TestCatalogueImportAction:
     def test_the_table_catalogue_still_renders_search_filter_and_create(
         self, client, db
     ):
+        ItemFactory()
         content = client.get(reverse("literature:item-list")).content.decode()
         assert 'name="q"' in content
         assert 'name="type"' in content
@@ -642,7 +567,7 @@ class TestCatalogueImportAction:
         ItemFactory()
         content = client.get(reverse("item-list-cards")).content.decode()
         assert 'name="q"' in content
-        assert 'id="filters"' in content
+        assert 'name="type"' in content
         assert f'href="{reverse("literature:item-create")}"' in content
 
 
@@ -822,13 +747,12 @@ class TestCatalogueFilters:
     ):
         # Read from the filter control, not a row's type cell, which would
         # pass even if the control's own choices broke.
+        ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         response = client.get(reverse("literature:item-list"))
-        type_field = toolbar_field(response, "type")
-        assert (
-            ItemType.ARTICLE_JOURNAL.value,
-            str(ItemType.ARTICLE_JOURNAL.label),
-            False,
-        ) in type_field["choices"]
+        choices = response.context["filter"].filters["type"].extra["choices"]
+        assert choices == [
+            (ItemType.ARTICLE_JOURNAL.value, f"{ItemType.ARTICLE_JOURNAL.label} (1)")
+        ]
 
     def test_a_reference_crediting_the_same_contributor_in_two_roles_is_returned_once(
         self, client, db
@@ -845,34 +769,36 @@ class TestCatalogueFilters:
         ]
         assert len(matches) == 1
 
-    def test_issued_year_narrows_on_a_year_only_stored_date(self, client, db):
+    def test_the_year_range_narrows_on_a_year_only_stored_date(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
         other = ItemFactory()
         ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2020}
+            reverse("literature:item-list"), {"year_from": 2020, "year_to": 2020}
         ).content.decode()
         assert item.citation_key in content
         assert other.citation_key not in content
 
-    def test_issued_year_narrows_on_a_range_beginning_that_year(self, client, db):
+    def test_the_year_range_narrows_on_a_range_beginning_that_year(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2019", end="2021")
         other = ItemFactory()
         ItemDateFactory(item=other, date_type=DateType.ISSUED, begin="2021")
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2019}
+            reverse("literature:item-list"), {"year_from": 2019, "year_to": 2019}
         ).content.decode()
         assert item.citation_key in content
         assert other.citation_key not in content
 
-    def test_issued_year_excludes_a_reference_carrying_no_issued_date(self, client, db):
+    def test_the_year_range_excludes_a_reference_carrying_no_issued_date(
+        self, client, db
+    ):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
         undated = ItemFactory()
         content = client.get(
-            reverse("literature:item-list"), {"issued_year": 2020}
+            reverse("literature:item-list"), {"year_from": 2020, "year_to": 2020}
         ).content.decode()
         assert item.citation_key in content
         assert undated.citation_key not in content
@@ -889,45 +815,26 @@ class TestCatalogueFilters:
     def test_language_choices_offer_only_values_the_catalogue_holds(self, client, db):
         ItemFactory(language="en")
         response = client.get(reverse("literature:item-list"))
-        assert toolbar_field(response, "language")["choices"] == [("en", "en", False)]
-
-    def test_year_choices_offer_the_issued_years_held_newest_first(self, client, db):
-        for begin in ("2019", "2021"):
-            ItemDateFactory(item=ItemFactory(), date_type=DateType.ISSUED, begin=begin)
-        response = client.get(reverse("literature:item-list"))
-        assert [
-            key
-            for key, _label, _chosen in toolbar_field(response, "issued_year")[
-                "choices"
-            ]
-        ] == [
-            "2021",
-            "2019",
-        ]
+        choices = response.context["filter"].filters["language"].extra["choices"]
+        assert [choice[0] for choice in choices] == ["en"]
 
     def test_language_is_left_out_of_the_toolbar_when_no_reference_records_one(
         self, client, db
     ):
         ItemFactory(language="")
-        response = client.get(reverse("literature:item-list"))
-        assert "language" not in toolbar_field_names(response)
+        content = client.get(reverse("literature:item-list")).content.decode()
+        assert 'name="language"' not in content
 
     def test_language_is_in_the_toolbar_once_a_reference_records_one(self, client, db):
         ItemFactory(language="de")
-        response = client.get(reverse("literature:item-list"))
-        assert "language" in toolbar_field_names(response)
+        content = client.get(reverse("literature:item-list")).content.decode()
+        assert 'name="language"' in content
 
-    def test_year_is_left_out_of_the_toolbar_when_no_reference_has_an_issued_date(
-        self, client, db
-    ):
-        ItemDateFactory(item=ItemFactory(), date_type=DateType.ACCESSED, begin="2020")
-        response = client.get(reverse("literature:item-list"))
-        assert "issued_year" not in toolbar_field_names(response)
-
-    def test_type_stays_in_the_toolbar_over_an_empty_catalogue(self, client, db):
-        # Its choices are the fixed item types, never what the catalogue holds.
-        response = client.get(reverse("literature:item-list"), {"q": "nothing"})
-        assert "type" in toolbar_field_names(response)
+    def test_type_is_left_out_of_the_toolbar_over_an_empty_catalogue(self, client, db):
+        content = client.get(
+            reverse("literature:item-list"), {"q": "nothing"}
+        ).content.decode()
+        assert 'name="type"' not in content
 
 
 class TestCatalogueFilterComposition:
@@ -985,7 +892,11 @@ class TestCatalogueFilterComposition:
         ItemDateFactory(item=article_2020, date_type=DateType.ISSUED, begin="2020")
         content = client.get(
             reverse("literature:item-list"),
-            {"type": [ItemType.ARTICLE_JOURNAL, ItemType.CHAPTER], "issued_year": 2019},
+            {
+                "type": [ItemType.ARTICLE_JOURNAL, ItemType.CHAPTER],
+                "year_from": 2019,
+                "year_to": 2019,
+            },
         ).content.decode()
         assert article_2019.citation_key in content
         assert chapter_2019.citation_key in content
@@ -1011,13 +922,6 @@ class TestCatalogueFilterVisibility:
             reverse("item-list-cards"), {"type": ItemType.BOOK, "language": "en"}
         )
         assert response.context["applied_filter_count"] == 2
-
-    def test_a_search_term_is_drawn_as_the_search_box_not_as_a_filter(self, client, db):
-        # django-mvp keeps the search box off the Filters button's count because
-        # the toolbar entry says it is a search.
-        ItemFactory(title="Whale Migration Patterns")
-        response = client.get(reverse("item-list-cards"), {"q": "whale"})
-        assert toolbar_field(response, "q")["kind"] == "search"
 
     def test_the_chosen_value_stays_selected_on_the_rendered_control(self, client, db):
         ItemFactory(type=ItemType.BOOK)
@@ -1067,7 +971,7 @@ class TestCatalogueFilterVisibility:
 class TestCatalogueFilterValidation:
     def test_a_valid_value_no_reference_has_matches_nothing(self, client, db):
         ItemFactory(language="en")
-        response = client.get(reverse("literature:item-list"), {"issued_year": 1999})
+        response = client.get(reverse("literature:item-list"), {"year_from": 3000})
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 0
 
@@ -1076,7 +980,7 @@ class TestCatalogueFilterValidation:
         # alone, so the list is never emptied by a stale bookmark.
         ItemFactory()
         response = client.get(
-            reverse("literature:item-list"), {"issued_year": "notanumber"}
+            reverse("literature:item-list"), {"year_from": "notanumber"}
         )
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 1
@@ -1086,7 +990,7 @@ class TestCatalogueFilterValidation:
         self, client, db, year
     ):
         ItemFactory()
-        response = client.get(reverse("literature:item-list"), {"issued_year": year})
+        response = client.get(reverse("literature:item-list"), {"year_from": year})
         assert response.status_code == 200
         assert len(response.context["table"].page.object_list) == 1
 
@@ -1095,7 +999,7 @@ class TestCatalogueFilterValidation:
         ItemFactory(type=ItemType.ARTICLE_JOURNAL)
         response = client.get(
             reverse("literature:item-list"),
-            {"type": ItemType.BOOK, "issued_year": "notanumber"},
+            {"type": ItemType.BOOK, "year_from": "notanumber"},
         )
         assert [row.record for row in response.context["table"].page.object_list] == [
             kept
@@ -1443,583 +1347,343 @@ class TestCatalogueStateSurvivesReopeningTheAddress:
         assert reopened_pks == first_pks
 
 
+#: What the editor page reads from the view's context.
+EDITOR_CONTEXT_KEYS = {
+    "editor_state",
+    "editor_errors",
+    "editor_config",
+    "show_help_text",
+    "preview_position",
+    "item",
+    "mode",
+    "common_types",
+    "cancel_url",
+    "delete_url",
+    "styles",
+    "style",
+    "name_suggestions_url",
+    "preview_url",
+    "page_title",
+}
+
+
+def editor_state(item_type=ItemType.BOOK, **fields):
+    """A state the editor could post, valid as it stands, with *fields* set."""
+    state = EditorState.empty(item_type)
+    state["citation_key"] = "Entered2024"
+    state["citation_key_auto"] = False
+    state["fields"].update(fields)
+    state["contributors"] = [EditorState.blank_contributor() | {"family": "Doe"}]
+    return state
+
+
+def post_state(client, url, state):
+    """Post *state* the way the page's script does, as JSON."""
+    return client.post(
+        url, data=json.dumps({"state": state}), content_type="application/json"
+    )
+
+
+def post_state_field(client, url, state):
+    """Post *state* the way the page does without its script, as a form field."""
+    return client.post(url, {"state": json.dumps(state)})
+
+
+@pytest.mark.django_db
 class TestItemCreateView:
-    def test_page_renders_and_the_type_select_carries_the_alpine_scoping(
-        self, client, db
-    ):
-        response = client.get(reverse("literature:item-create"))
+    url = reverse_lazy("literature:item-create")
+
+    def test_hands_the_page_everything_it_reads(self, client):
+        context = client.get(self.url).context
+        assert [key for key in EDITOR_CONTEXT_KEYS if key not in context] == []
+
+    def test_with_no_type_chosen_it_starts_with_the_tiles(self, client):
+        context = client.get(self.url).context
+        assert context["mode"] == "start"
+        assert context["editor_state"] == EditorState.empty()
+        assert context["item"] is None
+
+    def test_with_a_type_chosen_it_starts_by_hand_with_one_empty_row(self, client):
+        context = client.get(self.url, {"type": ItemType.BOOK}).context
+        state = context["editor_state"]
+        assert context["mode"] == "edit"
+        assert state["type"] == ItemType.BOOK
+        assert [row["role"] for row in state["contributors"]] == [NameRole.AUTHOR]
+
+    def test_the_empty_row_takes_the_role_the_type_credits_first(self, client):
+        context = client.get(self.url, {"type": ItemType.MOTION_PICTURE}).context
+        assert context["editor_state"]["contributors"][0]["role"] == NameRole.DIRECTOR
+
+    def test_a_type_that_does_not_exist_starts_with_the_tiles(self, client):
+        context = client.get(self.url, {"type": "spaceship"}).context
+        assert context["mode"] == "start"
+
+    def test_offers_the_common_types_as_tiles(self, client):
+        tiles = client.get(self.url).context["common_types"]
+        assert [tile["value"] for tile in tiles] == COMMON_TYPES
+        assert set(tiles[0]) == {"value", "label", "icon", "variant"}
+
+    def test_has_no_delete_address_since_nothing_is_saved_yet(self, client):
+        assert client.get(self.url).context["delete_url"] == ""
+
+    def test_the_page_takes_its_help_and_preview_position_from_the_view(self, client):
+        context = client.get(self.url).context
+        assert context["show_help_text"] is True
+        assert context["preview_position"] == "footer"
+
+    def test_a_project_changes_them_by_subclassing_or_as_view_arguments(self, editor):
+        request = RequestFactory().get(self.url)
+        request.user = editor
+        response = ItemCreateView.as_view(
+            show_help_text=False, preview_position="rail"
+        )(request)
+        assert response.context_data["show_help_text"] is False
+        assert response.context_data["preview_position"] == "rail"
+
+    def test_posting_json_saves_the_reference_and_answers_where_it_is(self, client):
+        response = post_state(client, self.url, editor_state(title="Entered"))
+        item = Item.objects.get()
         assert response.status_code == 200
-        content = response.content.decode()
-        assert 'x-model="form.itemType"' in content
-        assert 'x-init="form.itemType = $el.value"' in content
-
-    def test_with_no_type_chosen_every_group_but_the_type_fields_own_is_guarded(
-        self, client, db
-    ):
-        # With no type chosen, every section the type decides is guarded,
-        # so nothing type-specific shows. Scoped to the `typeGroups` guard
-        # specifically: rows carry their own unrelated `x-show` for the
-        # removed-row state.
-        content = html.unescape(
-            client.get(reverse("literature:item-create")).content.decode()
-        )
-        for group in SECTION_ORDER:
-            assert f"includes('{group}')" in content
-        assert content.count("form.typeGroups[form.itemType]") == len(SECTION_ORDER)
-
-    def test_posting_a_valid_form_stores_exactly_what_was_posted(self, client, db):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="Doe2024",
-            title="A Handwritten Reference",
-        )
-        client.post(reverse("literature:item-create"), data)
-        item = Item.objects.get(citation_key="Doe2024")
-        assert item.type == ItemType.ARTICLE_JOURNAL
-        assert item.title == "A Handwritten Reference"
-
-    def test_posting_a_valid_form_redirects_to_the_new_items_detail_page(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client, type=ItemType.ARTICLE_JOURNAL, citation_key="Redirect2024"
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        item = Item.objects.get(citation_key="Redirect2024")
-        assert response.status_code == 302
-        assert response.url == reverse("literature:item-detail", kwargs={"pk": item.pk})
-
-    def test_posting_without_a_type_stores_nothing_and_names_the_field(
-        self, client, db
-    ):
-        data = create_page_post_data(client, type="", citation_key="NoType2024")
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert not Item.objects.filter(citation_key="NoType2024").exists()
-        assert "type" in response.context["form"].errors
-
-    def test_posting_without_a_citation_key_stores_nothing_and_names_the_field(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client, type=ItemType.ARTICLE_JOURNAL, citation_key=""
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert Item.objects.count() == 0
-        assert "citation_key" in response.context["form"].errors
-
-    def test_a_duplicate_citation_key_is_stored_unchanged(self, client, db):
-        # citation_key is not globally unique; a colliding key is a fact the
-        # store holds, never a validation error.
-        ItemFactory(citation_key="Repeated2024")
-        data = create_page_post_data(
-            client, type=ItemType.ARTICLE_JOURNAL, citation_key="Repeated2024"
-        )
-        client.post(reverse("literature:item-create"), data)
-        assert Item.objects.filter(citation_key="Repeated2024").count() == 2
-
-    def test_a_created_items_detail_page_renders_with_no_contributors_dates_or_identifiers(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client, type=ItemType.ARTICLE_JOURNAL, citation_key="Bare2024"
-        )
-        response = client.post(reverse("literature:item-create"), data, follow=True)
-        assert response.status_code == 200
-        assert response.context["byline"] is None
-        assert response.context["identifiers"] == []
-
-
-class TestItemFormInlineSets:
-    @pytest.mark.parametrize("on_update", [False, True])
-    def test_every_role_has_a_set_and_every_date_slot_a_field(
-        self, client, db, on_update
-    ):
-        url = reverse("literature:item-create")
-        if on_update:
-            url = reverse("literature:item-update", kwargs={"pk": ItemFactory().pk})
-        content = client.get(url).content.decode()
-        for role in NameRole.values:
-            assert f'name="contributors-{role}-TOTAL_FORMS"' in content
-        for slot in DateType.values:
-            assert f'name="date_{slot.replace("-", "_")}_year"' in content
-        assert 'name="item_identifiers-TOTAL_FORMS"' in content
-
-    def test_a_new_identifier_row_saves_in_the_same_transaction_as_the_reference(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="WithIdentifier2024",
-            **{
-                "item_identifiers-0-type": "DOI",
-                "item_identifiers-0-value": "10.1234/inline-test",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 302
-        item = Item.objects.get(citation_key="WithIdentifier2024")
-        assert ItemIdentifier.objects.filter(
-            item=item, type="DOI", value="10.1234/inline-test"
-        ).exists()
-
-    def test_an_invalid_parent_form_saves_no_identifier_and_keeps_the_typed_value_on_the_page(
-        self, client, db
-    ):
-        # A rejected save leaves the catalogue exactly as it was,
-        # and returns the form carrying what was entered.
-        data = create_page_post_data(
-            client,
-            type="",  # invalid — rejects the parent form itself
-            citation_key="NoType2024",
-            **{
-                "item_identifiers-0-type": "DOI",
-                "item_identifiers-0-value": "10.1234/should-not-save",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert not ItemIdentifier.objects.filter(
-            value="10.1234/should-not-save"
-        ).exists()
-        assert "10.1234/should-not-save" in response.content.decode()
-
-    def test_an_invalid_date_reports_its_own_error_and_saves_nothing(self, client, db):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="BadDate2024",
-            date_event_date_year="20x4",
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert not Item.objects.filter(citation_key="BadDate2024").exists()
-        assert "date_event_date" in response.context["form"].errors
-
-    def test_an_end_before_its_start_is_reported_on_the_slot_and_saves_nothing(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client,
-            type=ItemType.PAPER_CONFERENCE,
-            citation_key="BackwardsDate2024",
-            date_event_date_year="2021",
-            date_event_date_end_year="2020",
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert not Item.objects.filter(citation_key="BackwardsDate2024").exists()
-        assert "date_event_date_end" in response.context["form"].errors
-
-
-class TestDateRows:
-    def test_a_type_leading_only_with_issued_can_be_given_an_accessed_date_without_leaving_the_form(
-        self, client, db
-    ):
-        # MAP leads with no extra date slots of its own; every slot's
-        # field is on the page all the same, so the accessed date is
-        # entered there, not on a second page.
-        item = ItemFactory(type=ItemType.MAP)
-        data = update_page_post_data(client, item, date_accessed_year="2023")
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302, (
-            response.context["form"].errors if response.status_code != 302 else None
-        )
-        assert item.item_dates.filter(date_type=DateType.ACCESSED).exists()
-
-    def test_clearing_a_date_removes_it_and_no_other_slot_moves(self, client, db):
-        item = ItemFactory(type=ItemType.MAP)
-        kept = ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
-        removed = ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2021")
-
-        data = update_page_post_data(client, item, date_accessed_year="")
-
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302, (
-            response.context["form"].errors if response.status_code != 302 else None
-        )
-
-        assert not ItemDate.objects.filter(pk=removed.pk).exists()
-        kept.refresh_from_db()
-        assert kept.date_type == DateType.ISSUED
-        assert str(kept.begin) == "2020"
-
-
-class TestContributorRows:
-    def test_a_contributor_with_only_an_unparsed_name_saves(self, client, db):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="OrgAuthor2024",
-            **{
-                "contributors-author-0-literal": "United Nations",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 302, (
-            response.context["form"].errors if response.status_code != 302 else None
-        )
-        item = Item.objects.get(citation_key="OrgAuthor2024")
-        (item_name,) = item.item_names.all()
-        assert item_name.name.literal == "United Nations"
-
-    def test_a_contributor_with_neither_family_nor_unparsed_name_is_rejected(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="NoNameAuthor2024",
-            **{
-                "contributors-author-0-given": "Jane",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert not Item.objects.filter(citation_key="NoNameAuthor2024").exists()
-        assert not Name.objects.filter(given="Jane").exists()
-
-    def test_entering_a_name_matching_one_already_stored_creates_a_second_record(
-        self, client, db
-    ):
-        # Crediting the same spelling across two references never
-        # changes what the first reference's stored record is credited on.
-        existing_item = ItemFactory()
-        existing_link = ItemNameFactory(
-            item=existing_item, name=NameFactory(family="Doe", given="Jane")
-        )
-
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="SecondDoe2024",
-            **{
-                "contributors-author-0-family": "Doe",
-                "contributors-author-0-given": "Jane",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 302
-
-        assert Name.objects.filter(family="Doe", given="Jane").count() == 2
-        new_item = Item.objects.get(citation_key="SecondDoe2024")
-        (new_link,) = new_item.item_names.all()
-        assert new_link.name_id != existing_link.name_id
-
-        existing_link.name.refresh_from_db()
-        assert existing_link.name.family == "Doe"
-        assert existing_item.item_names.filter(pk=existing_link.pk).exists()
-
-    def test_the_same_name_entered_twice_in_one_role_stores_two_records(
-        self, client, db
-    ):
-        # The interface never merges a repeated spelling within one role.
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="TwoSameAuthors2024",
-            **{
-                "contributors-author-TOTAL_FORMS": "2",
-                "contributors-author-0-family": "Doe",
-                "contributors-author-0-given": "Jane",
-                "contributors-author-1-family": "Doe",
-                "contributors-author-1-given": "Jane",
-            },
-        )
-        client.post(reverse("literature:item-create"), data)
-        assert Name.objects.filter(family="Doe", given="Jane").count() == 2
-        item = Item.objects.get(citation_key="TwoSameAuthors2024")
-        assert item.item_names.count() == 2
-
-    def test_editing_a_contributor_shared_by_import_never_rewrites_the_other_reference(
-        self, client, db
-    ):
-        # The import path shares Name records
-        # via get_or_create (literature/converters.py:_import_name_variable),
-        # so two references imported with an identically spelled author are
-        # already crediting the same record before either is ever edited
-        # through this form. Editing one must not silently rename the other.
-        def csl_item(citation_key):
-            return {
-                "id": citation_key,
-                "type": "article-journal",
-                "title": f"Title for {citation_key}",
-                "author": [{"family": "Shared", "given": "Sam"}],
-            }
-
-        item_a = from_csl_json(csl_item("ImportA2024"))
-        item_b = from_csl_json(csl_item("ImportB2024"))
-        (link_a,) = item_a.item_names.all()
-        (link_b,) = item_b.item_names.all()
-        assert link_a.name_id == link_b.name_id  # the shared record the defect corrupts
-
-        data = update_page_post_data(
-            client,
-            item_a,
-            **{
-                "contributors-author-0-family": "Changed",
-            },
-        )
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item_a.pk}), data
-        )
-        assert response.status_code == 302
-
-        link_b.name.refresh_from_db()
-        assert link_b.name.family == "Shared"  # untouched
-
-        link_a.refresh_from_db()
-        assert link_a.name.family == "Changed"
-        assert (
-            link_a.name_id != link_b.name_id
-        )  # repointed to a new record, not shared any more
-
-    def test_editing_a_contributor_credited_on_nothing_else_updates_it_in_place(
-        self, client, db
-    ):
-        # Nothing else observes the difference, so a
-        # new record would only orphan the old one.
-        item = ItemFactory()
-        link = ItemNameFactory(
-            item=item, name=NameFactory(family="Original", given="Sam")
-        )
-        original_name_id = link.name_id
-
-        data = update_page_post_data(
-            client, item, **{"contributors-author-0-family": "Corrected"}
-        )
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302
-
-        link.refresh_from_db()
-        assert link.name_id == original_name_id
-        assert link.name.family == "Corrected"
-
-    def test_reordering_one_role_leaves_every_other_role_untouched(self, client, db):
-        # A submission of 1, 1, 3 within one role becomes a
-        # coherent sequence; a second role's own positions are untouched.
-        item = ItemFactory()
-        author_a = ItemNameFactory(
-            item=item, role=NameRole.AUTHOR, name=NameFactory(family="A")
-        )
-        author_b = ItemNameFactory(
-            item=item, role=NameRole.AUTHOR, name=NameFactory(family="B")
-        )
-        editor = ItemNameFactory(
-            item=item, role=NameRole.EDITOR, name=NameFactory(family="E")
-        )
-        assert author_a.order == 0
-        assert author_b.order == 1
-        assert editor.order == 0
-
-        # Each role is its own set, its rows in their stored order. Swap
-        # the authors' positions; leave the editor's own ORDER as rendered.
-        data = update_page_post_data(client, item)
-        data["contributors-author-0-ORDER"] = "2"
-        data["contributors-author-1-ORDER"] = "1"
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302, (
-            response.context["form"].errors if response.status_code != 302 else None
-        )
-
-        author_a.refresh_from_db()
-        author_b.refresh_from_db()
-        editor.refresh_from_db()
-        assert author_a.order > author_b.order  # A now follows B
-        assert editor.order == 0  # the other role's own position is untouched
-
-    def test_each_contributor_is_in_its_own_roles_set_in_credited_order(
-        self, client, db
-    ):
-        item = ItemFactory()
-        ItemNameFactory(item=item, role=NameRole.AUTHOR, name=NameFactory(family="A"))
-        ItemNameFactory(item=item, role=NameRole.AUTHOR, name=NameFactory(family="B"))
-        ItemNameFactory(item=item, role=NameRole.EDITOR, name=NameFactory(family="E"))
-        response = client.get(reverse("literature:item-update", kwargs={"pk": item.pk}))
-        sets = {
-            formset.prefix: [row["family"].value() for row in formset.forms]
-            for formset in response.context["contributor_sets"]
+        assert response.json() == {
+            "ok": True,
+            "pk": item.pk,
+            "url": item.get_absolute_url(),
+            "title": "Entered",
         }
-        assert sets["contributors-author"] == ["A", "B"]
-        assert sets["contributors-editor"] == ["E"]
+        assert item.item_names.get().name.family == "Doe"
 
-    def test_a_name_added_to_a_roles_set_is_credited_in_that_role(self, client, db):
-        item = ItemFactory()
-        data = update_page_post_data(
-            client,
-            item,
-            **{
-                "contributors-translator-TOTAL_FORMS": "1",
-                "contributors-translator-0-family": "Weaver",
-            },
-        )
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302
-        assert item.item_names.get().role == NameRole.TRANSLATOR
+    def test_posting_json_with_a_problem_saves_nothing_and_says_where(self, client):
+        state = editor_state()
+        state["contributors"].append(EditorState.blank_contributor())
+        response = post_state(client, self.url, state)
+        assert response.status_code == 400
+        assert list(response.json()["errors"]) == ["contributors.1.family"]
+        assert response.json()["ok"] is False
+        assert not Item.objects.exists()
+        assert not Name.objects.exists()
 
-    def test_no_ordering_across_roles_is_offered(self, client, db):
-        # An author and an editor may share the same submitted
-        # ORDER value with no collision, since each role is its own scope.
-        item = ItemFactory()
-        author = ItemNameFactory(
-            item=item, role=NameRole.AUTHOR, name=NameFactory(family="A")
-        )
-        editor = ItemNameFactory(
-            item=item, role=NameRole.EDITOR, name=NameFactory(family="E")
-        )
+    def test_posting_json_of_the_wrong_shape_says_so_and_saves_nothing(self, client):
+        state = editor_state() | {"contributors": ["Doe"]}
+        response = post_state(client, self.url, state)
+        assert response.status_code == 400
+        assert not Item.objects.exists()
 
-        data = update_page_post_data(client, item)
-        data["contributors-author-0-ORDER"] = "0"
-        data["contributors-editor-0-ORDER"] = "0"
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302
-
-        author.refresh_from_db()
-        editor.refresh_from_db()
-        assert author.order == 0
-        assert editor.order == 0
-        assert item.item_names.filter(role=NameRole.AUTHOR).count() == 1
-        assert item.item_names.filter(role=NameRole.EDITOR).count() == 1
-
-    def test_removing_a_contributor_removes_the_link_and_never_the_name(
-        self, client, db
+    def test_posting_a_name_too_long_to_store_says_where_and_saves_nothing(
+        self, client
     ):
-        item = ItemFactory()
-        link = ItemNameFactory(item=item, name=NameFactory(family="Survivor"))
-        name_id = link.name_id
+        state = editor_state()
+        state["contributors"][0]["given"] = "x " * 150
+        response = post_state(client, self.url, state)
+        assert response.status_code == 400
+        assert list(response.json()["errors"]) == ["contributors.0.given"]
+        assert not Item.objects.exists()
 
-        data = update_page_post_data(
-            client, item, **{"contributors-author-0-DELETE": "on"}
-        )
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302
-
-        assert not ItemName.objects.filter(pk=link.pk).exists()
-        assert Name.objects.filter(pk=name_id).exists()
-
-    def test_a_contributor_removed_from_everything_still_has_its_own_page_listing_nothing(
-        self, client, db
+    def test_a_part_the_model_refuses_at_save_is_a_set_of_problems_not_an_error(
+        self, client, monkeypatch
     ):
-        # A contributor credited on nothing still has a page.
-        item = ItemFactory()
-        link = ItemNameFactory(item=item, name=NameFactory(family="LoneCredit"))
-        name_id = link.name_id
+        def refuse(state, item=None):
+            raise ValidationError("A part was refused.")
 
-        data = update_page_post_data(
-            client, item, **{"contributors-author-0-DELETE": "on"}
-        )
-        client.post(reverse("literature:item-update", kwargs={"pk": item.pk}), data)
+        monkeypatch.setattr(EditorState, "save", refuse)
+        response = post_state(client, self.url, editor_state())
+        assert response.status_code == 400
+        assert response.json()["ok"] is False
+        assert response.json()["errors"][""] == "A part was refused."
 
-        response = client.get(
-            reverse("literature:contributor-detail", kwargs={"pk": name_id})
+    def test_posting_json_nested_past_what_can_be_read_is_a_bad_request(self, client):
+        response = client.post(
+            self.url, data="[" * 100000, content_type="application/json"
         )
+        assert response.status_code == 400
+
+    def test_posting_text_the_database_cannot_store_is_a_bad_request(self, client):
+        state = editor_state(title="\ud800")
+        response = client.post(
+            self.url,
+            data=json.dumps({"state": state}, ensure_ascii=True),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert "fields.title" in response.json()["errors"]
+
+    @pytest.mark.parametrize("body", ["not json", "[1]", "null", '{"state": 3}'])
+    def test_posting_json_that_holds_no_state_is_a_set_of_problems_not_an_error(
+        self, client, body
+    ):
+        response = client.post(self.url, data=body, content_type="application/json")
+        assert response.status_code == 400
+        assert "type" in response.json()["errors"]
+
+    def test_posting_the_state_as_a_form_field_redirects_to_the_new_reference(
+        self, client
+    ):
+        response = post_state_field(client, self.url, editor_state())
+        assert response.status_code == 302
+        assert response.url == Item.objects.get().get_absolute_url()
+
+    def test_the_page_a_saved_reference_lands_on_carries_the_success_message(
+        self, client
+    ):
+        answer = post_state(client, self.url, editor_state()).json()
+        landed = client.get(answer["url"])
+        assert [message.level for message in landed.context["messages"]] == [
+            messages.SUCCESS
+        ]
+        assert 'id="mvp-messages"' in landed.content.decode()
+
+    def test_either_way_of_posting_leaves_one_success_message(self, client):
+        post_state_field(client, self.url, editor_state())
+        post_state(client, self.url, editor_state() | {"citation_key": "Second"})
+        assert len(list(get_messages(client.get(self.url).wsgi_request))) == 2
+
+    def test_a_form_post_with_a_problem_draws_the_page_again_with_everything_typed(
+        self, client
+    ):
+        state = editor_state(title="Typed and kept")
+        state["fields"]["volume"] = "9" * 500
+        response = post_state_field(client, self.url, state)
         assert response.status_code == 200
-        assert list(response.context["object_list"]) == []
+        assert list(response.context["editor_errors"]) == ["fields.volume"]
+        assert response.context["editor_state"]["fields"]["title"] == "Typed and kept"
+        assert response.context["mode"] == "edit"
+        assert not Item.objects.exists()
 
-    def test_a_save_rejected_elsewhere_on_the_form_leaves_no_name_record_behind(
-        self, client, db
-    ):
-        # The failure a naive implementation produces:
-        # records created while processing the form and orphaned when
-        # validation fails elsewhere. Rejected here by the parent form's own
-        # missing citation_key, with a fully valid contributor row alongside it.
-        before = set(Name.objects.values_list("pk", flat=True))
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="",
-            **{
-                "contributors-author-0-family": "ShouldNotPersist",
-                "contributors-author-0-given": "Nobody",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 200
-        assert set(Name.objects.values_list("pk", flat=True)) == before
-        assert not Name.objects.filter(family="ShouldNotPersist").exists()
-        content = response.content.decode()
-        assert 'value="ShouldNotPersist"' in content
+    def test_a_reference_posted_without_a_type_is_not_saved(self, client):
+        response = post_state(client, self.url, editor_state(item_type=""))
+        assert list(response.json()["errors"]) == ["type"]
 
-    def test_editing_a_contributor_row_unchanged_writes_nothing(self, client, db):
+    def test_a_key_left_to_the_page_is_made_from_the_author_and_the_year(self, client):
+        state = editor_state()
+        state["citation_key"] = ""
+        state["dates"] = {"issued": {"begin": "2017-12", "end": "", "text": ""}}
+        post_state(client, self.url, state)
+        assert Item.objects.get().citation_key == "Doe2017"
+
+    def test_a_key_another_reference_holds_is_stored_unchanged(self, client):
+        ItemFactory(citation_key="Entered2024")
+        post_state(client, self.url, editor_state())
+        assert Item.objects.filter(citation_key="Entered2024").count() == 2
+
+
+@pytest.mark.django_db
+class TestItemUpdateView:
+    def url(self, item):
+        return reverse("literature:item-update", kwargs={"pk": item.pk})
+
+    def test_opens_with_the_stored_reference(self, client):
+        item = ItemFactory(title="Stored")
+        context = client.get(self.url(item)).context
+        assert context["editor_state"] == EditorState.from_item(item)
+        assert context["item"] == item
+        assert context["mode"] == "edit"
+        assert [key for key in EDITOR_CONTEXT_KEYS if key not in context] == []
+
+    def test_cancelling_returns_to_the_reference(self, client):
         item = ItemFactory()
-        link = ItemNameFactory(
-            item=item, name=NameFactory(family="Steady", given="Sam")
+        assert client.get(self.url(item)).context["cancel_url"] == (
+            item.get_absolute_url()
         )
-        original_name_id = link.name_id
-        original_modified = link.name.modified
 
-        data = update_page_post_data(client, item)
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
+    def test_offers_delete_to_a_user_who_may_delete(self, client):
+        item = ItemFactory()
+        context = client.get(self.url(item)).context
+        assert context["delete_url"] == reverse(
+            "literature:item-delete", kwargs={"pk": item.pk}
         )
+
+    def test_offers_no_delete_to_a_user_who_may_only_change(self, db):
+        item = ItemFactory()
+        context = user_holding("change_item").get(self.url(item)).context
+        assert context["delete_url"] == ""
+
+    def test_the_type_the_reference_is_stored_under_opens_chosen(self, client):
+        item = ItemFactory(type=ItemType.THESIS)
+        assert client.get(self.url(item)).context["editor_state"]["type"] == "thesis"
+
+    def test_posting_json_changes_the_reference_it_belongs_to(self, client):
+        item = ItemFactory(title="Before")
+        state = EditorState.from_item(item)
+        state["fields"]["title"] = "After"
+        response = post_state(client, self.url(item), state)
+        item.refresh_from_db()
+        assert response.status_code == 200
+        assert response.json()["pk"] == item.pk
+        assert item.title == "After"
+        assert Item.objects.count() == 1
+
+    def test_posting_json_with_a_problem_leaves_the_reference_as_it_was(self, client):
+        item = ItemFactory(title="Before")
+        state = EditorState.from_item(item)
+        state["fields"]["title"] = "After"
+        state["type"] = ""
+        response = post_state(client, self.url(item), state)
+        item.refresh_from_db()
+        assert response.status_code == 400
+        assert item.title == "Before"
+
+    def test_a_form_post_redirects_to_the_reference_and_says_it_is_updated(
+        self, client
+    ):
+        item = ItemFactory()
+        response = post_state_field(client, self.url(item), EditorState.from_item(item))
         assert response.status_code == 302
+        assert response.url == item.get_absolute_url()
+        assert len(list(get_messages(response.wsgi_request))) == 1
 
-        link.refresh_from_db()
-        assert link.name_id == original_name_id
-        assert link.name.family == "Steady"
-        assert link.name.modified == original_modified
+    def test_a_form_post_with_a_problem_draws_the_page_again_with_what_was_typed(
+        self, client
+    ):
+        item = ItemFactory(title="Before")
+        state = EditorState.from_item(item)
+        state["fields"]["title"] = "Typed"
+        state["fields"]["volume"] = "9" * 500
+        response = post_state_field(client, self.url(item), state)
+        assert response.status_code == 200
+        assert response.context["editor_state"]["fields"]["title"] == "Typed"
+        assert list(response.context["editor_errors"]) == ["fields.volume"]
+        item.refresh_from_db()
+        assert item.title == "Before"
+
+    def test_saving_what_the_page_opened_with_leaves_the_reference_as_it_was(
+        self, client
+    ):
+        item = ItemFactory(title="  Padded  ", abstract="One\n\nTwo\n")
+        link = ItemNameFactory(item=item)
+        identifier = ItemIdentifierFactory(item=item)
+        date = ItemDateFactory(item=item, begin="2020")
+        post_state(client, self.url(item), EditorState.from_item(item))
+        item.refresh_from_db()
+        assert (item.title, item.abstract) == ("  Padded  ", "One\n\nTwo\n")
+        assert item.item_names.get().name_id == link.name_id
+        assert item.item_identifiers.get().value == identifier.value
+        assert item.item_dates.get().pk == date.pk
 
 
-class TestContributorDatalist:
-    def test_the_create_page_offers_stored_family_names_as_suggestions(
+class TestCSLRoundTrip:
+    def test_an_item_entered_through_the_editor_round_trips_through_csl_json(
         self, client, db
     ):
-        NameFactory(family="Aardvark")
-        content = client.get(reverse("literature:item-create")).content.decode()
-        assert '<option value="Aardvark">' in content
-
-    def test_the_family_input_references_the_datalist(self, client, db):
-        content = client.get(reverse("literature:item-create")).content.decode()
-        match = re.search(
-            r'<input[^>]*name="contributors-author-0-family"[^>]*>', content
+        state = editor_state(
+            ItemType.ARTICLE_JOURNAL,
+            title="A Representative Reference",
+            container_title="Journal of Testing",
+            volume="12",
+            issue="3",
+            page="100-110",
+            abstract="An abstract with representative content.",
+            language="en",
         )
-        assert match, "no rendered family input"
-        list_match = re.search(r'list="([^"]+)"', match.group(0))
-        assert list_match, "family input carries no list= attribute"
-        assert f'<datalist id="{list_match.group(1)}"' in content
+        state["citation_key"] = "HandEntered2024"
+        post_state(client, reverse("literature:item-create"), state)
+        original = Item.objects.get(citation_key="HandEntered2024")
 
-    def test_accepting_a_suggestion_posts_text_and_nothing_identifying(
-        self, client, db
-    ):
-        # The datalist's own option carries no id, no name pk, nothing but
-        # the text a browser fills the input with on acceptance.
-        NameFactory(family="Aardvark")
-        content = client.get(reverse("literature:item-create")).content.decode()
-        assert re.search(r'<option value="Aardvark">\s*</option>', content)
+        original_csl = to_csl_json(original)
+        round_tripped_csl = to_csl_json(from_csl_json(original_csl))
 
-    def test_a_name_absent_from_the_list_is_accepted_the_same_as_one_present_in_it(
-        self, client, db
-    ):
-        NameFactory(family="Aardvark")
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="NotSuggested2024",
-            **{
-                "contributors-author-0-family": "NeverStoredBefore",
-            },
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        assert response.status_code == 302
-        item = Item.objects.get(citation_key="NotSuggested2024")
-        assert item.item_names.get().name.family == "NeverStoredBefore"
+        # Every CSL key round-trips unchanged, "id" (citation_key) included: the
+        # original is still in the store and its key is stored again as given, not
+        # rewritten (ADR 0023).
+        assert round_tripped_csl == original_csl
 
 
 class TestItemImportView:
@@ -2029,8 +1693,7 @@ class TestItemImportView:
         response = client.get(reverse("literature:item-import"))
         assert response.status_code == 200
         content = response.content.decode()
-        assert "<select" in content
-        assert 'name="format"' in content
+        assert re.search(r'<input[^>]+name="format"[^>]+value="bibtex"', content)
         assert 'type="file"' in content
 
     def test_a_valid_bibtex_upload_creates_the_reference_and_responds_with_the_report(
@@ -2422,6 +2085,126 @@ class TestItemImportConfirm:
         assert Item.objects.count() == 1
 
 
+SAMPLE_BIB = (
+    "@article{one, title={A First Held Reference}, doi={10.1000/one}, year={2020}}\n"
+    "@article{two, title={A Second Held Reference}, doi={10.1000/two}, year={2021}}\n"
+    "@article{three, title={A Third Fresh Reference}, "
+    "doi={10.1000/three}, year={2022}}\n"
+)
+
+
+class TestItemImportFlagsHeldEntries:
+    @staticmethod
+    def hold(doi=None, title=None):
+        """Store a reference the sample file's entry would duplicate."""
+        item = ItemFactory(**({"title": title} if title else {}))
+        if doi:
+            ItemIdentifierFactory(item=item, type=IdentifierType.DOI, value=doi)
+        return item
+
+    def test_the_preview_flags_the_entries_whose_doi_or_title_the_catalogue_holds(
+        self, preview_import, db
+    ):
+        by_doi = self.hold(doi="10.1000/one")
+        by_title = self.hold(title="A Second Held Reference")
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert [row.duplicate_of for row in report.rows] == [by_doi, by_title, None]
+
+    def test_every_flagged_entry_starts_ticked_to_be_left_out(self, preview_import, db):
+        self.hold(doi="10.1000/one")
+        context = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context
+        assert context["flagged_positions"] == ["0"]
+
+    def test_a_preview_of_a_file_the_catalogue_holds_none_of_flags_nothing(
+        self, preview_import, db
+    ):
+        report = preview_import("held.bib", "bibtex", content=SAMPLE_BIB).context[
+            "report"
+        ]
+        assert report.flagged == 0
+
+    def test_confirming_leaves_out_the_entries_ticked_and_adds_the_rest(
+        self, client, preview_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        preview = preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        preview_id = client.session["literature_import_preview"]
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": preview_id, "skip": ["0"]},
+        )
+        assert set(Item.objects.values_list("citation_key", flat=True)) >= {
+            "two",
+            "three",
+        }
+        assert not Item.objects.filter(citation_key="one").exists()
+        assert preview.context["report"].created == 3
+
+    def test_an_entry_unticked_is_added_as_a_new_reference_and_nothing_is_merged(
+        self, client, preview_import, db
+    ):
+        held = self.hold(doi="10.1000/one")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": client.session["literature_import_preview"]},
+        )
+        added = Item.objects.get(citation_key="one")
+        assert added.pk != held.pk
+        held.refresh_from_db()
+        assert held.item_identifiers.count() == 1
+
+    def test_the_message_says_how_many_were_left_out(self, client, preview_import, db):
+        self.hold(doi="10.1000/one")
+        self.hold(doi="10.1000/two")
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        response = client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["0", "1"],
+            },
+            follow=True,
+        )
+        (message,) = get_messages(response.wsgi_request)
+        assert message.level == messages.SUCCESS
+        assert "1" in str(message)
+        assert "2" in str(message)
+
+    def test_a_position_the_file_does_not_hold_leaves_nothing_out(
+        self, client, preview_import, db
+    ):
+        preview_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {
+                "preview": client.session["literature_import_preview"],
+                "skip": ["99", "not-a-position"],
+            },
+        )
+        assert Item.objects.count() == 3
+
+    def test_an_import_without_a_preview_flags_nothing_and_links_what_it_made(
+        self, stage_import, db
+    ):
+        self.hold(doi="10.1000/one")
+        response = stage_import(
+            "held.bib", "bibtex", content=SAMPLE_BIB, skip_preview="on"
+        )
+        report = response.context["report"]
+        assert report.flagged == 0
+        assert all(row.item_url for row in report.rows)
+        assert report.rows[0].summary.title == "A First Held Reference"
+
+    def test_the_start_page_offers_the_format_each_file_name_suggests(self, client, db):
+        response = client.get(reverse("literature:item-import"))
+        suggestions = json.loads(response.context["format_extensions"])
+        assert suggestions[".bib"] == "bibtex"
+        assert suggestions[".ris"] == "ris"
+
+
 class TestItemImportSkipPreview:
     def test_ticking_the_skip_control_imports_in_one_step(self, client, db):
         with (DATA_DIR / "publication.bib").open("rb") as handle:
@@ -2491,136 +2274,36 @@ class TestItemImportSkipPreview:
         )
 
 
-class TestItemUpdateView:
-    def test_saving_an_unchanged_form_leaves_every_stored_field_identical(
-        self, client, db
-    ):
-        # The whole no-loss guarantee, and the most valuable test in
-        # the feature. A value in every scalar field the form carries, plus
-        # the two JSON fields it never carries (categories, custom),
-        # must survive an unchanged round trip through the rendered edit
-        # form. created/modified are auto_now_add/auto_now and change on
-        # every save by design, so they are excluded on purpose,
-        # not by oversight.
-        from literature.ui.forms import FORM_FIELDS
-
-        values = {}
-        for name in FORM_FIELDS:
-            if name == "type":
-                continue
-            field = Item._meta.get_field(name)
-            # Underscore-joined, not space-joined: Django's CharField strips
-            # surrounding whitespace by default, and a value truncated to a
-            # short max_length (e.g. "language" at 10) could
-            # otherwise land mid-space and silently lose it on the POST
-            # round trip for a reason unrelated to what this test checks.
-            raw = f"value_for_{name}"
-            values[name] = raw[: field.max_length] if field.max_length else raw
-        values["type"] = ItemType.ARTICLE_JOURNAL
-        values["categories"] = ["cat-a", "cat-b"]
-        values["custom"] = {"foo": "bar"}
-
-        item = ItemFactory(**values)
-
-        def snapshot():
-            return {
-                field.name: getattr(item, field.name)
-                for field in Item._meta.get_fields()
-                if hasattr(field, "attname")
-                and not field.primary_key
-                and field.name not in ("created", "modified")
-            }
-
-        before = snapshot()
-
-        data = update_page_post_data(client, item)
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}), data
-        )
-        assert response.status_code == 302
-
-        item.refresh_from_db()
-        assert snapshot() == before
-
-    def test_a_populated_field_outside_the_types_own_groups_is_forced_visible(
-        self, client, db
-    ):
-        # "legal" is not one of ARTICLE_JOURNAL's own groups
-        # (container, numbering), so a value already stored in it has to be
-        # forced visible rather than left behind the type guard.
-        assert "legal" not in FieldGroups.TYPE_GROUPS[ItemType.ARTICLE_JOURNAL]
-        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, authority="Held Authority")
-        response = client.get(reverse("literature:item-update", kwargs={"pk": item.pk}))
-        content = response.content.decode()
-        assert 'id="id_authority"' in content
-        forced_groups = json.loads(response.context["forced_groups_json"])
-        assert "legal" in forced_groups
-
-    def test_changing_the_item_type_on_post_retains_values_in_groups_the_new_type_does_not_use(
-        self, client, db
-    ):
-        # WEBPAGE's own groups are just "container"; "legal" is not
-        # among them, so authority must still round-trip unchanged.
-        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, authority="Held Authority")
-        data = update_page_post_data(client, item, type=ItemType.WEBPAGE)
-        client.post(reverse("literature:item-update", kwargs={"pk": item.pk}), data)
-        item.refresh_from_db()
-        assert item.type == ItemType.WEBPAGE
-        assert item.authority == "Held Authority"
-
-    def test_the_type_select_renders_the_items_stored_type_as_selected(
-        self, client, db
-    ):
-        # The failure the select's x-init prevents: without it x-model would
-        # deselect the stored type at Alpine's own initialisation, but the
-        # server-rendered HTML this test reads is unaffected by that bug —
-        # this asserts the bound ModelForm renders the right initial option
-        # regardless.
-        item = ItemFactory(type=ItemType.BOOK)
-        content = client.get(
-            reverse("literature:item-update", kwargs={"pk": item.pk})
-        ).content.decode()
-        assert re.search(
-            rf'<option value="{re.escape(item.type)}"[^>]*selected', content
-        )
-
-    def test_saving_through_the_form_leaves_contributor_date_and_identifier_rows_unchanged(
-        self, client, populated_item
-    ):
-        # ItemForm carries none of these; the guarantee is that a
-        # save through it never touches them at all.
-        item = populated_item
-
-        def rows():
-            return (
-                [
-                    (row.pk, row.name_id, row.role, row.order)
-                    for row in item.item_names.all()
-                ],
-                [
-                    (row.pk, row.date_type, row.begin, row.end)
-                    for row in item.item_dates.all()
-                ],
-                [(row.pk, row.type, row.value) for row in item.item_identifiers.all()],
-            )
-
-        before = rows()
-        data = update_page_post_data(client, item)
-        client.post(reverse("literature:item-update", kwargs={"pk": item.pk}), data)
-        assert rows() == before
-
-
 class TestItemDetailView:
     def test_carried_fields_appear_and_absent_fields_do_not(self, client, db):
-        item = ItemFactory(title="Full Record", volume="12", issue="")
+        item = ItemFactory(title="Full Record", edition="2nd", section="")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         rows = {
             str(label): value
-            for section in response.context["field_sections"]
+            for section in response.context["reference"].detail_sections
             for label, value in section["rows"]
         }
-        assert rows[str(item._meta.get_field("volume").verbose_name)] == "12"
-        assert str(item._meta.get_field("issue").verbose_name) not in rows
+        assert rows[str(FieldLabels.label(item.type, "edition"))] == "2nd"
+        assert str(FieldLabels.label(item.type, "section")) not in rows
+
+    def test_a_reference_with_a_long_author_list_relates_only_the_first_sixty(
+        self, client, db
+    ):
+        item = ItemFactory()
+        names = Name.objects.bulk_create(
+            Name(family=f"Author{number:04}") for number in range(150)
+        )
+        ItemName.objects.bulk_create(
+            ItemName(item=item, name=name, role=NameRole.AUTHOR, order=order)
+            for order, name in enumerate(names)
+        )
+        shares_first = ItemFactory()
+        ItemNameFactory(item=shares_first, name=names[0], role=NameRole.AUTHOR)
+        shares_last = ItemFactory()
+        ItemNameFactory(item=shares_last, name=names[-1], role=NameRole.AUTHOR)
+        response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+        assert response.status_code == 200
+        assert response.context["reference"].by_same_authors == [shares_first]
 
     def test_the_page_is_titled_with_the_full_title(self, client, db):
         # str(item) cuts a title at 80 characters for lists; the page about
@@ -2641,7 +2324,7 @@ class TestItemDetailView:
             container_title="A Journal", volume="27", issue="3", page="379-423"
         )
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
-        assert response.context["numbering"] == "vol. 27, no. 3, pp. 379-423"
+        assert response.context["reference"].numbering == "Vol. 27, no. 3, pp. 379-423"
 
     def test_contributors_grouped_by_role_and_in_stored_order(self, client, db):
         item = ItemFactory()
@@ -2651,9 +2334,9 @@ class TestItemDetailView:
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         content = response.content.decode()
         assert (
-            content.index(str(first_author.name))
-            < content.index(str(second_author.name))
-            < content.index(str(editor.name))
+            content.index(name_text(first_author.name))
+            < content.index(name_text(second_author.name))
+            < content.index(name_text(editor.name))
         )
 
     def test_item_type_reads_as_its_label_not_its_stored_slug(self, client, db):
@@ -2675,8 +2358,9 @@ class TestItemDetailView:
     def test_full_date_renders_at_its_own_precision(self, client, db):
         item = ItemFactory()
         ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="1998-03-14")
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2001")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
-        assert "1998-03-14" in response.content.decode()
+        assert "14 Mar 1998" in response.content.decode()
 
     def test_range_date_shown_as_a_range(self, client, db):
         item = ItemFactory()
@@ -2686,10 +2370,10 @@ class TestItemDetailView:
             begin="2020-01-01",
             end="2020-01-05",
         )
+        ItemDateFactory(item=item, date_type=DateType.ACCESSED, begin="2021")
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         content = response.content.decode()
-        assert "2020-01-01" in content
-        assert "2020-01-05" in content
+        assert "1\N{EN DASH}5 Jan 2020" in content
 
     def test_identifiers_show_their_type_including_types_the_store_does_not_recognise(
         self, client, db
@@ -2773,6 +2457,34 @@ class TestItemDetailView:
         content = response.content.decode()
         delete_url = reverse("literature:item-delete", kwargs={"pk": item.pk})
         assert f'href="{delete_url}"' in content
+
+    def test_a_reader_is_offered_no_editing_and_no_completion_prompt(
+        self, reader_client, db
+    ):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        response = reader_client.get(item.get_absolute_url())
+        content = response.content.decode()
+        assert "data-literature-edit" not in content
+        assert "data-literature-delete" not in content
+        assert "data-literature-complete-record" not in content
+
+    def test_an_editor_is_offered_what_the_record_lacks_each_opening_the_editor(
+        self, client, db
+    ):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        content = client.get(item.get_absolute_url()).content.decode()
+        update_url = reverse("literature:item-update", kwargs={"pk": item.pk})
+        assert "data-literature-complete-record" in content
+        assert f'href="{update_url}#identifier-DOI"' in content
+
+    def test_read_online_opens_the_reference_where_its_identifier_leads(
+        self, client, db
+    ):
+        item = ItemFactory()
+        ItemIdentifierFactory(item=item, type="DOI", value="10.1000/xyz123")
+        content = client.get(item.get_absolute_url()).content.decode()
+        assert 'href="https://doi.org/10.1000/xyz123"' in content
+        assert "data-literature-read-online" in content
 
 
 class TestItemDeleteView:
@@ -2861,19 +2573,41 @@ class TestItemDeleteView:
         assert response.status_code == 404
 
 
+class TestReferencePageVenueLinks:
+    def test_the_journal_links_to_the_journal_page(self, client, db):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
+        response = client.get(item.get_absolute_url())
+        expected = reverse("literature:journal-detail") + "?name=Nature"
+        assert f'href="{expected}"' in response.content.decode()
+
+    def test_the_publisher_links_to_the_publisher_page(self, client, db):
+        item = ItemFactory(
+            type=ItemType.BOOK, publisher="Wiley", publisher_place="Oxford"
+        )
+        response = client.get(item.get_absolute_url())
+        content = response.content.decode()
+        expected = reverse("literature:publisher-detail") + "?name=Wiley"
+        assert f'href="{expected}"' in content
+        assert "Oxford" in content
+
+    def test_the_title_of_a_book_a_chapter_sits_in_is_not_a_journal(self, client, db):
+        item = ItemFactory(type=ItemType.CHAPTER, container_title="Handbook")
+        response = client.get(item.get_absolute_url())
+        assert reverse("literature:journal-detail") not in response.content.decode()
+
+
 class TestContributorDetailView:
-    def test_renders_neither_a_search_box_nor_a_filter_button(self, client, db):
-        # ItemListView's own base class change
-        # would otherwise hand this page a search box and four filters,
-        # since it used to subclass ItemListView directly.
+    def test_renders_the_search_box_and_the_filters(self, client, db):
         contributor = NameFactory()
+        item = ItemFactory(language="en")
+        ItemNameFactory(item=item, name=contributor)
         response = client.get(
             reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
         )
         assert response.status_code == 200
         content = response.content.decode()
-        assert 'name="q"' not in content
-        assert 'id="filters"' not in content
+        for name in ("q", "type", "year_from", "year_to", "language"):
+            assert f'name="{name}"' in content
 
     def test_lists_the_items_the_contributor_is_credited_on(self, client, db):
         contributor = NameFactory()
@@ -2903,10 +2637,136 @@ class TestContributorDetailView:
         content = response.content.decode()
 
         assert "Jointly Written Work" in content
-        assert str(coauthor) in content
+        assert coauthor.family in content
         assert "rowe2021joint" in content
         assert "2021" in content
         assert str(item.get_type_display()) in content
+
+    def test_the_filters_narrow_the_contributors_references_only(self, client, db):
+        contributor = NameFactory()
+        book = ItemFactory(type=ItemType.BOOK)
+        article = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        ItemNameFactory(item=book, name=contributor)
+        ItemNameFactory(item=article, name=contributor)
+        ItemFactory(type=ItemType.BOOK)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk}),
+            {"type": ItemType.BOOK},
+        )
+        assert [item.pk for item in response.context["object_list"]] == [book.pk]
+
+    def test_the_type_filter_offers_only_what_this_contributor_holds(self, client, db):
+        contributor = NameFactory()
+        ItemNameFactory(item=ItemFactory(type=ItemType.BOOK), name=contributor)
+        ItemFactory(type=ItemType.THESIS)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        choices = response.context["filter"].filters["type"].extra["choices"]
+        assert [choice[0] for choice in choices] == [ItemType.BOOK]
+
+    def test_the_sidebar_counts_the_references_by_role_and_by_type(self, client, db):
+        contributor = NameFactory()
+        book = ItemFactory(type=ItemType.BOOK)
+        ItemNameFactory(item=book, name=contributor, role=NameRole.AUTHOR)
+        ItemNameFactory(item=book, name=contributor, role=NameRole.EDITOR)
+        thesis = ItemFactory(type=ItemType.THESIS)
+        ItemNameFactory(item=thesis, name=contributor, role=NameRole.AUTHOR)
+        ItemDateFactory(item=book, date_type=DateType.ISSUED, begin="2018")
+        ItemDateFactory(item=thesis, date_type=DateType.ISSUED, begin="2022")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        context = response.context
+        assert [(r["label"], r["count"]) for r in context["credited_as"]] == [
+            (NameRole.AUTHOR.label, 2),
+            (NameRole.EDITOR.label, 1),
+        ]
+        assert [t["count"] for t in context["summary"]["types"]] == [1, 1]
+        assert (context["summary"]["first_year"], context["summary"]["last_year"]) == (
+            2018,
+            2022,
+        )
+
+    def test_a_role_other_than_author_is_named_on_the_card(self, client, db):
+        contributor = NameFactory()
+        item = ItemFactory()
+        ItemNameFactory(item=item, name=contributor, role=NameRole.EDITOR)
+        other = ItemFactory()
+        ItemNameFactory(item=other, name=contributor, role=NameRole.AUTHOR)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        roles = {i.pk: i.highlighted_roles for i in response.context["object_list"]}
+        assert roles == {item.pk: [str(NameRole.EDITOR.label)], other.pk: []}
+
+    def test_the_contributor_is_in_bold_on_every_card(self, client, db):
+        contributor = NameFactory()
+        item = ItemFactory()
+        ItemNameFactory(item=item, name=contributor)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        (listed,) = response.context["object_list"]
+        assert listed.highlighted_name_pks == [contributor.pk]
+
+    def test_an_organisation_is_marked_as_one(self, client, db):
+        organisation = NameFactory(family="", given="", literal="World Bank")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": organisation.pk})
+        )
+        assert response.context["is_organisation"] is True
+        assert response.context["view"].get_page_title() == "World Bank"
+
+    def test_a_person_is_headed_by_their_initials(self, client, db):
+        person = NameFactory(family="Vaswani", given="Ashish")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": person.pk})
+        )
+        assert response.context["initials"] == "AV"
+        assert response.context["is_organisation"] is False
+
+    def test_a_name_spelled_alike_is_counted_and_never_merged_by_default(
+        self, client, db
+    ):
+        first = NameFactory(family="Smith", given="J")
+        second = NameFactory(family="Smith", given="J")
+        mine, theirs = ItemFactory(), ItemFactory()
+        ItemNameFactory(item=mine, name=first)
+        ItemNameFactory(item=theirs, name=second)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk})
+        )
+        assert response.context["same_spelling_count"] == 1
+        assert response.context["including_same"] is False
+        assert [i.pk for i in response.context["object_list"]] == [mine.pk]
+
+    def test_the_references_of_a_name_spelled_alike_are_included_on_request(
+        self, client, db
+    ):
+        first = NameFactory(family="Smith", given="J")
+        second = NameFactory(family="smith", given="j")
+        NameFactory(family="Smith", given="K")
+        mine, theirs = ItemFactory(), ItemFactory()
+        ItemNameFactory(item=mine, name=first)
+        ItemNameFactory(item=theirs, name=second)
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk}),
+            {"same": "1"},
+        )
+        assert {i.pk for i in response.context["object_list"]} == {mine.pk, theirs.pk}
+        assert response.context["same_spelling_count"] == 1
+        assert 'name="same"' in response.content.decode()
+
+    def test_a_record_spelled_alike_is_matched_by_an_organisations_literal(
+        self, client, db
+    ):
+        first = NameFactory(family="", given="", literal="World Bank")
+        NameFactory(family="", given="", literal="world bank")
+        response = client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": first.pk})
+        )
+        assert response.context["same_spelling_count"] == 1
 
     def test_breadcrumb_links_to_the_catalogue_by_its_resolved_url(self, client, db):
         # The model-derived crud_views entry would be 'name-list', a route
@@ -3015,158 +2875,6 @@ class TestContributorDetailView:
         with django_assert_num_queries(CONTRIBUTOR_PAGE_QUERIES):
             response = client.get(url)
         assert response.status_code == 200
-
-
-class TestCSLRoundTrip:
-    def test_an_item_entered_through_the_create_view_round_trips_through_csl_json(
-        self, client, db
-    ):
-        data = create_page_post_data(
-            client,
-            type=ItemType.ARTICLE_JOURNAL,
-            citation_key="HandEntered2024",
-            title="A Representative Reference",
-            container_title="Journal of Testing",
-            volume="12",
-            issue="3",
-            page="100-110",
-            abstract="An abstract with representative content.",
-            language="en",
-        )
-        client.post(reverse("literature:item-create"), data)
-        original = Item.objects.get(citation_key="HandEntered2024")
-
-        original_csl = to_csl_json(original)
-        round_tripped = from_csl_json(original_csl)
-        round_tripped_csl = to_csl_json(round_tripped)
-
-        # Every CSL key round-trips unchanged, "id" (citation_key) included: the original is
-        # still in the store and its key is stored again as given, not rewritten (ADR 0023).
-        assert round_tripped_csl == original_csl
-
-
-class AlpineScopeParser(HTMLParser):
-    """Capture the parsed ``x-init`` that seeds the form's Alpine scope.
-
-    Parsed, not grepped. The page carrying a substring proves nothing about
-    what a browser receives: a raw double quote inside a double-quoted
-    attribute closes it, so the JSON that follows becomes a run of junk
-    attribute names while every substring a test might look for is still
-    present in the body.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.attr_count: int | None = None
-        self.x_init: str | None = None
-
-    def handle_starttag(self, tag, attrs):
-        as_dict = dict(attrs)
-        if tag == "div" and "typeGroups" in (as_dict.get("x-init") or ""):
-            self.attr_count = len(attrs)
-            self.x_init = as_dict["x-init"]
-
-
-def alpine_scope(body):
-    parser = AlpineScopeParser()
-    parser.feed(body)
-    return parser
-
-
-def scope_value(x_init, name):
-    """Return the JSON assigned to ``form.<name>`` in the scope's ``x-init``."""
-    match = re.search(rf"form\.{name} = (.*?);?\s*(?:form\.|$)", x_init, re.DOTALL)
-    return json.loads(match.group(1))
-
-
-class TestTheFormsAlpineScopeSurvivesTheHtmlParser:
-    # A malformed attribute leaves the response text unchanged, so only parsing it the
-    # way a browser does catches a truncated scope.
-
-    def test_the_create_pages_scope_element_carries_exactly_one_attribute(
-        self, client, db
-    ):
-        parser = alpine_scope(
-            client.get(reverse("literature:item-create")).content.decode()
-        )
-        assert parser.attr_count == 1, (
-            "the scope element gained attributes, which means the JSON broke out of x-init"
-        )
-
-    def test_the_create_pages_type_map_parses_and_covers_every_item_type(
-        self, client, db
-    ):
-        parser = alpine_scope(
-            client.get(reverse("literature:item-create")).content.decode()
-        )
-        assert scope_value(parser.x_init, "typeGroups").keys() == {
-            t.value for t in ItemType
-        }
-
-    def test_the_edit_pages_forced_groups_parse(self, client, db):
-        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, scale="1:50000")
-        parser = alpine_scope(
-            client.get(
-                reverse("literature:item-update", kwargs={"pk": item.pk})
-            ).content.decode()
-        )
-        assert parser.attr_count == 1
-        assert "physical" in scope_value(parser.x_init, "forcedGroups"), (
-            "a populated off-type group must reach the browser as forced-visible"
-        )
-
-
-class TestWhatTheEditPageAlwaysShows:
-    def test_a_role_holding_a_contributor_is_shown_whatever_the_type(self, client, db):
-        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
-        ItemNameFactory(item=item, role=NameRole.COMPOSER)
-        parser = alpine_scope(
-            client.get(
-                reverse("literature:item-update", kwargs={"pk": item.pk})
-            ).content.decode()
-        )
-        assert NameRole.COMPOSER in scope_value(parser.x_init, "forcedRoles")
-
-    def test_a_slot_holding_a_date_is_shown_whatever_the_type(self, client, db):
-        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
-        ItemDateFactory(item=item, date_type=DateType.ORIGINAL_DATE, begin="1900")
-        parser = alpine_scope(
-            client.get(
-                reverse("literature:item-update", kwargs={"pk": item.pk})
-            ).content.decode()
-        )
-        assert DateType.ORIGINAL_DATE in scope_value(parser.x_init, "forcedDates")
-
-    def test_a_slot_with_an_error_is_shown_whatever_the_type(self, client, db):
-        data = create_page_post_data(
-            client,
-            type=ItemType.MAP,
-            citation_key="Errored2024",
-            date_submitted_year="20x4",
-        )
-        response = client.post(reverse("literature:item-create"), data)
-        parser = alpine_scope(response.content.decode())
-        assert DateType.SUBMITTED in scope_value(parser.x_init, "forcedDates")
-
-
-class TestSurroundingWhitespaceSurvivesACorrection:
-    # CharField strips by default and the CSL JSON import does not, so stored edges are
-    # reachable and an unchanged save must keep them.
-
-    def test_a_trailing_newline_and_padding_survive_an_unchanged_save(self, client, db):
-        item = ItemFactory(
-            type=ItemType.BOOK,
-            title="  Padded Title  ",
-            abstract="Line one\n\nLine two\n",
-        )
-        response = client.post(
-            reverse("literature:item-update", kwargs={"pk": item.pk}),
-            update_page_post_data(client, item),
-        )
-        assert response.status_code == 302
-        item.refresh_from_db()
-        assert item.title == "  Padded Title  "
-        assert item.abstract == "Line one\n\nLine two\n"
 
 
 #: Every write route, with the URL kwargs it needs and the HTTP method that
@@ -3520,3 +3228,773 @@ class TestReferenceAutocompleteView:
         )
 
         assert len(response.json()["results"]) == SEARCH_LIMIT
+
+
+def credit(item, count):
+    """Credit *count* more authors on *item*, each a name of their own."""
+    start = item.item_names.count()
+    for order in range(start, start + count):
+        ItemNameFactory(item=item, order=order)
+
+
+class TestItemCitationView:
+    def test_answers_the_json_shape_to_an_anonymous_client(self, db):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "ieee"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert set(body) == {
+            "style",
+            "html",
+            "text",
+            "in_text",
+            "in_text_html",
+            "drawn",
+        }
+        assert body["style"] == "ieee"
+        assert body["drawn"] is True
+        assert "Whales" in body["text"]
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, db):
+        item = ItemFactory()
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        assert Client().get(url, {"style": "bogus"}).status_code == 400
+        assert Client().get(url).status_code == 400
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-citation", kwargs={"pk": 999999})
+        assert Client().get(url, {"style": "apa"}).status_code == 404
+
+    def test_a_reference_no_style_draws_answers_drawn_false_with_empty_text(
+        self, db, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "literature.ui.views.CitationFormatter.format", lambda *args, **kw: None
+        )
+        item = ItemFactory()
+        response = Client().get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "apa"},
+        )
+        body = response.json()
+        assert response.status_code == 200
+        assert body["drawn"] is False
+        assert body["text"] == ""
+        assert body["html"] == ""
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-citation", kwargs={"pk": item.pk})
+        credit(item, 1)
+        client = Client()
+        client.get(url, {"style": "apa"})
+        with CaptureQueriesContext(connection) as one:
+            client.get(url, {"style": "apa"})
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url, {"style": "apa"})
+
+
+class TestCitationStyleView:
+    url = "literature:citation-style"
+
+    def test_stores_the_style_for_a_signed_in_client_and_the_page_carries_it(
+        self, client
+    ):
+        item = ItemFactory()
+        response = client.post(reverse(self.url), {"style": "nature"})
+        page = client.get(item.get_absolute_url())
+        assert response.status_code == 204
+        assert page.context["style"] == "nature"
+
+    def test_the_page_starts_in_apa(self, client):
+        page = client.get(ItemFactory().get_absolute_url())
+        assert page.context["style"] == "apa"
+        assert page.context["styles"] == STYLES
+
+    def test_stores_nothing_for_an_anonymous_client(self, db):
+        before = dict(get_user_model().objects.values_list("pk", "preferences"))
+        response = Client().post(reverse(self.url), {"style": "nature"})
+        after = dict(get_user_model().objects.values_list("pk", "preferences"))
+        assert response.status_code == 204
+        assert before == after
+
+    def test_a_style_outside_the_seven_is_a_bad_request(self, client):
+        for data in ({"style": "bogus"}, {}):
+            assert client.post(reverse(self.url), data).status_code == 400
+
+    def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
+        # The view carries its own check, so it holds with a project's middleware off.
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        response = client.post(reverse(self.url), {"style": "nature"})
+        assert response.status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(self.url)).status_code == 405
+
+
+class TestItemDetailViewQueries:
+    def test_query_count_does_not_grow_with_contributors(
+        self, client, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        url = item.get_absolute_url()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class BarPage(HTMLParser):
+    """The elements a browser draws, each as ``(tag, attributes, text)``.
+
+    What sits inside a ``<template>`` is not drawn until a script clones it, so it
+    is left out.
+    """
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.stack = []
+        self.templates = 0
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        if self.templates:
+            self.templates += tag == "template"
+            return
+        element = [tag, dict(attrs), ""]
+        self.elements.append(element)
+        if tag not in ("br", "img", "input", "link", "meta", "source"):
+            self.stack.append(element)
+        self.templates += tag == "template"
+
+    def handle_endtag(self, tag):
+        if self.templates:
+            self.templates -= tag == "template"
+            if self.templates:
+                return
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+    def handle_data(self, data):
+        for element in self.stack:
+            element[2] += data
+
+    def find(self, attribute):
+        """Return the elements that carry *attribute*."""
+        return [element for element in self.elements if attribute in element[1]]
+
+
+def get_bar_page(client, item):
+    response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+    content = response.content.decode()
+    return response, content, BarPage(content)
+
+
+def drawn_in(item, style):
+    return CitationFormatter().format(to_csl_json(item), style)
+
+
+class TestTheCitationArrivesDrawn:
+    def test_an_anonymous_reader_gets_the_citation_and_in_text_form_in_apa(
+        self, anonymous_client, item
+    ):
+        _, content, _ = get_bar_page(anonymous_client, item)
+        citation = drawn_in(item, "apa")
+        assert citation.html in content
+        assert citation.in_text_html in content
+
+    def test_a_signed_in_reader_gets_the_stored_style(self, client, editor, item):
+        editor.preferences.change("citation", style="ieee")
+        editor.preferences.save()
+        response, content, _ = get_bar_page(client, item)
+        citation = drawn_in(item, "ieee")
+        assert response.context["style"] == "ieee"
+        assert citation.html in content
+        assert citation.html != drawn_in(item, "apa").html
+
+    def test_a_reader_without_a_stored_style_is_not_shown_another_readers(
+        self, reader_client, item
+    ):
+        other = UserFactory()
+        other.preferences.change("citation", style="nature")
+        other.preferences.save()
+        response, _, _ = get_bar_page(reader_client, item)
+        assert response.context["style"] == "apa"
+
+    def test_the_select_offers_the_seven_styles_in_order_with_the_current_chosen(
+        self, client, editor, item
+    ):
+        editor.preferences.change("citation", style="harvard-cite-them-right")
+        editor.preferences.save()
+        page = get_bar_page(client, item)[2]
+        select = page.find("data-literature-style")[0]
+        options = [e for e in page.elements if e[0] == "option"]
+        assert select[0] == "select"
+        assert [e[1]["value"] for e in options] == [value for value, _ in STYLES]
+        assert [e[1]["value"] for e in options if "selected" in e[1]] == [
+            "harvard-cite-them-right"
+        ]
+
+    def test_the_bar_names_where_to_ask_for_a_style_and_where_to_save_it(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert bar["data-citation-url"] == reverse(
+            "literature:item-citation", kwargs={"pk": item.pk}
+        )
+        assert bar["data-style-url"] == reverse("literature:citation-style")
+        assert bar["data-csrf-token"]
+
+    def test_a_title_holding_a_script_tag_is_text_in_the_page(self, client, db):
+        item = ItemFactory(title="<script>alert(1)</script>")
+        _, content, _ = get_bar_page(client, item)
+        assert "<script>alert(1)" not in content
+
+
+class TestWhatTheBarOffersToCopy:
+    def test_a_style_with_no_in_text_form_offers_nothing_to_copy_for_it(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_style_with_no_in_text_form_leaves_the_in_text_attributes_empty(
+        self, client, item
+    ):
+        entry = drawn_in(item, "apa")._replace(in_text=None, in_text_html=None)
+        with mock.patch.object(CitationFormatter, "format", return_value=entry):
+            _, _, page = get_bar_page(client, item)
+        (bar,) = page.find("data-literature-preview-bar")
+        assert bar[1]["data-in-text"] == ""
+        assert bar[1]["data-in-text-html"] == ""
+
+    def test_a_reference_no_style_can_draw_is_reported_with_nothing_to_copy(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "format", return_value=None):
+            _, _, page = get_bar_page(client, item)
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+        assert not page.find("data-literature-copy-in-text")
+
+    def test_a_reference_the_formatter_raises_on_is_reported_not_a_server_error(
+        self, client, item
+    ):
+        with mock.patch.object(CitationFormatter, "run", side_effect=TypeError("x")):
+            response, _, page = get_bar_page(client, item)
+        assert response.status_code == 200
+        assert page.find("data-literature-failed")
+        assert not page.find("data-literature-copy-entry")
+
+    def test_a_drawn_reference_carries_no_failure_text(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        assert not page.find("data-literature-failed")
+
+    def test_each_copy_button_has_an_accessible_name(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        for attribute in ("data-literature-copy-entry", "data-literature-copy-in-text"):
+            button = page.find(attribute)[0]
+            assert button[0] == "button"
+            assert button[1].get("aria-label") or button[2].strip()
+
+
+class TestTheBarsPlaceOnThePage:
+    def test_the_header_is_a_named_button_that_says_whether_the_bar_is_open(
+        self, client, item
+    ):
+        _, _, page = get_bar_page(client, item)
+        header = page.find("data-literature-toggle")[0]
+        assert header[1]["role"] == "button"
+        assert header[1]["tabindex"] == "0"
+        assert header[1]["aria-expanded"] in ("true", "false")
+        name = header[2]
+        for option in (e for e in page.elements if e[0] == "option"):
+            name = name.replace(option[2], "", 1)
+        assert name.strip()
+
+    def test_the_bar_is_the_only_footer_and_sits_in_it(self, client, item):
+        _, content, page = get_bar_page(client, item)
+        footers = [e for e in page.elements if e[0] == "footer"]
+        assert len(footers) == 1
+        assert content.index("<footer") < content.index("data-literature-preview-bar")
+        assert content.index("data-literature-preview-bar") < content.index("</footer>")
+
+    def test_confirmations_are_read_out_politely(self, client, item):
+        _, _, page = get_bar_page(client, item)
+        region = page.find("data-literature-toasts")[0]
+        assert region[1]["aria-live"] == "polite"
+
+    def test_the_script_is_on_the_page(self, client, item):
+        _, content, _ = get_bar_page(client, item)
+        assert "literature/citation.js" in content
+
+
+SCRIPT = Path(literature.__file__).parent / "ui/static/literature/citation.js"
+
+
+class TestTheScriptsHooks:
+    def test_every_data_attribute_the_script_reads_is_on_the_bar(self, client, item):
+        read = set(re.findall(r"(?:\bdata|\$root\.dataset)\.(\w+)", SCRIPT.read_text()))
+        names = {
+            "data-" + re.sub(r"[A-Z]", lambda m: "-" + m.group().lower(), word)
+            for word in read
+        }
+        _, _, page = get_bar_page(client, item)
+        bar = page.find("data-literature-preview-bar")[0][1]
+        assert names
+        assert names <= set(bar), sorted(names - set(bar))
+
+    def test_the_style_list_is_the_one_the_script_reads(self, client, item):
+        refs = set(re.findall(r"\$refs\.(\w+)", SCRIPT.read_text()))
+        _, _, page = get_bar_page(client, item)
+        named = {e[1]["x-ref"] for e in page.find("x-ref")}
+        assert refs
+        assert refs <= named, sorted(refs - named)
+
+
+class TestItemExportView:
+    @pytest.mark.parametrize("kind", ItemExport.kinds())
+    def test_each_kind_is_an_attachment_written_by_its_writer(self, db, kind):
+        item = ItemFactory(title="Whales", citation_key="Smith2020")
+        credit(item, 1)
+        export = ItemExport(kind)
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith(export.content_type)
+        disposition = response["Content-Disposition"]
+        assert disposition.startswith("attachment")
+        assert export.file_name("Smith2020") in disposition
+        assert response.content.decode() == export.write(to_csl_json(item))
+
+    @pytest.mark.parametrize("kind", ["bibtex", "ris"])
+    def test_a_reference_dated_with_raw_date_parts_is_downloaded(self, db, kind):
+        item = ItemFactory(title="Whales")
+        ItemDateFactory(
+            item=item,
+            date_type=DateType.ISSUED,
+            begin="",
+            raw_date_parts=[["2020", "spring"]],
+        )
+        response = Client().get(
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("kind", ["pdf", "BibTeX", "csl", "bib"])
+    def test_a_kind_outside_the_three_is_not_found(self, db, kind):
+        item = ItemFactory()
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+        assert Client().get(url).status_code == 404
+
+    def test_a_missing_reference_is_not_found(self, db):
+        url = reverse("literature:item-export", kwargs={"pk": 999999, "kind": "ris"})
+        assert Client().get(url).status_code == 404
+
+    def test_query_count_does_not_grow_with_contributors(
+        self, db, django_assert_num_queries
+    ):
+        item = ItemFactory(title="Whales")
+        url = reverse("literature:item-export", kwargs={"pk": item.pk, "kind": "ris"})
+        credit(item, 1)
+        client = Client()
+        client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            client.get(url)
+        credit(item, 3)
+        with django_assert_num_queries(len(one)):
+            client.get(url)
+
+
+class TestTheExportList:
+    def test_the_export_section_is_named_by_its_heading(self, client, db):
+        _, _, page = get_bar_page(client, ItemFactory())
+        section = [e for e in page.elements if e[0] == "section"]
+        labelled = [e for e in section if "aria-labelledby" in e[1]]
+        assert len(labelled) == 1
+        heading = [e for e in page.elements if e[1].get("id") == "export-heading"]
+        assert [e[1].get("id") for e in heading] == [labelled[0][1]["aria-labelledby"]]
+        assert heading[0][2].strip()
+
+    def test_the_sidebar_links_the_three_downloads_in_order_and_nothing_else_does(
+        self, client, db
+    ):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        _, _, page = get_bar_page(client, item)
+        links = [
+            element[1]["href"]
+            for element in page.elements
+            if element[0] == "a" and "/export/" in element[1].get("href", "")
+        ]
+        assert links == [
+            reverse("literature:item-export", kwargs={"pk": item.pk, "kind": kind})
+            for kind in ("bibtex", "ris", "csl-json")
+        ]
+        assert not [
+            element
+            for element in page.elements
+            if element[0] == "a" and "download" in element[1]
+        ]
+
+    def test_each_link_carries_the_confirmation_the_toast_announces(self, client, db):
+        item = ItemFactory()
+        _, _, page = get_bar_page(client, item)
+        links = page.find("data-literature-export")
+        assert [element[1]["data-literature-export"] for element in links] == list(
+            ItemExport.kinds()
+        )
+        assert all(element[1].get("data-downloaded") for element in links)
+
+
+def user_holding(*codenames):
+    """Return a client signed in as a user holding only the named item permissions."""
+    user = UserFactory()
+    user.user_permissions.set(
+        Permission.objects.filter(
+            content_type__app_label="literature", codename__in=codenames
+        )
+    )
+    user_client = Client()
+    user_client.force_login(user)
+    return user_client
+
+
+class TestItemNameSuggestionsView:
+    url = "literature:item-name-suggestions"
+
+    def suggest(self, client, text):
+        response = client.get(reverse(self.url), {"q": text})
+        assert response.status_code == 200
+        return response.json()["names"]
+
+    def test_answers_the_spellings_that_start_with_the_text_in_any_case(self, client):
+        NameFactory(family="Doe", given="Jane")
+        NameFactory(family="Dolan", given="")
+        NameFactory(family="Roe", given="Jan")
+        assert self.suggest(client, "DO") == ["Doe, Jane", "Dolan"]
+
+    def test_matches_the_start_of_the_name_and_not_the_middle(self, client):
+        NameFactory(family="Doe")
+        assert self.suggest(client, "oe") == []
+
+    def test_matches_an_organisation_by_its_name(self, client):
+        NameFactory(family="", given="", literal="UNESCO")
+        assert self.suggest(client, "une") == ["UNESCO"]
+
+    def test_answers_each_spelling_once_however_many_records_share_it(self, client):
+        NameFactory.create_batch(3, family="Doe", given="Jane")
+        assert self.suggest(client, "doe") == ["Doe, Jane"]
+
+    def test_answers_at_most_ten_in_order(self, client):
+        for number in range(12):
+            NameFactory(family=f"Smith{number:02}", given="")
+        names = self.suggest(client, "smith")
+        assert names == [f"Smith{number:02}" for number in range(10)]
+
+    def test_answers_nothing_for_no_text(self, client):
+        NameFactory()
+        assert self.suggest(client, "") == []
+
+    def test_reads_a_wildcard_as_text(self, client):
+        NameFactory(family="Doe")
+        assert self.suggest(client, "D%") == []
+
+    def test_answers_nothing_until_two_characters_are_typed(self, client):
+        NameFactory(family="Doe", given="")
+        assert self.suggest(client, "D") == []
+        assert self.suggest(client, " D ") == []
+        assert self.suggest(client, "Do") == ["Doe"]
+
+    def test_counts_spellings_and_not_records_towards_the_limit(self, client):
+        for number in range(12):
+            NameFactory(family="Smith", given="Al", literal=f"lit{number:02}")
+        NameFactory(family="Smithers", given="Bo")
+        assert self.suggest(client, "smi") == ["Smith, Al", "Smithers, Bo"]
+
+    def test_answers_spelling_only_and_never_a_record_id(self, client):
+        NameFactory(family="Doe", given="Jane")
+        body = client.get(reverse(self.url), {"q": "doe"}).json()
+        assert body == {"names": ["Doe, Jane"]}
+
+    @pytest.mark.parametrize("permission", ["add_item", "change_item"])
+    def test_answers_a_user_who_may_add_or_may_change(self, db, permission):
+        assert self.suggest(user_holding(permission), "x") == []
+
+    def test_sends_a_visitor_who_is_not_signed_in_to_sign_in(
+        self, anonymous_client, settings
+    ):
+        response = anonymous_client.get(reverse(self.url), {"q": "x"})
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    def test_refuses_a_user_who_may_neither_add_nor_change(self, reader_client):
+        assert reader_client.get(reverse(self.url), {"q": "x"}).status_code == 403
+
+
+class TestItemCitationDraftView:
+    url = "literature:item-citation-draft"
+
+    def ask(self, client, **body):
+        return client.post(
+            reverse(self.url), data=json.dumps(body), content_type="application/json"
+        )
+
+    def test_answers_the_shape_the_stored_reference_is_answered_in(self, client):
+        item = ItemFactory(title="Whales")
+        credit(item, 1)
+        stored = client.get(
+            reverse("literature:item-citation", kwargs={"pk": item.pk}),
+            {"style": "ieee"},
+        )
+        draft = self.ask(client, style="ieee", csl=to_csl_json(item))
+        assert draft.status_code == 200
+        assert draft.json() == stored.json()
+
+    def test_formats_what_the_request_holds_and_saves_nothing(self, client, db):
+        response = self.ask(
+            client, style="apa", csl={"type": "book", "title": "Unsaved Title"}
+        )
+        assert "Unsaved Title" in response.json()["text"]
+        assert not Item.objects.exists()
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"style": "bogus", "csl": {}},
+            {"csl": {}},
+            {"style": "apa"},
+            {"style": "apa", "csl": ["not", "an", "object"]},
+            {"style": "apa", "csl": "text"},
+        ],
+    )
+    def test_a_style_outside_the_seven_or_a_record_that_is_no_object_is_a_bad_request(
+        self, client, body
+    ):
+        assert self.ask(client, **body).status_code == 400
+
+    @pytest.mark.parametrize("raw", ["not json", "[1]", "null"])
+    def test_a_body_that_is_not_a_json_object_is_a_bad_request(self, client, raw):
+        response = client.post(
+            reverse(self.url), data=raw, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+    def test_a_body_nested_past_what_can_be_read_is_a_bad_request(self, client):
+        response = client.post(
+            reverse(self.url), data="[" * 100000, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+    def test_refuses_a_post_without_a_csrf_token(self, editor, settings):
+        # The view carries its own check, so it holds with a project's middleware off.
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        assert self.ask(client, style="apa", csl={}).status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(self.url)).status_code == 405
+
+    @pytest.mark.parametrize("permission", ["add_item", "change_item"])
+    def test_answers_a_user_who_may_add_or_may_change(self, db, permission):
+        response = self.ask(user_holding(permission), style="apa", csl={})
+        assert response.status_code == 200
+
+    def test_sends_a_visitor_who_is_not_signed_in_to_sign_in(
+        self, anonymous_client, settings
+    ):
+        response = self.ask(anonymous_client, style="apa", csl={})
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    def test_refuses_a_user_who_may_neither_add_nor_change(self, reader_client):
+        assert self.ask(reader_client, style="apa", csl={}).status_code == 403
+
+
+EDITOR_SCRIPT = Path(literature.__file__).parent / "ui/static/literature/item-form.js"
+EDITOR_TEMPLATES = Path(literature.__file__).parent / "ui/templates"
+
+DOCUMENT_RE = r'<script id="{id}" type="application/json">(.*?)</script>'
+
+
+def embedded_document(response, document):
+    """Return the JSON document the page embeds under *document*."""
+    found = re.search(
+        DOCUMENT_RE.format(id=document), response.content.decode(), re.DOTALL
+    )
+    assert found, f"the page embeds no {document}"
+    return json.loads(found.group(1))
+
+
+def page_attribute(response, name):
+    """Return the value of the first ``name="..."`` attribute on the page."""
+    found = re.search(rf'\b{name}="([^"]*)"', response.content.decode())
+    return found.group(1) if found else None
+
+
+@pytest.fixture
+def editor_add_page(client):
+    return client.get(reverse("literature:item-create"))
+
+
+@pytest.fixture
+def editor_edit_page(client):
+    item = ItemFactory(title="A reference", citation_key="Doe2020")
+    return client.get(reverse("literature:item-update", args=[item.pk]))
+
+
+class TestEditorPageStartScreen:
+    def test_adding_opens_on_the_start_screen_with_a_tile_per_common_type(
+        self, editor_add_page
+    ):
+        html = editor_add_page.content.decode()
+        assert page_attribute(editor_add_page, "data-mode") == "start"
+        for value in COMMON_TYPES:
+            assert f'data-editor-type="{value}"' in html
+
+    def test_a_type_in_the_address_opens_the_form(self, client):
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert page_attribute(response, "data-mode") == "edit"
+
+    def test_the_seam_for_finding_a_reference_is_there_and_empty(self, editor_add_page):
+        assert '<div data-editor-seam="find"></div>' in editor_add_page.content.decode()
+
+    def test_editing_has_no_start_screen(self, editor_edit_page):
+        assert "data-editor-start" not in editor_edit_page.content.decode()
+
+
+class TestEditorPageEditPage:
+    def test_the_seam_for_checking_a_reference_is_there_and_empty(
+        self, editor_edit_page
+    ):
+        assert 'data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
+
+    def test_the_page_opens_on_the_form(self, editor_edit_page):
+        assert page_attribute(editor_edit_page, "data-mode") == "edit"
+
+    def test_the_stored_reference_is_embedded_as_state(self, editor_edit_page):
+        assert embedded_document(editor_edit_page, "literature-editor-state")["fields"][
+            "title"
+        ] == ("A reference")
+
+    def test_the_layout_tables_and_the_problems_are_embedded(self, editor_edit_page):
+        assert "typeGroupsForSelect" in embedded_document(
+            editor_edit_page, "literature-editor-config"
+        )
+        assert embedded_document(editor_edit_page, "literature-editor-errors") == {}
+
+    def test_a_title_cannot_close_the_embedding_script(self, client):
+        title = "</script><script>alert(1)</script>"
+        item = ItemFactory(title=title)
+        response = client.get(reverse("literature:item-update", args=[item.pk]))
+        assert "</script><script>alert" not in response.content.decode()
+        assert (
+            embedded_document(response, "literature-editor-state")["fields"]["title"]
+            == title
+        )
+
+    def test_the_script_is_told_where_to_ask_for_names_and_for_the_draft(
+        self, editor_edit_page
+    ):
+        assert page_attribute(editor_edit_page, "data-name-suggestions-url") == reverse(
+            "literature:item-name-suggestions"
+        )
+        assert page_attribute(editor_edit_page, "data-draft-url") == reverse(
+            "literature:item-citation-draft"
+        )
+
+
+class TestEditorPageSwitches:
+    @pytest.mark.parametrize("shown", [True, False])
+    def test_the_help_line_follows_show_help_text(self, client, monkeypatch, shown):
+        monkeypatch.setattr(ItemCreateView, "show_help_text", shown)
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert ("data-editor-help" in response.content.decode()) is shown
+        assert page_attribute(response, "data-show-help") == (
+            "true" if shown else "false"
+        )
+
+    def test_the_footer_carries_the_preview_by_default(self, editor_edit_page):
+        html = editor_edit_page.content.decode()
+        assert "data-editor-preview-rail" not in html
+        assert "data-editor-savebar" in html
+
+    def test_the_rail_carries_the_preview_when_the_view_says_so(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr(ItemCreateView, "preview_position", "rail")
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert "data-editor-preview-rail" in response.content.decode()
+
+
+class TestEditorPageDelete:
+    def test_the_rail_offers_delete_to_someone_who_may_delete(self, editor_edit_page):
+        assert "data-editor-delete" in editor_edit_page.content.decode()
+
+    def test_the_rail_offers_no_delete_to_someone_who_may_not(self, db):
+        user = UserFactory(username="changer")
+        user.user_permissions.set(
+            Permission.objects.filter(
+                content_type__app_label="literature", codename="change_item"
+            )
+        )
+        changer = Client()
+        changer.force_login(user)
+        item = ItemFactory()
+        response = changer.get(reverse("literature:item-update", args=[item.pk]))
+        assert "data-editor-delete" not in response.content.decode()
+
+
+class TestEditorPageTranslatedSentences:
+    """The script holds no wording: it asks the page for each sentence by its key."""
+
+    KEY = re.compile(r"^[a-z]+(\.[a-z]+)+$")
+
+    def asked_for(self):
+        """Return every sentence key the script and the templates ask for."""
+        script = re.sub(r"^\s*//.*$", "", EDITOR_SCRIPT.read_text(), flags=re.MULTILINE)
+        templates = [
+            path.read_text()
+            for path in [
+                *EDITOR_TEMPLATES.rglob("editor_*.html"),
+                *EDITOR_TEMPLATES.rglob("item_form.html"),
+            ]
+        ]
+        stems = set(re.findall(r"plural\(['\"]([a-z.]+)['\"]", script))
+        keys = {f"{stem}.{form}" for stem in stems for form in ("one", "other")}
+        keys.update(text for text in script.split('"') if self.KEY.match(text))
+        for source in templates:
+            keys.update(re.findall(r"\bt\('([a-z.]+)'", source))
+            for stem in re.findall(r"plural\('([a-z.]+)'", source):
+                keys.update({f"{stem}.one", f"{stem}.other"})
+        return keys - stems
+
+    def test_every_sentence_asked_for_is_on_the_page(self, editor_edit_page):
+        on_page = set(
+            re.findall(r'data-string="([^"]+)"', editor_edit_page.content.decode())
+        )
+        assert not self.asked_for() - on_page

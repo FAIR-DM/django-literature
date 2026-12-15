@@ -1,6 +1,6 @@
 # ADR-0009 — An import never matches against items already stored
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0038](0038-an-import-flags-entries-the-catalogue-already-holds.md)
 - **Context date:** spec 005 (Assumptions), `literature/converters.py` (`from_csl_json`), issue #23
 
 ## Context

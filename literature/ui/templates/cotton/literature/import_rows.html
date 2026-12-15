@@ -1,0 +1,51 @@
+{% load i18n %}
+{# @description The entries of an import, each shown as the reference it describes with what became of it. In a preview, an entry the catalogue already holds carries a tick that leaves it out; the page around it supplies the Alpine state `show` (which outcome is listed) and `skips` (the positions ticked). #}
+{# @prop rows:text | description:"The import report's rows, as literature.ui.importing.ImportReport.rows." #}
+{# @prop preview:boolean | default:False | description:"Draw the ticks that leave a flagged entry out, which only a preview offers." #}
+<c-vars rows preview=False />
+<ol class="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300" data-import-rows>
+  {% for row in rows %}
+    {% with at=row.position|add:"-1" %}
+    <li class="p-3 md:p-4 flex gap-3 items-start transition-opacity"
+        {% if preview and row.duplicate_of %}:class="skips.includes('{{ at }}') && 'opacity-60'"
+        x-show="show === 'all' || show === 'flagged' || (show === 'created' && !skips.includes('{{ at }}')) || (show === 'skipped' && skips.includes('{{ at }}'))"{% else %}x-show="show === 'all' || show === '{{ row.outcome.value }}'"{% endif %}
+        data-import-row data-outcome="{{ row.outcome.value }}"{% if row.duplicate_of %} data-flagged{% endif %}>
+      <span class="w-8 shrink-0 text-end text-xs tabular-nums text-base-content/40 pt-1">{{ row.position }}</span>
+      <div class="min-w-0 flex-1 flex flex-col gap-1">
+        {% if row.summary and row.summary.title %}
+          <div class="font-medium leading-snug break-words">
+            {% if row.item_url %}<c-link hover href="{{ row.item_url }}">{{ row.summary.title }}</c-link>{% else %}{{ row.summary.title }}{% endif %}
+          </div>
+          <div class="text-sm text-base-content/70 break-words">
+            {% if row.summary.byline %}{{ row.summary.byline }}{% endif %}{% if row.summary.year %} &middot; {{ row.summary.year }}{% endif %}{% if row.summary.container %} &middot; <span class="italic">{{ row.summary.container }}</span>{% endif %}
+          </div>
+        {% else %}
+          <div class="font-medium font-mono text-sm break-all">{% if row.item_url %}<c-link hover href="{{ row.item_url }}">{{ row.citation_key|default:_("Untitled entry") }}</c-link>{% else %}{{ row.citation_key|default:_("Entry without a key") }}{% endif %}</div>
+          {% if row.summary and row.summary.byline %}<div class="text-sm text-base-content/70 break-words">{{ row.summary.byline }}{% if row.summary.year %} &middot; {{ row.summary.year }}{% endif %} &middot; <span class="text-warning">{% translate "no title in the file" %}</span></div>{% endif %}
+        {% endif %}
+        {% if row.reason %}<div class="text-sm {% if row.outcome.value == 'failed' %}text-error{% else %}text-base-content/60{% endif %}">{{ row.reason }}</div>{% endif %}
+        {% if row.duplicate_of %}
+          <p class="text-sm text-warning" x-show="skips.includes('{{ at }}')" data-import-duplicate>
+            <span class="inline-block align-[-2px]"><c-icon name="warning" aria-hidden="true" /></span> {% translate "Already in the catalogue:" %} <c-link href="{{ row.duplicate_of.get_absolute_url }}">{{ row.duplicate_of.title|truncatechars:70 }}</c-link>
+          </p>
+        {% endif %}
+      </div>
+      <div class="shrink-0 flex flex-col items-end gap-1">
+        {% if preview and row.duplicate_of %}
+          <label class="flex items-center gap-2 cursor-pointer" data-skip-toggle>
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" name="skip" value="{{ at }}" form="confirm-form" x-model="skips" aria-label="{% translate 'Skip this entry' %}">
+            <c-badge size="sm" soft x-bind:class="skips.includes('{{ at }}') ? '' : 'badge-success'" data-row-badge><span x-text='skips.includes("{{ at }}") ? "{% translate "Skipped" %}" : "{% translate "New" %}"'>{% translate "Skipped" %}</span></c-badge>
+          </label>
+        {% elif row.outcome.value == "created" %}
+          <c-badge size="sm" soft variant="success" data-row-badge>{% if preview %}{% translate "New" %}{% else %}{% translate "Added" %}{% endif %}</c-badge>
+        {% elif row.outcome.value == "skipped" %}
+          <c-badge size="sm" soft data-row-badge>{% translate "Skipped" %}</c-badge>
+        {% else %}
+          <c-badge size="sm" soft variant="error" data-row-badge>{% translate "Error" %}</c-badge>
+        {% endif %}
+        {% if row.citation_key and row.summary and row.summary.title %}<code class="text-xs text-base-content/50 hidden md:block">{{ row.citation_key }}</code>{% endif %}
+      </div>
+    </li>
+    {% endwith %}
+  {% endfor %}
+</ol>
