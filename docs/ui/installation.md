@@ -158,6 +158,22 @@ no view or template left for you to write.
 The citation and export routes are open like the reference page. A project that restricts the
 reference page restricts `literature:item-citation` and `literature:item-export` with its own URL rules.
 
+## Set the contact address for lookups
+
+Finding a reference by its identifier asks outside services for the record. Set the address they can
+reach whoever runs the site at, an email address or a web address:
+
+```python
+# settings.py
+LITERATURE = {"LOOKUP_CONTACT": "library@example.org"}
+```
+
+Without it Django's checks warn with `literature_ui.W001`. The limit on how often an editor may look
+up, and what a wrong value does, are on the [settings page](../reference/settings.md).
+
+The site's server must be able to reach `doi.org`, `openlibrary.org` and `eutils.ncbi.nlm.nih.gov`,
+and the pages an editor names by web address. A server that cannot reach them finds nothing.
+
 ## The page shell
 
 The web interface's pages extend a template named `base.html`. django-mvp ships a default, so a
