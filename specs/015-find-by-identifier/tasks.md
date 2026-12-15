@@ -180,3 +180,37 @@ the story that introduces each name.
 - [ ] T019 [US1] — `clean_csl` keeps an organisation a registry gives as `{"name": …}` as a literal name, so a result
   with an organisation author can be added. Tests: the cleaner's own test, and the DOI and PubMed results added
   through `literature:item-create` (T011).
+
+- [ ] T020 [US1] — Mutation pass over the tests this feature added: 58 breakages tried, 7 survivors strengthened, 4
+  equivalent ones named.
+
+## Differences from the approved look
+
+### Group 11 — Finding a reference matches the approved screens
+
+- [ ] T021 [US1] — The find box, its results, "Add all" and the note above the form read and sit as on the approved
+  add page: the row of identifiers to try under the box; the start screen's heading, sub-heading and "or enter it
+  yourself" divider; the box with a shadow and each result its own card below it; "Not this one" as an icon button on
+  a found or possible-duplicate result and "Remove" on a failed one; the list in the order the approved page gives;
+  the looking-up card with its grey bars and the line as typed; the Find button stretching beside a tall box; the
+  "Add all" bar right-aligned under the cards; the buttons of a result not wrapping on a phone more than the approved
+  page does; no scroll jump after removing or adding a result; the source note naming the registry ("from Open
+  Library") and the note above the form worded as approved; the duplicate link carrying the year; adding a result in
+  place leaves no "Added to the catalogue." message waiting on the next page. Tests on the rendered page and e2e
+  tests for the behaviour (order, removal, scroll, no leftover message); nothing about wording or layout.
+- [ ] T022 [US1] — A lookup never answers 500: a found record that makes the editor's state fail (two stored names with
+  the same spelling, as after adding a duplicate anyway) gives the could-not-be-read sentence at worst, and the cause
+  of that failure is fixed so the result is shown. Failure sentences say which kind of record is missing ("No DOI … is
+  registered", ISBN, PubMed id) and the sentence for a line that is nothing to look up lists what can be pasted. A
+  registry's `URL` that only repeats the DOI link, and the title element inside a JATS abstract, are not kept; an ISBN
+  result carries no catalogue address in its citation; each source label names its registry and a pasted BibTeX or
+  RIS entry is labelled by its format. Tests for each, at the cleaner, the source and the view.
+
+### Group 12 — The check against the DOI matches the approved screens
+
+- [ ] T023 [US2] — The "Check against the DOI" button sits where the approved page has it; the dialog is one flat list of
+  rows with a hairline between rows, fits the window with Close and Apply visible without scrolling the page, opens
+  without moving the page's scroll, keeps the accessible name it has; the line after applying reads "N changes
+  applied. Save to keep them." Tests for what a test can say (the dialog is named, opening leaves the window's scroll
+  where it was, Close and Apply are inside the viewport at 390 and 1280 px, the rows carry no group headings);
+  nothing about wording of the rows or widths.
