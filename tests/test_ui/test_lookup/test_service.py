@@ -137,6 +137,34 @@ class TestCache:
         assert registry.calls == []
 
 
+class TestMissedSentence:
+    @pytest.mark.parametrize(
+        ("line", "value"),
+        [
+            (DOI, DOI),
+            ("9780262033848", "9780262033848"),
+            ("PMID: 25079775", "25079775"),
+            ("2101.00001", "2101.00001"),
+        ],
+    )
+    def test_a_missing_record_names_what_was_asked_for_each_time_it_is_asked(
+        self, registry, editor, line, value
+    ):
+        (first,) = service.look_up(line, editor)
+        (kept,) = service.look_up(line, editor)
+
+        assert first.reason is kept.reason is reasons.NO_RECORD
+        assert value in first.sentence()
+        assert value in kept.sentence()
+
+    def test_a_record_missing_for_a_kind_with_no_sentence_of_its_own_reads_generally(
+        self,
+    ):
+        missed = service.Missed(reasons.NO_RECORD, kind="url", value="https://x.org")
+
+        assert missed.sentence() == reasons.NO_RECORD.sentence()
+
+
 class TestLimit:
     def test_at_the_limit_the_source_is_not_asked_and_the_time_left_is_given(
         self, crossref, editor, clock, limited

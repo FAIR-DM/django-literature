@@ -51,17 +51,24 @@ class Missed:
     Attributes:
         reason: Why it found nothing.
         retry_after: For the limit, the seconds until the count restarts.
+        kind: What was asked for, such as ``doi``; empty when not known.
+        value: The identifier asked for, as recognised; empty when not known.
     """
 
     reason: reasons.Reason
     retry_after: int = 0
+    kind: str = field(default="", compare=False)
+    value: str = field(default="", compare=False)
 
     def sentence(self) -> str:
         """Return the reason as a sentence in the active language.
 
         Returns:
-            The sentence, naming when to try again for the limit.
+            The sentence, naming what was asked for when a registry has no such
+            record, and when to try again for the limit.
         """
+        if self.reason is reasons.NO_RECORD and self.kind in reasons.NO_RECORD_FOR:
+            return str(reasons.NO_RECORD_FOR[self.kind]).format(value=self.value)
         if self.reason is not reasons.LIMIT_REACHED:
             return self.reason.sentence()
         moment = timezone.now()
@@ -126,13 +133,13 @@ def ask(item: recognise.Recognised) -> Outcome:
     if kept is not None:
         if "csl" in kept:
             return Found(item.label, kept["csl"])
-        return Missed(reasons.REASONS[kept["reason"]])
+        return Missed(reasons.REASONS[kept["reason"]], kind=item.kind, value=item.value)
     try:
         record = READERS[item.kind](item.value)
     except (sources.fetch.FetchFailed, sources.LookupFailed) as failure:
         if failure.reason is reasons.NO_RECORD:
             cache.set(key, {"reason": failure.reason.code}, ANSWER_SECONDS)
-        return Missed(failure.reason)
+        return Missed(failure.reason, kind=item.kind, value=item.value)
     cache.set(key, {"csl": record}, ANSWER_SECONDS)
     return Found(item.label, record)
 

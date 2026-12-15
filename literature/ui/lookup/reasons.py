@@ -32,9 +32,21 @@ class Reason:
 
 
 NOT_LOOKUPABLE = Reason(
-    "not_lookupable", _("This is not something the page can look up.")
+    "not_lookupable",
+    _(
+        "That doesn't look like a DOI, ISBN, PubMed or arXiv id, a web address, "
+        "or a BibTeX or RIS entry."
+    ),
 )
 NO_RECORD = Reason("no_record", _("No such record was found."))
+#: What a registry's "no such record" reads as for each kind of identifier, with the
+#: identifier in ``{value}``. Any other kind reads as :data:`NO_RECORD` does.
+NO_RECORD_FOR = {
+    "doi": _("No DOI {value} is registered."),
+    "arxiv": _("No arXiv paper {value} was found."),
+    "isbn": _("No book with ISBN {value} was found."),
+    "pubmed": _("No PubMed record {value} was found."),
+}
 UNREACHABLE = Reason(
     "unreachable", _("The service could not be reached or did not answer.")
 )
