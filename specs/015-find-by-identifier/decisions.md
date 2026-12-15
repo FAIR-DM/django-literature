@@ -194,9 +194,10 @@ said names are kept as they came (added with the cleaner earlier in this feature
 test of its own covers it.
 **ADR:** none — local to the cleaner.
 
-## D23 — The test that held the find seam empty is replaced
+## D23 — The tests that held the find and refill seams empty are replaced
 
-`tests/test_ui/test_views.py` held a test asserting the find seam is present and empty, written so the seam would
-be noticed until this feature filled it. The seam now holds the find box, so the test is replaced by the
-add-page tests that the box is there for a user who may add and absent on the edit page.
+`tests/test_ui/test_views.py` held two tests asserting the find seam and the refill seam are present and empty,
+written so the seams would be noticed until this feature filled them. The seams now hold the find box and the
+check button, so the tests are replaced by page tests that the box is there for a user who may add and absent
+on the edit page, and that the button is in the refill seam on the edit page and absent on the add page.
 **ADR:** none — a test written to wait for this feature.
