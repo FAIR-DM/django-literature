@@ -199,8 +199,6 @@ def isbn(value: str) -> dict[str, Any]:
         record["issued"] = issued
     if book.get("number_of_pages"):
         record["number-of-pages"] = str(book["number_of_pages"])
-    if book.get("url"):
-        record["URL"] = book["url"]
     return clean_csl(record, "openlibrary")
 
 

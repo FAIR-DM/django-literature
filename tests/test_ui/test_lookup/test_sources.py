@@ -132,7 +132,7 @@ class TestIsbn:
         assert found["issued"] == {"date-parts": [[2009]]}
         assert found["ISBN"] == ISBN
         assert found["number-of-pages"] == "1292"
-        assert found["URL"].startswith("https://openlibrary.org/books/")
+        assert "URL" not in found
         assert registry.calls[0][1] == "application/json"
 
     def test_a_sparse_answer_is_still_a_book(self, registry, recorded):

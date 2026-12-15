@@ -127,6 +127,39 @@ class TestPlainText:
         assert "Heat flow in the upper crust & mantle." in cleaned["abstract"]
         assert "A second paragraph." in cleaned["abstract"]
 
+    def test_a_jats_abstract_does_not_keep_its_section_title(self, recorded):
+        cleaned = clean_csl(recorded("crossref_article"), "crossref")
+
+        assert cleaned["abstract"].startswith("Heat flow in the upper crust")
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://dx.doi.org/10.1093/gji/ggz376",
+            "https://doi.org/10.1093/gji/ggz376",
+            "https://dx.doi.org/10.1093/GJI/ggz376",
+            "http://doi.org/10.1093/gji/ggz376",
+        ],
+    )
+    def test_a_url_that_only_repeats_the_doi_link_is_dropped(self, recorded, url):
+        cleaned = clean_csl(recorded("crossref_article") | {"URL": url}, "crossref")
+
+        assert "URL" not in cleaned
+        assert cleaned["DOI"] == "10.1093/gji/ggz376"
+
+    @pytest.mark.parametrize(
+        "record",
+        [
+            {"URL": "https://example.org/paper"},
+            {"URL": "https://doi.org/10.1000/another"},
+            {"URL": "https://doi.org/10.1093/gji/ggz376", "DOI": ""},
+        ],
+    )
+    def test_any_other_url_is_kept(self, recorded, record):
+        cleaned = clean_csl(recorded("crossref_article") | record, "crossref")
+
+        assert cleaned["URL"] == record["URL"]
+
     def test_an_abstract_with_escaped_markup_is_decoded_once(self, recorded):
         cleaned = clean_csl(recorded("datacite_dataset"), "datacite")
 

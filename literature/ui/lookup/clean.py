@@ -7,6 +7,7 @@ import html
 import re
 from functools import cache
 from typing import Any
+from urllib.parse import unquote
 
 from django.utils.html import strip_tags
 
@@ -55,6 +56,8 @@ NAME_KEYS = tuple(NameRole.values)
 
 FIRST_ENTRY_KEYS = ("ISSN", "ISBN", "title", "container-title")
 SPACES_RE = re.compile(r"\s+")
+SECTION_TITLE_RE = re.compile(r"<jats:title>.*?</jats:title>", re.DOTALL)
+DOI_LINK_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/(?P<doi>.+)$", re.IGNORECASE)
 
 
 @cache
@@ -106,8 +109,25 @@ def plain_text(value: Any) -> str | None:
     """
     if not isinstance(value, str):
         return None
-    text = html.unescape(strip_tags(value))
+    text = html.unescape(strip_tags(SECTION_TITLE_RE.sub("", value)))
     return SPACES_RE.sub(" ", text).strip() or None
+
+
+def repeats_doi_link(url: Any, doi: Any) -> bool:
+    """Return whether ``url`` is only the resolver address of ``doi``.
+
+    Args:
+        url: The record's ``URL``.
+        doi: The record's ``DOI``.
+
+    Returns:
+        Whether ``url`` is ``doi.org`` or ``dx.doi.org``, over ``http`` or ``https``,
+        followed by the same DOI, compared ignoring letter case.
+    """
+    if not isinstance(url, str) or not isinstance(doi, str) or not doi:
+        return False
+    match = DOI_LINK_RE.match(url.strip())
+    return bool(match) and unquote(match["doi"]).casefold() == doi.strip().casefold()
 
 
 def csl_type(record_type: Any, source: str) -> str | None:
@@ -156,6 +176,8 @@ def clean_csl(record: dict[str, Any], source: str) -> dict[str, Any]:
     reference lists, links and registry bookkeeping are left out. Markup in the
     title, abstract and container title is reduced to plain text. A variable the
     catalogue holds once (ISSN, ISBN, title, container title) keeps its first entry.
+    A ``URL`` that only repeats the DOI's resolver address is dropped, and a JATS
+    abstract does not keep its section title.
     Names, dates and identifiers are kept as they came. The record given is not
     changed, and a record with unknown keys or no title does not raise.
 
@@ -181,4 +203,6 @@ def clean_csl(record: dict[str, Any], source: str) -> dict[str, Any]:
             cleaned[key] = [literal_name(person) for person in cleaned[key]]
     if "type" in cleaned:
         cleaned["type"] = csl_type(cleaned["type"], source)
+    if repeats_doi_link(cleaned.get("URL"), cleaned.get("DOI")):
+        del cleaned["URL"]
     return {key: value for key, value in cleaned.items() if value not in (None, "")}
