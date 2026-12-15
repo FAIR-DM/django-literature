@@ -129,6 +129,12 @@ class TestSplitPaste:
     def test_an_entry_item_is_labelled_with_its_format(self, paste, label):
         assert split_paste(paste)[0].label == label
 
+    def test_each_item_keeps_the_line_as_it_was_typed(self):
+        items = split_paste("  978-0-262-03384-8 \nhello there")
+
+        assert [item.value for item in items] == ["9780262033848", "hello there"]
+        assert [item.typed for item in items] == ["978-0-262-03384-8", "hello there"]
+
     @pytest.mark.parametrize("paste", [BIBTEX, f"\n  {BIBTEX}", RIS])
     def test_a_bibtex_or_ris_paste_is_one_entry_item(self, paste):
         items = split_paste(paste)

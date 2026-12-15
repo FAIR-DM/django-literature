@@ -4276,7 +4276,7 @@ class TestLookupSplitView:
             "9780262033848",
             "hello there",
         ]
-        assert all(set(item) == {"text", "kind", "label"} for item in items)
+        assert all(set(item) == {"text", "kind", "label", "typed"} for item in items)
 
     def test_nothing_is_looked_up(self, client, registry):
         lookup_post(client, "literature:item-lookup-split", {"text": LOOKUP_DOI})

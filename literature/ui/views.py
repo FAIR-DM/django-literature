@@ -917,12 +917,17 @@ class LookupSplitView(LookupTextView):
             text: The pasted text.
 
         Returns:
-            ``{"items": [{"text", "kind", "label"}]}``; ``kind`` is empty for a line
-            that is nothing to look up.
+            ``{"items": [{"text", "kind", "label", "typed"}]}``; ``kind`` is empty for
+            a line that is nothing to look up, and ``typed`` is the line as written.
         """
         return {
             "items": [
-                {"text": item.value, "kind": item.kind, "label": str(item.label)}
+                {
+                    "text": item.value,
+                    "kind": item.kind,
+                    "label": str(item.label),
+                    "typed": item.typed,
+                }
                 for item in split_paste(text)
             ]
         }

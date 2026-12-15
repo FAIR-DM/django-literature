@@ -1,7 +1,7 @@
 """Say what a line of text is, and split a paste into the lines to look up."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
@@ -41,11 +41,14 @@ class Recognised:
             pasted entry, or the line as written when ``kind`` is empty.
         label: A short phrase naming what was found, such as ``DOI 10.1000/x``.
             Empty when ``kind`` is empty.
+        typed: The line as it was written, trimmed, for showing back to the person.
+            Not part of what makes two items the same.
     """
 
     kind: str
     value: str
     label: str
+    typed: str = field(default="", compare=False)
 
 
 def is_valid(validator, value: str) -> bool:
@@ -205,11 +208,11 @@ def split_paste(text: str) -> list[Recognised]:
     """
     stripped = text.strip()
     if is_entry(stripped):
-        return [Recognised("entry", stripped, entry_label(stripped))]
+        return [Recognised("entry", stripped, entry_label(stripped), stripped)]
     items: list[Recognised] = []
     for line in stripped.splitlines():
         if line.strip():
             item = recognise(line)
             if item not in items:
-                items.append(item)
+                items.append(replace(item, typed=line.strip()))
     return items
