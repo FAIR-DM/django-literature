@@ -1384,6 +1384,25 @@ class TestBrowserWhatTheEditPageShows:
         signed_in.click("[data-editor-problems] button")
         expect(field).to_be_focused()
 
+    def test_a_problem_with_no_row_is_listed_by_its_message_alone(
+        self, signed_in, live_server
+    ):
+        open_editor(signed_in, live_server, ItemFactory(type=ItemType.BOOK))
+        labels = signed_in.evaluate(
+            """() => {
+                const root = document.querySelector("[data-literature-editor]");
+                const state = Alpine.$data(root);
+                state.errors = {
+                    contributors: "Too many.",
+                    identifiers: "Too many.",
+                    dates: "Not a date.",
+                    citation_key_auto: "Not a flag.",
+                };
+                return state.errorList.map((problem) => problem.label);
+            }"""
+        )
+        assert labels == ["", "", "", ""]
+
     def test_changing_the_type_and_saving_keeps_values_the_new_type_does_not_use(
         self, signed_in, live_server
     ):

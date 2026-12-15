@@ -967,15 +967,17 @@
           const part = DETAIL_KEYS.find((key) => this.rowErr(i, key));
           return part ? this.rowErr(i, part) : "";
         },
+        // What names a problem in the list: its row or field. A problem that belongs to no
+        // row (too many rows, a malformed part) has none, and the list shows its message alone.
         problemLabel(path) {
           const p = path.split(".");
           if (p[0] === "fields") return this.config.fields[p[1]] ? this.label(p[1]) : p[1];
-          if (p[0] === "contributors") return this.t("error.contributor", { n: +p[1] + 1 });
-          if (p[0] === "identifiers") return (this.state.identifiers[+p[1]] || {}).type || this.t("error.identifier");
-          if (p[0] === "dates") return this.dateLabel(p[1]) + (p[2] === "end" ? " (" + this.t("date.end.short") + ")" : "");
+          if (p[0] === "contributors" && p[1] !== undefined) return this.t("error.contributor", { n: +p[1] + 1 });
+          if (p[0] === "identifiers" && p[1] !== undefined) return (this.state.identifiers[+p[1]] || {}).type || this.t("error.identifier");
+          if (p[0] === "dates" && p[1] !== undefined) return this.dateLabel(p[1]) + (p[2] === "end" ? " (" + this.t("date.end.short") + ")" : "");
           if (p[0] === "type") return this.t("error.type");
           if (p[0] === "citation_key") return this.t("error.citation_key");
-          return path;
+          return "";
         },
         get errorList() {
           return Object.entries(this.errors).map(([path, message]) => ({ path: path, label: this.problemLabel(path), message: message }));
