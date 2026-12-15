@@ -19,7 +19,7 @@ class TestDemoChecks:
             "DEMO_DB_PATH": str(tmp_path / "db.sqlite3"),
         }
 
-        result = subprocess.run(  # noqa: S603 — fixed interpreter, literal arguments
+        result = subprocess.run(
             [sys.executable, "manage.py", "check", "--fail-level", "WARNING"],
             capture_output=True,
             text=True,
