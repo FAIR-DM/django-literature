@@ -54,6 +54,9 @@ it what you have and press Find, or Enter for a single line:
 Put one on each line to find several at once. Each line is read from the line itself, so there is
 nothing to choose first ([ADR 0042](../adr/0042-a-pasted-line-is-recognised-from-the-line-itself.md)).
 
+Under the box, four examples (a DOI, an ISBN, an arXiv id and a PubMed id) fill it and find it when
+clicked. The newest line's result is listed first.
+
 Each result is shown as a citation in your chosen style, with a badge for the type and a line
 saying what the line was read as and where the record came from ("DOI 10.1093/gji/ggz376"), so a
 wrong reading is visible before anything is stored. Nothing is stored by finding.
@@ -65,7 +68,8 @@ wrong reading is visible before anything is stored. Nothing is stored by finding
   leaves out every result carrying a warning.
 - **Check and edit first** opens the result in the editor, to correct it before saving. Nothing is
   stored until you save.
-- **Remove** drops the result from the list.
+- **Not this one** (the cross at the end of a result) drops it from the list, and so does **Remove**
+  on a line that found nothing.
 
 A result gets a warning when the catalogue already holds a reference with the same DOI, ISBN or
 PubMed id, or with exactly the same title. The warning links to each such reference. The result
@@ -73,8 +77,9 @@ can still be added, as "Add anyway".
 
 A line that finds nothing gives one sentence saying why. The reasons are:
 
-- This is not something the page can look up.
-- No such record was found.
+- That doesn't look like a DOI, ISBN, PubMed or arXiv id, a web address, or a BibTeX or RIS entry.
+- No record for the identifier: "No DOI 10.1000/x is registered", "No book with ISBN ... was found",
+  "No PubMed record ... was found" or "No arXiv paper ... was found".
 - The service could not be reached or did not answer.
 - The page could not be opened.
 - The page has no title to cite.
@@ -239,6 +244,8 @@ way. The page's own form has no `state` field and does not work without its scri
 or a test that posts a form, the same value in the form field `state` is read too: a problem
 draws the page again with the errors and everything typed, and a save redirects to the reference
 with a message ("Saved." or "Added to the catalogue."), which the reference page shows.
+A JSON post that also carries `"quick": true`, as the find box sends when it adds a result in place,
+queues no message, since the person stays on the add page.
 
 The reference, its contributors, its identifiers and its dates are written in one transaction, so
 anything refused stores nothing. Adding needs the `literature.add_item` permission and editing

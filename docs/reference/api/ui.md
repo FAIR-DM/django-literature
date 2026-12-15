@@ -232,12 +232,14 @@ a `csl` that is not an object answers 400. `ItemCitationView` and `ItemCitationD
 `LookupView` answers `POST lookup/`, route name `literature:item-lookup`. Both read the JSON body
 `{"text": "..."}` through `LookupTextView`, answer 400 for a body that is not that, and need the add
 permission. The first splits a paste into the lines to look up, fetching nothing, and answers
-`{"items": [{"text", "kind", "label"}]}`, with an empty `kind` for a line that is nothing to look up.
+`{"items": [{"text", "kind", "label", "typed"}]}`, with an empty `kind` for a line that is nothing to
+look up. `text` is what the line was read as and `typed` the line as it was written.
 The second looks one item up and answers `{"results": [...]}`, one result for each record the item
 gave. A record found is `{"ok": true, "source", "type", "type_label", "citation_html",
-"citation_text", "drawn", "state", "duplicates": [{"title", "url"}]}`: `state` is what the editor
+"citation_text", "drawn", "state", "duplicates": [{"title", "url", "year"}]}`: `state` is what the editor
 holds for the record, the citation is drawn in the user's stored style, and `duplicates` are the
-stored references that match on DOI, ISBN, PubMed id or title. An identifier the catalogue refuses
+stored references that match on DOI, ISBN, PubMed id or title, each with the year it was issued
+(`null` when it has none). An identifier the catalogue refuses
 stays in `state["identifiers"]` as a row, so adding the result reports it against its field. A line
 that found nothing, or a record that cannot be read, is `{"ok": false, "reason", "message"}`. Every
 string is text, except `citation_html`, which is escaped markup. Nothing is stored.
@@ -641,8 +643,11 @@ The package gives two entry points and is not a public interface: `look_up(line,
 
 `look_up` answers one line for a signed-in user with a list of outcomes. A `Found` holds `source`, a
 short phrase naming what was asked (`DOI 10.1093/gji/ggz376`), and `csl`, the cleaned record. A
-`Missed` holds a `reason` and, for the limit, `retry_after` in seconds; its `sentence()` is the reason
-as text, naming when to try again.
+`Missed` holds a `reason`, for the limit `retry_after` in seconds, and the `kind` and `value` that
+were asked for; its `sentence()` is the reason as text, naming when to try again and, for a registry
+with no such record, the identifier asked for. A `Found` for an ISBN names Open Library
+(`ISBN 9780262033848, from Open Library`) and one for a pasted entry names its format
+(`BibTeX entry` or `RIS entry`).
 
 - A pasted entry is read locally, one outcome per entry, and is never counted.
 - A line that is not something to look up is `NOT_LOOKUPABLE`, asks nobody and is not counted.

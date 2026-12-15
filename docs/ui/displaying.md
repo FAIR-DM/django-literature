@@ -112,12 +112,12 @@ holding the add permission:
 {% if perms.literature.add_item %}<c-literature.find-box />{% endif %}
 ```
 
-`c-literature.find-box` holds the textarea, the Find button and the polite live region the results
-are announced in. It reads `query`, `finding`, `entries` and the counts `foundCount`, `addableCount`
+`c-literature.find-box` holds the textarea, the Find button, the examples to try and, below the box,
+the polite live region the results are announced in, each result in a card of its own. It reads `query`, `finding`, `entries` and the counts `foundCount`, `addableCount`
 and `severalFound`, and calls `find()`, `queryKey()` and `addAll()`. It draws
 `<c-literature.find-result />` once for each `entry`. `c-literature.find-result` reads the entry's
 `status` (`looking`, `found`, `adding`, `added` or `failed`), `typeLabel`, `source`, `citationHtml`,
-`duplicates`, `message` and `url`, and calls `quickAdd()`, `review()` and `remove()`. The citation
+`duplicates`, `message`, `typed` and `url`, and calls `quickAdd()`, `review()` and `remove()`. The citation
 is the server's escaped markup; every other value is set as text.
 
 The page needs the `lookup_split_url` and `lookup_url` keys in its `editor_config`, which the
