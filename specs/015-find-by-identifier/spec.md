@@ -108,7 +108,6 @@ A developer running a site with the front end sets the contact address that ever
 - **A DOI in another letter case** than the stored one still raises the "already in the catalogue" warning: DOIs are case-insensitive, and the catalogue stores the DOI as it was given (checked on `main`: `10.1000/ABC` is stored with its capitals).
 - **An ISBN stored with hyphens** (`978-0-262-03384-8`, stored as written on `main`) matches the same ISBN found without them.
 - **A title shorter than a few words** that happens to equal a stored title still raises the warning: the match is exact, and the warning never blocks.
-- **The reference being edited** is never reported as a duplicate of itself.
 - **A DOI that the registry answers with no citation data** finds nothing, saying the DOI has no citation data.
 - **A web address on doi.org** is looked up as the DOI it names, not as a web page.
 - **A web page with no title** finds nothing, saying it has no title to cite.
@@ -133,7 +132,7 @@ A developer running a site with the front end sets the contact address that ever
 - **FR-006**: A found result MUST be addable in one action, storing exactly what the result holds with an automatically made citation key; when it fails the catalogue's checks, nothing is stored and the editor MUST open filled in with the problems listed against their fields.
 - **FR-007**: A found result MUST open the editor filled in with everything it holds, with a note naming its source, storing nothing until the editor saves.
 - **FR-008**: Several lines pasted at once MUST each get their own result, with repeated lines shown once, and the editor MUST be able to add every found result not flagged as already in the catalogue in one action.
-- **FR-009**: A found result MUST carry a warning, linking to each matching stored reference, when a stored reference has the same DOI (ignoring letter case and any link or `doi:` prefix), the same ISBN (ignoring hyphens and spaces), the same PubMed id, or exactly the same title (ignoring letter case and surrounding spaces). The warning MUST NOT prevent adding the result. This reuses the duplicate matching built for the import pages (#221) and extends it to ISBNs and PubMed ids where it does not already cover them.
+- **FR-009**: A found result MUST carry a warning, linking to each matching stored reference, when a stored reference has the same DOI (ignoring letter case and any link or `doi:` prefix), the same ISBN (ignoring hyphens and spaces), the same PubMed id, or exactly the same title (ignoring letter case and surrounding spaces). The warning MUST NOT prevent adding the result. This reuses the duplicate matching merged with the import pages (ADR 0038) and extends that one matcher to ISBNs and PubMed ids and to every match; the import pages keep matching a DOI and a title only.
 - **FR-010**: A line that finds nothing MUST say why in one sentence, distinguishing at least: not something the page can look up; no such record; the service could not be reached or did not answer; the page could not be opened; the page has no title to cite; the address points at a host the site will not contact; the entry could not be read; the format is not read by this site; the lookup limit is reached.
 - **FR-011**: The editor MUST be able to remove any result from the list without storing anything.
 - **FR-012**: A found record MUST be shown and stored using CSL item types, with registry-specific types mapped to their CSL equivalents, registry bookkeeping left out, and markup in titles and abstracts reduced to plain text.
@@ -157,14 +156,14 @@ A developer running a site with the front end sets the contact address that ever
 
 **Configuring lookups (Story 3)**
 
-- **FR-024**: The `LITERATURE` setting MUST gain an optional key for the contact address and an optional key for the per-user lookup limit and its period, each documented on the settings page with its default.
+- **FR-024**: The `LITERATURE` setting MUST gain an optional key for the contact address and an optional key for the per-user lookup limit and another for the period it is counted over, each documented on the settings page with its default.
 - **FR-025**: When the front end is installed and no contact address is set, a system check MUST warn, naming the key; lookups MUST still work.
 - **FR-026**: A value of the wrong type for either key MUST stop the site from starting with an error naming the key, as the existing `LITERATURE` keys do.
 
 **Documentation and the rules this changes**
 
 - **FR-027**: The README's *Scope & philosophy* line MUST be rewritten as given under [Rules this changes](#rules-this-changes).
-- **FR-028**: A new ADR of its own, numbered after the last ADR on `main` when it is written, MUST record that the add page recognises what a pasted line is from the line itself, as given under [Rules this changes](#rules-this-changes). It MUST name ADR 0029 and, once it is on `main`, the ADR the import pages (#221) add in its place.
+- **FR-028**: A new ADR of its own, numbered after the last ADR on `main` when it is written, MUST record that the add page recognises what a pasted line is from the line itself, as given under [Rules this changes](#rules-this-changes). It MUST name ADR 0029 and ADR 0039, which supersedes it for uploaded files.
 - **FR-029**: The front end's documentation MUST describe finding a reference by its identifier, the warning, the reasons a line finds nothing and the check against the DOI; the settings page MUST document both new keys; `CONTEXT.md` MUST gain the feature's terms; the changelog MUST list the feature.
 - **FR-030**: The demo project MUST set a contact address, and its pages MUST keep rendering with the feature in place.
 
@@ -177,9 +176,9 @@ A developer running a site with the front end sets the contact address that ever
 ## Rules this changes
 
 1. **README.md, *Scope & philosophy*, "What it deliberately is not"**: "**Not an external-registry client.** It does not sync with CrossRef, PubMed, or similar services at runtime." becomes "**Not a sync client.** It never syncs with CrossRef, PubMed or similar services; `literature.ui` looks a reference up only when an editor asks." (FR-027)
-2. **docs/adr/0029-the-format-is-chosen-never-detected.md**: "The reader chooses the format from a list. The package does not look at the file to work it out, and does not offer detection as an option." and "Nothing in the package may inspect an uploaded file's content to make a routing decision". The add page reads a pasted line and decides from its content whether it is a DOI, an ISBN, a BibTeX entry or an RIS entry. A new ADR of its own, "A pasted line is recognised from the line itself", naming ADR 0029 and the ADR the import pages (#221) add to supersede it for uploaded files, records that the add page does so, that each result names what the line was read as so a wrong reading is visible before anything is stored, and that the rule on choosing a format (as rewritten for the import pages, #221) governs uploaded files only. (FR-028)
+2. **docs/adr/0029-the-format-is-chosen-never-detected.md**: "The reader chooses the format from a list. The package does not look at the file to work it out, and does not offer detection as an option." and "Nothing in the package may inspect an uploaded file's content to make a routing decision". The add page reads a pasted line and decides from its content whether it is a DOI, an ISBN, a BibTeX entry or an RIS entry. A new ADR of its own, "A pasted line is recognised from the line itself", naming ADR 0029 and ADR 0039, which supersedes it for uploaded files, records that the add page does so, that each result names what the line was read as so a wrong reading is visible before anything is stored, and that the rule on choosing a format (as ADR 0039 rewrote it) governs uploaded files only. (FR-028)
 
-Checked and unchanged: GOALS.md (G3's headless core gains no front-end dependency; the lookup needs none); CONSTITUTION.md Article V (no secret is needed: the contact address is configuration, not a credential, and external input is treated as untrusted, FR-023), Article VII (any new runtime dependency the plan chooses is justified there), Article X (the new keys sit under `LITERATURE` and default so the site works out of the box), Article XII (the demo keeps rendering, FR-030); README tie-break principle 2 (the core stays UI-free); ADR 0009, CONTEXT.md's note that importing does not match stored records, and FS-011 FR-029 are rewritten by #221, which builds the duplicate matching this feature reuses; docs/ROADMAP.md R5's "Out of scope: … any live sync with external registries" records a delivered item's boundary, and this feature adds no sync.
+Checked and unchanged: GOALS.md (G3's headless core gains no front-end dependency; the lookup needs none); CONSTITUTION.md Article V (no secret is needed: the contact address is configuration, not a credential, and external input is treated as untrusted, FR-023), Article VII (any new runtime dependency the plan chooses is justified there), Article X (the new keys sit under `LITERATURE` and default so the site works out of the box), Article XII (the demo keeps rendering, FR-030); README tie-break principle 2 (the core stays UI-free); ADR 0009, CONTEXT.md's note that importing does not match stored records, and FS-011 FR-029 were rewritten with the import pages (#232), which built the duplicate matching this feature reuses; docs/ROADMAP.md R5's "Out of scope: … any live sync with external registries" records a delivered item's boundary, and this feature adds no sync.
 
 ## Success Criteria *(mandatory)*
 
@@ -195,9 +194,9 @@ Checked and unchanged: GOALS.md (G3's headless core gains no front-end dependenc
 
 ## Assumptions
 
-- The redesigned add and edit page (#223) is merged first, with its editor state (a reference as one value, validated and saved in one step), its automatic citation key, and its start screen for adding by hand; this feature adds the find box, its results and the comparison dialog to it.
-- Citation formatting in the browser (FS-014, #217) is merged first and is what draws each result as a citation.
-- The duplicate matching built for the import pages (#221) is merged first and is what raises the warning; this feature extends it to ISBNs and PubMed ids if it does not cover them.
+- The redesigned add and edit page (#223, merged as #233, ADR 0041) is in place, with its editor state (a reference as one value, validated and saved in one step), its automatic citation key, and its start screen for adding by hand; this feature adds the find box, its results and the comparison dialog to it.
+- Citation formatting on the server (FS-014, ADR 0040) is merged first and is what draws each result as a citation, through the one formatting view that also accepts a reference that is not saved yet.
+- The duplicate matching merged with the import pages (#232, ADR 0038) is what raises the warning. It matches a DOI and an exact title, so this feature extends that one matcher to ISBNs and PubMed ids and to every matching stored reference, and the import pages keep matching a DOI and a title only.
 - The site's default cache is what holds a day's answers; a site without a shared cache gets a cache per process, which is still correct, only less effective.
 - The outside services named here stay free and need no key. A source that later needs a key reads it from the environment (Article V).
 
