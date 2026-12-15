@@ -574,6 +574,9 @@ The names in the module, in the order a request uses them:
   host's name. `remaining(deadline)` raises `FetchFailed` once the deadline has passed.
 - `hop(url, accept, max_bytes, deadline)` — one request without a redirect, reading the body with
   `read_body(response, max_bytes, deadline)`; `user_agent()` gives the header.
+- `answer_from(connection, url, accept, max_bytes, deadline)` sends the request on a connected
+  connection and reads the answer; `cut_connection(connection, expired)` returns the action that
+  sets `expired` and shuts the connection's socket down.
 - `start_timer(delay, action)` — runs `action` once after `delay` seconds on its own thread and
   returns the timer. `hop` uses it to shut the connection down at the deadline, and cancels it when
   the request ends. Tests replace it with a timer the fake clock runs.
