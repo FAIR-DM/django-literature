@@ -530,7 +530,9 @@ Each raises `ImproperlyConfigured` naming the key for a wrong value. They are no
 interface: set the keys, described on the [settings page](../settings.md), and leave the functions
 to the package.
 
-- `contact()` — `LITERATURE["LOOKUP_CONTACT"]`, a string, empty when unset.
+- `contact()` — `LITERATURE["LOOKUP_CONTACT"]`, a string, empty when unset. A value that is not
+  a string, or that `header_safe(value)` refuses (a character outside Latin-1 or a control
+  character), raises `ImproperlyConfigured`.
 - `limit()` — `LITERATURE["LOOKUP_LIMIT"]`, an integer above zero, 60 when unset.
 - `period()` — `LITERATURE["LOOKUP_LIMIT_PERIOD"]`, an integer above zero in seconds, 3600 when
   unset.
@@ -626,6 +628,9 @@ and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds
 - `pubmed(value)` — asks NCBI's summary service. When the summary lists a DOI, the DOI registry
   answers and the record keeps the PubMed id; when that registry has no record, or none with a title,
   the record is built from the summary. A registry that does not answer is never hidden by the summary.
+- `ask_registry(url, accept)` — the request `doi`, `isbn` and `pubmed` make. A failure that would
+  read as an unopened page (a TLS error, a garbled or oversized answer, too many redirects) is
+  reported as a service that did not answer, so only a web address says the page could not be opened.
 - `known_doi(value)`, `read_json(body)`, `split_name(text)`, `year_of(text)` and `summary_record(...)`
   are the helpers those functions share.
 

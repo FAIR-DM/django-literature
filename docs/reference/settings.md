@@ -50,8 +50,9 @@ LITERATURE = {
 - **What it does:** the address a lookup by identifier gives the outside services it asks, in the
   user agent of each request, so a service can reach whoever runs the site if a request causes
   trouble. Requires the `literature.ui` app.
-- **When it is wrong or unset:** a value that is not a string raises `ImproperlyConfigured` naming the
-  key, and the system check reports it as `literature_ui.E001`. Unset or empty, the check reports the
+- **When it is wrong or unset:** a value that is not a string, or holds a character outside Latin-1 or
+  a control character such as a line break (a request header cannot carry it), raises
+  `ImproperlyConfigured` naming the key, and the system check reports it as `literature_ui.E001`. Unset or empty, the check reports the
   warning `literature_ui.W001`, which names the key.
 
 ## `LOOKUP_LIMIT`

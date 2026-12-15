@@ -58,6 +58,23 @@ def positive_integer(key: str, default: int) -> int:
     return value
 
 
+def header_safe(value: str) -> bool:
+    """Say whether a request header can carry ``value``.
+
+    Args:
+        value: The text for a header.
+
+    Returns:
+        True when every character is printable and within Latin-1, the encoding
+        HTTP headers are sent in.
+    """
+    try:
+        value.encode("latin-1")
+    except UnicodeEncodeError:
+        return False
+    return value.isprintable()
+
+
 def contact() -> str:
     """Return the address a lookup gives the services it asks.
 
@@ -65,7 +82,8 @@ def contact() -> str:
         ``LITERATURE["LOOKUP_CONTACT"]``, or an empty string when unset.
 
     Raises:
-        ImproperlyConfigured: The setting is not a string.
+        ImproperlyConfigured: The setting is not a string, or holds a character
+            a request header cannot carry: one outside Latin-1 or a control one.
     """
     value = read("LOOKUP_CONTACT", "")
     if not isinstance(value, str):
@@ -73,6 +91,13 @@ def contact() -> str:
             _(
                 "LITERATURE['LOOKUP_CONTACT'] must be a string, not {actual}: {value!r}"
             ).format(actual=type(value).__name__, value=value)
+        )
+    if not header_safe(value):
+        raise ImproperlyConfigured(
+            _(
+                "LITERATURE['LOOKUP_CONTACT'] must hold only printable "
+                "Latin-1 characters: {value!r}"
+            ).format(value=value)
         )
     return value
 

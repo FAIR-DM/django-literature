@@ -84,7 +84,8 @@ A line that finds nothing gives one sentence saying why. The reasons are:
   DOI ("The DOI service did not answer"), an ISBN (Open Library), a PubMed id (PubMed), an arXiv
   id (arXiv) and a web address ("The page did not answer"), each with "Try again in a moment."
   Any other line reads "The service could not be reached or did not answer."
-- The page could not be opened.
+- The page could not be opened (a web address only; a failed DOI, ISBN or PubMed lookup says the
+  service did not answer).
 - The page has no title to cite.
 - The address points at a host this site will not contact.
 - The entry could not be read.

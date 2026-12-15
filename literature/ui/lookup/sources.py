@@ -95,6 +95,28 @@ def year_of(text: str) -> dict[str, list[list[int]]] | None:
     return {"date-parts": [[int(found.group())]]} if found else None
 
 
+def ask_registry(url: str, accept: str) -> fetch.Fetched:
+    """Fetch an answer from a registry, a failure to open it being no answer.
+
+    Args:
+        url: The registry address.
+        accept: The ``Accept`` header to send.
+
+    Returns:
+        The answer.
+
+    Raises:
+        fetch.FetchFailed: The registry did not answer; a transport failure that
+            would read as an unopened page is reported as an unanswered request.
+    """
+    try:
+        return fetch.fetch(url, accept)
+    except fetch.FetchFailed as failure:
+        if failure.reason is reasons.PAGE_UNOPENED:
+            raise fetch.FetchFailed(fetch.NOT_ANSWERED) from failure
+        raise
+
+
 def doi(value: str) -> dict[str, Any]:
     """Look a DOI up in the DOI registry.
 
@@ -108,7 +130,7 @@ def doi(value: str) -> dict[str, Any]:
         fetch.FetchFailed: The registry did not answer or does not know the DOI.
         LookupFailed: The answer is not a record or has no title.
     """
-    answer = fetch.fetch(f"https://doi.org/{quote(value, safe='/')}", CSL_ACCEPT)
+    answer = ask_registry(f"https://doi.org/{quote(value, safe='/')}", CSL_ACCEPT)
     record = read_json(answer.body)
     if not isinstance(record, dict):
         raise LookupFailed(reasons.NO_DATA)
@@ -171,7 +193,7 @@ def isbn(value: str) -> dict[str, Any]:
         LookupFailed: It holds no book for the ISBN, or answered with no data.
     """
     key = f"ISBN:{value}"
-    answer = fetch.fetch(
+    answer = ask_registry(
         f"{OPEN_LIBRARY}?bibkeys={key}&format=json&jscmd=data", JSON_ACCEPT
     )
     held = read_json(answer.body)
@@ -219,7 +241,7 @@ def pubmed(value: str) -> dict[str, Any]:
         fetch.FetchFailed: A service did not answer.
         LookupFailed: PubMed holds no record for the id, or answered with no data.
     """
-    answer = fetch.fetch(f"{PUBMED}?db=pubmed&id={value}&retmode=json", JSON_ACCEPT)
+    answer = ask_registry(f"{PUBMED}?db=pubmed&id={value}&retmode=json", JSON_ACCEPT)
     held = read_json(answer.body)
     summaries = held.get("result") if isinstance(held, dict) else None
     summary = summaries.get(value) if isinstance(summaries, dict) else None

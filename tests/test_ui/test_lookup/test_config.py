@@ -49,6 +49,15 @@ class TestWrongValues:
         with pytest.raises(ImproperlyConfigured, match="LOOKUP_CONTACT"):
             config.contact()
 
+    @pytest.mark.parametrize(
+        "value", ["Łukasz <l@example.org>", "a@example.org\r\nX: y"]
+    )
+    def test_a_contact_a_header_cannot_carry_is_refused(self, settings, value):
+        settings.LITERATURE = {"LOOKUP_CONTACT": value}
+
+        with pytest.raises(ImproperlyConfigured, match="LOOKUP_CONTACT"):
+            config.contact()
+
     @pytest.mark.parametrize(("key", "read", "default"), INTEGER_KEYS)
     @pytest.mark.parametrize("value", [True, False, 0, -1, 1.5, 60.0, "60", None])
     def test_an_integer_that_is_not_above_zero_is_refused(

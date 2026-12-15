@@ -260,6 +260,26 @@ def today_parts():
     return {"date-parts": [[today.year, today.month, today.day]]}
 
 
+class TestTransportFailure:
+    @pytest.mark.parametrize(
+        ("read", "value", "url"),
+        [
+            (sources.doi, DOI, DOI_URL),
+            (sources.isbn, ISBN, ISBN_URL),
+            (sources.pubmed, "12345678", PUBMED_URL.format(id="12345678")),
+        ],
+    )
+    def test_a_registry_that_gives_no_page_did_not_answer(
+        self, registry, read, value, url
+    ):
+        registry.fail(url, fetch.COULD_NOT_OPEN)
+
+        with pytest.raises(fetch.FetchFailed) as raised:
+            read(value)
+
+        assert raised.value.reason is reasons.UNREACHABLE
+
+
 class TestUrl:
     def test_citation_tags_give_the_record(self, registry, recorded_text):
         registry.answer(PAGE, recorded_text("page_citation.html"), HTML)
