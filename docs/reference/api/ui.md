@@ -228,6 +228,20 @@ yet: the body is `{"style": ..., "csl": {...}}`. It saves nothing, and a style o
 a `csl` that is not an object answers 400. `ItemCitationView` and `ItemCitationDraftView` share
 `CitationAnswerView.answer()`, which builds the answer, so the two cannot drift apart.
 
+`LookupSplitView` answers `POST lookup/split/`, route name `literature:item-lookup-split`, and
+`LookupView` answers `POST lookup/`, route name `literature:item-lookup`. Both read the JSON body
+`{"text": "..."}` through `LookupTextView`, answer 400 for a body that is not that, and need the add
+permission. The first splits a paste into the lines to look up, fetching nothing, and answers
+`{"items": [{"text", "kind", "label"}]}`, with an empty `kind` for a line that is nothing to look up.
+The second looks one item up and answers `{"results": [...]}`, one result for each record the item
+gave. A record found is `{"ok": true, "source", "type", "type_label", "citation_html",
+"citation_text", "drawn", "state", "duplicates": [{"title", "url"}]}`: `state` is what the editor
+holds for the record, the citation is drawn in the user's stored style, and `duplicates` are the
+stored references that match on DOI, ISBN, PubMed id or title. An identifier the catalogue refuses
+stays in `state["identifiers"]` as a row, so adding the result reports it against its field. A line
+that found nothing, or a record that cannot be read, is `{"ok": false, "reason", "message"}`. Every
+string is text, except `citation_html`, which is escaped markup. Nothing is stored.
+
 `ItemNameSuggestionsView` answers `GET names/?q=<text>`, route name
 `literature:item-name-suggestions`, with `{"names": [...]}`: up to `ItemNameSuggestionsView.LIMIT`
 spellings, "Family, Given" or an organisation's name, of the stored names whose family name or name
@@ -309,6 +323,7 @@ Every view that changes the catalogue uses Django's `PermissionRequiredMixin`, w
 | `ItemCreateView`, and the four import views | `ADD_PERMISSION` | `literature.add_item` |
 | `ItemUpdateView` | `CHANGE_PERMISSION` | `literature.change_item` |
 | `ItemCitationDraftView`, `ItemNameSuggestionsView` | `ADD_PERMISSION` or `CHANGE_PERMISSION` | `literature.add_item` or `literature.change_item` |
+| `LookupSplitView`, `LookupView` | `ADD_PERMISSION` | `literature.add_item` |
 | `ItemDeleteView` | `DELETE_PERMISSION` | `literature.delete_item` |
 
 The list, detail and contributor views check nothing. Their Add, Import, Edit and Delete

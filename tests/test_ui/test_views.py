@@ -4258,7 +4258,7 @@ class TestLookupView:
         assert result["ok"] is False
         assert result["reason"] == reasons.ENTRY_UNREADABLE.code
 
-    def test_an_identifier_the_catalogue_refuses_is_shown_as_a_row_and_reported_on_adding(
+    def test_a_refused_identifier_is_shown_as_a_row_and_reported_on_adding(
         self, client, answer_with, found_record
     ):
         from literature.ui.lookup.service import Found

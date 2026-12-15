@@ -18,8 +18,25 @@ DOI wins, and among several references that match, the earliest stored is named.
 any number of entries. Nothing is merged: the answer is the stored reference, to show beside the
 entry. The decision is recorded in [ADR 0038](../../adr/0038-an-import-flags-entries-the-catalogue-already-holds.md).
 
-`doi_key` and `title_key` are the two keys it compares: the DOI as stored and the trimmed lower-cased title,
-each an empty string when an entry has nothing to compare.
+`find_matches` answers the wider question: every stored reference an entry matches, as a list per
+entry. It compares the four kinds in `DEFAULT_KINDS`, DOI first, then ISBN, PubMed id and title, and
+`kinds` names the ones to compare. Each reference is listed once, and the earliest stored comes first
+within a kind. An ISBN is compared without hyphens and spaces on both sides, so a stored
+`978-0-262-03384-8` is found by `9780262033848`. One query per kind answers any number of entries.
+`find_duplicates` is the first match of `find_matches` on DOI and title only, so the import pages
+never match an ISBN or a PubMed id.
+
+```python
+from literature.duplicates import find_matches
+
+matches = find_matches([{"ISBN": "978-0-262-03384-8", "title": "Introduction to Algorithms"}])
+# {0: [<Item: ...>, ...]}: every stored reference that shares the ISBN or the title
+```
+
+`doi_key`, `isbn_key`, `pubmed_key` and `title_key` are the keys it compares: the DOI as stored, the
+ISBN as digits and `X`, the PubMed id and the trimmed lower-cased title, each an empty string when an
+entry has nothing to compare. `held_by_identifier` and `held_by_title` are the two queries behind
+them: each returns the stored references by comparable form, earliest stored first.
 
 ```{eval-rst}
 .. automodule:: literature.duplicates

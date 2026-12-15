@@ -1,10 +1,9 @@
 """Finding the references the catalogue already holds (FS-011, #221).
 
 An entry is held already when a stored reference has the same DOI, ISBN or PubMed id,
-or the same title written the same way. Nothing is merged: a caller shows the stored reference beside the
-entry and lets a person decide. Looser matching (a title with a typo, an
-authors-and-year
-guess) is not attempted (#214).
+or the same title written the same way. Nothing is merged: a caller shows the stored
+reference beside the entry and lets a person decide. Looser matching (a title with a
+typo, an authors-and-year guess) is not attempted (#214).
 
 The import contract itself compares nothing (ADR 0038): the import pages and the add
 page call this, so one definition of "already held" serves both.
