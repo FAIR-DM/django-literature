@@ -171,3 +171,16 @@ The cache holds a found record and a registry's definite "no such record" (a 404
 never holds a timeout, a refused connection or a server error, so a registry that was briefly down is
 asked again on the next paste. A cached answer still counts towards the limit (D7).
 **ADR:** none — local to the lookup.
+
+## D21 — What the design review changed
+
+Applied to the plan and tasks: the pinned connection is tested through the real connection class; a record
+whose identifiers the catalogue refuses is shown with those identifiers as rows, so adding it reports the problems
+against their fields (scenario 8), and list-valued variables are reduced to their first entry; the per-user count is
+a fixed window kept with `get` and `set`, since `incr` fails on the dummy, database and file caches; one total deadline
+and every network failure mapped to a reason; each resolved address tried in turn; `64:ff9b::/96` and IPv4-compatible
+addresses unwrapped; the three views are CSRF-protected; the DOI is quoted in the path; validators reused; browser
+tests committed for the script's behaviour; the checks' messages come from `config`. Watch items carried into the build:
+each add queues a flash message (Add all of ten shows ten), and each lookup's state is built by `from_csl`, which writes
+and rolls back rows (one line in the lookup's docstring); the registry answer cap is 1 MiB, like a page's.
+**ADR:** none — corrections to a plan.

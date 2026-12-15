@@ -61,7 +61,7 @@ tabbed form, so the permission behaviour above is what #223 keeps (ADR 0036), no
 | Checking and storing a found result | This repo: `EditorState.validate` and `EditorState.save` through the add page's JSON post. |
 | Reading a pasted BibTeX or RIS entry | This repo: the configured formats, `literature.importers.config.available_formats`. |
 | Matching a stored reference | This repo: `literature.duplicates`, extended. |
-| ISBN check digit | This repo: `literature.validators` (ISBN checksum). |
+| Cleaning and checking a DOI, an ISBN, a PubMed id | This repo: `literature.validators` (`normalize_doi`, `validate_doi`, `validate_isbn`, `validate_pmid`) and `IdentifierNormalizer.normalize_isbn`. |
 | Add-or-change permission | This repo: `AddOrChangePermissionMixin` and `ADD_PERMISSION`, `CHANGE_PERMISSION` in `literature.ui.views`. |
 | Per-user limit and the day's cache | Django: the cache framework (`django.core.cache`). |
 | A system check | Django: the system check framework. |

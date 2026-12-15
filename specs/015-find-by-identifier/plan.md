@@ -99,28 +99,40 @@ prefix); an arxiv.org link or `arXiv:` prefix or the bare new-style id → `arxi
 `split_paste(text) -> list[Recognised]`: text whose first non-blank characters are `@` (BibTeX) or
 `TY  -` (RIS) is one `entry` item for the whole paste, the format read later; anything else is one item
 per non-blank line, a repeated line (same kind and value) kept once, in order (D10). The label is the
-sentence part shown on a result ("DOI 10.1093/gji/ggz376"). Prototype `detect` and `split_input` are
-the reference for the patterns, rebuilt test-first.
+sentence part shown on a result ("DOI 10.1093/gji/ggz376"). A DOI is cleaned with `literature.validators.normalize_doi` and checked with `validate_doi`; an ISBN with
+`IdentifierNormalizer.normalize_isbn` and `validate_isbn`; a PubMed id with `validate_pmid` once its
+`PMID` prefix is removed. New patterns are written only for arXiv ids and web addresses. A `www.`
+address is fetched as `https://`. A DOI keeps the letter case it was given and is lower-cased only for
+the cache key. Prototype `detect` and `split_input` are the reference for the patterns, rebuilt
+test-first.
 
 ### P-2 — The one outside request (`fetch.py`)
 
 `fetch(url, accept, max_bytes) -> Fetched(body, content_type, final_url)`. One redirect loop done by
 hand, at most 5 redirects, only `http` and `https`, ports 80 and 443 only, a 10 s timeout on every
-connect and read, the body read in chunks and refused past `max_bytes` (1 MiB for a page, 256 KiB for a
+connect and read and one total deadline of 20 s for the whole call, checked before each connect and
+between chunk reads, after which the call stops with the timed-out reason; the body is read in chunks and refused past `max_bytes` (1 MiB for a page, 256 KiB for a
 registry answer). For each hop: the host is resolved once with `socket.getaddrinfo` (through the
 module's `resolve` seam), every address returned is tested with `ipaddress`: only an address whose
-`is_global` is true and that is not multicast is allowed, an IPv4-mapped IPv6 address is tested as the
-IPv4 address it wraps, and one non-public address among several refuses the host. The connection is
-then made to the first checked address by a connection class whose `connect` uses that address (the
+`is_global` is true and that is not multicast is allowed, an IPv4-mapped, a `64:ff9b::/96` and an
+IPv4-compatible (`::/96`) IPv6 address is tested as the IPv4 address it embeds, and one non-public address among several refuses the host. The connection is
+then made to the checked addresses in the order `getaddrinfo` gave them, the next when one refuses,
+within the deadline, by a connection class whose `connect` uses that address (the
 `Host` header and the TLS server name stay the host's), so the name is never resolved a second time.
-The user agent is `django-literature/<version> (reference lookup; <contact>)`, the contact from `LOOKUP_CONTACT` and left out when it is unset. Failures
+The user agent is `django-literature/<version> (reference lookup; <contact>)`, the contact from `LOOKUP_CONTACT` and left out when it is unset. Every `OSError` (including `ssl.SSLError` and `socket.gaierror`), `http.client.HTTPException`,
+`ValueError` and `UnicodeError` raised while resolving, connecting, sending or reading becomes the one
+exception class below, with the could-not-reach or could-not-open reason. Failures
 raise one exception class carrying a reason from `reasons.py`: non-public host, too many redirects, too
 large, timed out, not answered, not found (a 404 or 410 from a registry), other status. Tests replace
 `resolve` and the connection factory, never a socket: a name that resolves to 127.0.0.1, 10.0.0.1,
-169.254.169.254, `::1`, `fe80::1`, `fc00::1`, `0.0.0.0`, `::ffff:127.0.0.1` and a decimal or hex IPv4
+169.254.169.254, `::1`, `fe80::1`, `fc00::1`, `0.0.0.0`, `::ffff:127.0.0.1` `64:ff9b::7f00:1`, `::127.0.0.1`, `100.64.0.1` and a decimal or hex IPv4
 spelling (resolved by the resolver, not parsed by us) is refused; a public name that redirects to each
 of those is refused at the redirect; the connection is made to the address that was checked even when
-a second resolution would answer differently; 6 redirects, an oversize body and a stalled read stop.
+a second resolution would answer differently; the real connection class, with its socket-creation
+seam replaced, opens its socket to the checked address and never to the host name, wraps TLS with
+`server_hostname` equal to the host and sends the host in `Host`; when the first address refuses the
+second is connected to; 6 redirects, an oversize body, a body that trickles in past the deadline, a
+resolver failure and a TLS failure each stop with their own reason.
 
 ### P-3 — Cleaning a record (`clean.py`)
 
@@ -130,7 +142,8 @@ a second resolution would answer differently; 6 redirects, an oversize body and 
 the CSL variables the catalogue stores (`literature.converters` knows them: the variables Article IX
 stores), dropping counts, licences, funders, reference lists, links and every key the catalogue does
 not store; reduces JATS and HTML in title, abstract and container-title to plain text with
-`strip_tags` and `html.unescape`, collapsing whitespace; limits nothing else (the catalogue's own
+`strip_tags` and `html.unescape`, collapsing whitespace; reduces each list-valued variable the catalogue stores as one value (ISSN, ISBN,
+title, container-title) to its first entry; limits nothing else (the catalogue's own
 checks run when the result is stored, FR-023). Returns the cleaned record; never raises on a record
 with unknown keys.
 
@@ -139,7 +152,7 @@ with unknown keys.
 One function per kind, each taking the recognised value and returning cleaned CSL JSON or raising the
 fetch exception with a reason:
 
-- `doi`: `GET https://doi.org/<doi>` with `Accept: application/vnd.citationstyles.csl+json`, then
+- `doi`: `GET https://doi.org/<doi>`, the path built with `urllib.parse.quote(doi, safe="/")`, with `Accept: application/vnd.citationstyles.csl+json`, then
   `clean_csl`. A record with no title finds nothing: "has no citation data".
 - `arxiv`: the DOI arXiv registers, `10.48550/arXiv.<id>`, through `doi`; the arXiv abstract address
   is added as `URL`.
@@ -163,9 +176,10 @@ with each tag family, one with only a title, one with none).
 
 `look_up(line, user) -> list[Outcome]`, an `Outcome` being `Found(source, csl)` or `Missed(reason)`.
 For a line: recognise it; an `entry` is read locally and returns one `Found` per entry, uncounted. Any
-other kind: count it against the user (cache key `literature-lookup-count:<user pk>`, incremented with
-`cache.add` then `cache.incr`, expiry `LOOKUP_LIMIT_PERIOD`); past `LOOKUP_LIMIT` the outcome is
-`Missed` with the limit reason and the time left, and nothing else runs. Otherwise the answer comes from
+other kind: count it against the user in a fixed window (cache key `literature-lookup-count:<user pk>:<int(now // period)>`,
+`count = cache.get(key, 0) + 1` then `cache.set(key, count, timeout=period - now % period)`, no `incr`, so every
+cache backend behaves alike and the dummy cache never limits); past `LOOKUP_LIMIT` the outcome is
+`Missed` with the limit reason and the time left (`period - now % period`), and nothing else runs. Otherwise the answer comes from
 the cache (`literature-lookup:<kind>:<sha256 of value>`, a day) or from the source; a `Found` and a
 registry's definite not-found are cached, a timeout or an unreachable service never is (decisions
 D20). Counting is before the cache lookup, so a cached answer counts (FR-021).
@@ -183,7 +197,8 @@ database (`Replace`) so `978-0-262-03384-8` matches `9780262033848`.
 
 ### P-7 — The views and routes (`literature/ui/views.py`, `urls.py`)
 
-All three are POST only with CSRF enforced, JSON in and out, and answer 400 for a body that is not the
+All three are POST only, decorated with `method_decorator(csrf_protect, name="dispatch")` as
+`ItemCitationDraftView` is, JSON in and out, and answer 400 for a body that is not the
 shape described.
 
 - `LookupSplitView`, `literature:item-lookup-split`, `lookup/split/`, permission `literature.add_item`:
@@ -191,11 +206,14 @@ shape described.
 - `LookupView`, `literature:item-lookup`, `lookup/`, permission `literature.add_item`: `{"text"}` (one
   item) → `{"results": [...]}`, one per outcome. A found result is
   `{"ok": true, "source": label, "type", "type_label", "citation_html", "citation_text", "drawn",
-  "state", "duplicates": [{"title", "url"}]}` where `state` is `csl_state(csl)` with
-  `citation_key = EditorState.make_key(state)`, `citation_html` is `CitationFormatter().format(...)`
+  "state", "duplicates": [{"title", "url"}]}` where `state` is `csl_state(csl)` (which already sets the citation key), `citation_html` is `CitationFormatter().format(...)`
   in the user's stored style and the active language (the formatter returns `None` for a record no style
   reaches: `drawn` false, the title shown instead), and `duplicates` come from `find_matches` with all
-  four kinds. A missed one is `{"ok": false, "reason": <code>, "message": <sentence>}`. Both are HTTP 200.
+  four kinds. When `csl_state` refuses a record only because of its identifiers, the state is built from the record
+without its identifier variables and those identifiers are appended as plain rows to
+`state["identifiers"]`, so the result is shown and `EditorState.validate` reports them against their
+fields when it is added (scenario 8). A record still refused (an unknown type, a malformed record) is a
+missed one with the could-not-be-read reason. A missed one is `{"ok": false, "reason": <code>, "message": <sentence>}`. Both are HTTP 200.
 - `RefillView`, `literature:item-lookup-refill`, `lookup/refill/`, permission `literature.change_item`:
   `{"state"}` (the form as it stands) → the DOI is read from the state's identifiers; none valid →
   `{"ok": false, "message": …}`; otherwise `look_up` the DOI (it counts against the limit) and answer
@@ -242,11 +260,12 @@ listed for a value the found record lacks (FR-014).
   re-read after every rebase (`origin/main` holds up to 0041 today).
 - ADR 0043 (decisions D17): lookups contact only public addresses they have checked, and connect to the
   checked address.
-- `checks.py`: `literature.W001` when `literature.ui` is installed and `LOOKUP_CONTACT` is unset or
-  empty, naming the key; `literature.E001`–`E003` when `LOOKUP_CONTACT` is not a string or
-  `LOOKUP_LIMIT` or `LOOKUP_LIMIT_PERIOD` is not a positive integer, each naming its key. Django runs
-  checks before it serves or migrates, so a bad value stops the site; reading a value through
-  `config.py` also raises `ImproperlyConfigured` naming the key.
+- `checks.py`: `literature_ui.W001` when `literature.ui` is installed and `LOOKUP_CONTACT` is unset or
+  empty, naming the key; `literature_ui.E001`–`E003`, each the message of the `ImproperlyConfigured` that `config.contact()`,
+  `limit()` or `period()` raises for a wrong value, so the validation is written once, in `config.py`.
+  Django runs checks before it serves or migrates, so a bad value stops the site. The checks are
+  registered by the `literature_ui` app and their identifiers carry its label (`literature_ui.W001`,
+  `literature_ui.E001`–`E003`).
 
 ### P-11 — Order of the stories
 

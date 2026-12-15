@@ -22,11 +22,12 @@ the story that introduces each name.
   string) raises `ImproperlyConfigured` naming the key; `LITERATURE` that is not a dict raises naming
   `LITERATURE`; a value changed with `override_settings` is read at once.
 - [ ] T002 [US3] — `literature/ui/checks.py`, registered when `literature.ui` is ready (plan P-10). Tests,
-  through `django.core.checks.run_checks`: `literature.W001` names `LOOKUP_CONTACT` when it is unset or
-  empty and is absent when it is set; `literature.E001`, `E002`, `E003` name `LOOKUP_CONTACT`,
-  `LOOKUP_LIMIT` and `LOOKUP_LIMIT_PERIOD` for a wrong type and are absent for valid values.
+  through `django.core.checks.run_checks`: `literature_ui.W001` names `LOOKUP_CONTACT` when it is unset or
+  empty and is absent when it is set; `literature_ui.E001`, `E002`, `E003` each carry the message `config` raises for
+  `LOOKUP_CONTACT`, `LOOKUP_LIMIT` and `LOOKUP_LIMIT_PERIOD` given one wrong value, and are absent for valid values
+  (the rules themselves are T001's).
 - [ ] T003 [US3] — Documentation and the demo for the settings: `docs/reference/settings.md` (the three
-  keys, type, default, what a wrong or missing one does, and the `literature.W001` warning and `E001`–`E003` errors), `docs/ui/installation.md` (the contact address and the
+  keys, type, default, what a wrong or missing one does, and the `literature_ui.W001` warning and `E001`–`E003` errors), `docs/ui/installation.md` (the contact address and the
   services a site must be able to reach), the demo's settings set `LOOKUP_CONTACT`, the `CHANGELOG.md`
   *Added* entry for the settings and the check. Test: the demo's checks pass with no warning
   (`tests/test_demo`).
@@ -59,14 +60,18 @@ the story that introduces each name.
   non-public form is refused at the redirect; the connection is made to the checked address when a second
   resolution would answer differently; a sixth redirect, a body over the cap and a stalled read each stop with
   their own reason; a scheme other than http or https and a port other than 80 or 443 are refused;
-  the request carries the user agent with the contact when set and without it when unset; a 404 and a 410
+  the request carries the user agent with the contact when set and without it when unset; a 6th hop, the total deadline (a body trickling in with the clock advanced past it), a resolver failure and a TLS
+  failure each stop with their own reason; the real connection class opens its socket to the checked address, never
+  the host name, wraps TLS with `server_hostname` equal to the host and sends `Host`; when the first address refuses
+  the second is connected to; `64:ff9b::7f00:1`, `::127.0.0.1` and `100.64.0.1` are refused; a 404 and a 410
   give the not-found reason, other statuses the not-answered reason.
 
 ### Group 4 — The sources and the service
 
 - [ ] T007 [US1] — `literature/ui/lookup/sources.py`, the registry sources (plan P-4): `doi`, `arxiv`,
   `isbn`, `pubmed`. Tests on recorded answers through the replaced fetch: a DOI answer is cleaned and keeps
-  its DOI; an arXiv id is asked for as the DOI arXiv registers and gains the arXiv address; an Open Library
+  its DOI; a DOI with `<`, `>` and `#` is requested encoded; a Crossref record with a list-valued ISSN and container-title
+  comes out with one value each; an arXiv id is asked for as the DOI arXiv registers and gains the arXiv address; an Open Library
   answer gives a book with title, authors, publisher, year and ISBN and one with fewer fields still gives a book; a
   PubMed summary with a DOI is answered by the DOI registry and keeps the PubMed id, one without gives a
   record from the summary with the PubMed id; a DOI whose answer holds no title finds nothing with the
@@ -81,11 +86,12 @@ the story that introduces each name.
   gives three records; a format removed from `LITERATURE["BIB_FORMATS"]` gives the does-not-read-that-format
   reason; an entry that does not parse gives the could-not-read reason.
 - [ ] T009 [US1] — `literature/ui/lookup/service.py` and the package's `look_up` and `split_paste` (plan
-  P-5). Tests: a second ask for the same identifier makes no second outside request (SC-007) and a
-  different spelling of the same DOI shares the answer; a cached answer still counts towards the limit;
+  P-5). Tests: a second ask for the same identifier, by a different user, makes no second outside request (SC-007) and the same DOI in another
+  letter case shares the answer; a cached answer still counts towards the limit;
   a pasted entry never counts; at the limit the outcome is the limit reason naming when to try again
   and the source is not asked; a timeout is not cached and the next ask goes out again; a registry's
-  not-found is cached; the count expires after the period.
+  not-found is cached; the count restarts in the next period; under the dummy cache a lookup still answers and is never limited; under the
+  database cache the count is kept and the limit applies.
 
 ### Group 5 — The matcher and the views
 
@@ -98,13 +104,17 @@ the story that introduces each name.
 - [ ] T011 [US1] — `LookupSplitView` and `LookupView` and their routes (plan P-7). Tests: a visitor is
   redirected to sign in and a signed-in user without `add_item` gets 403 on both; a user holding only
   `add_item` gets answers; a POST without the CSRF token is refused when the client enforces them; a body
-  that is not JSON or has no `text` is 400; a split of three lines returns three items with their kinds; a found
+  that is not JSON or has no `text` is 400; a split of three lines returns three items with their kinds; a record whose identifier the catalogue refuses (a list-valued ISSN left as is, an ISBN with a bad check digit) is shown with
+  that identifier as a row and adding it posts back 400 with the problem against its field; a record with an unknown type is
+  a missed result; a found
   result carries `state` with a citation key made from the first author and year, the citation as
   markup and text, the type label, the source label, and no duplicates when none match; a result that
   matches a stored reference by DOI, by ISBN, by PubMed id and by title carries a link to each; a
   record whose title is `<script>x</script>` comes out in the JSON as text with the tag removed; a
   missed result carries a reason code and a sentence; a pasted block of three entries gives three
-  results; the stored style of the signed-in user draws the citation.
+  results; the stored style of the signed-in user draws the citation; for each recorded source answer (DOI, arXiv, ISBN, PubMed, page,
+  BibTeX, RIS) the result's `state` posted as JSON to `literature:item-create` answers ok and `to_csl_json` of the stored
+  reference has the result's title, type, DOI or ISBN and first author (SC-002).
 
 ### Group 6 — The page and the script
 
@@ -113,15 +123,16 @@ the story that introduces each name.
   `data-editor-seam="find"` filled in `item_form.html` on the add page only, three URLs added to
   `EditorConfig.build()`, the classes the new markup writes added to `literature/ui/tailwind/index.css`.
   Tests on the rendered page: the box is on the add page for a user who may add and absent on the edit
-  page; every control has an accessible name; the results region is a polite live region; nothing
-  from a result is written unescaped; the three URLs are in the editor's configuration. No test of wording
-  or layout.
+  page; every control has an accessible name; the results region is a polite live region; the three URLs are in the
+  editor's configuration. Escaping is T011's (fields come as text) and the formatter's. No test of wording or layout.
 - [ ] T013 [US1] — `item-form.js`: `find`, `lookup`, `quickAdd`, `addAll`, `review`, `remove` on
   `literatureEditor` (plan P-8), ported from the prototype's `editor.js`. Each entry shows as looking
   up until its answer arrives, the others carrying on; a pasted line repeated is one entry; Add all adds
   every found entry that carries no warning, one after another; a failed add opens the editor filled in
   with the errors against their fields. `node --check` passes on the file; the editor's existing tests
-  pass. The behaviour is driven once in headless Chrome at the browser pass.
+  pass. Browser tests marked `e2e` in `tests/test_ui/test_editor.py`, with the lookup routes answered by recorded JSON
+  through `page.route`: Add all posts only the unflagged results; a 400 from the add post opens the editor with the error at
+  its field.
 
 ### Group 7 — Documentation for finding a reference
 
@@ -151,10 +162,11 @@ the story that introduces each name.
 - [ ] T017 [US2] — The comparison dialog and the button as a Cotton component in
   `data-editor-seam="refill"`, `refillFromDoi` and `applyRefill` in `item-form.js` (plan P-8), classes in the
   stylesheet, ported from the prototype's refill dialog. Tests on the rendered page: the button is offered on
-  the edit page and not on the add page, its visibility follows the DOI in the form, every control has an
-  accessible name, the dialog's result region is a polite live region. Applying changes nothing stored
-  (asserted by the view tests: the refill route writes nothing, `Item.objects.count()` unchanged after a call).
-  The behaviour is driven in headless Chrome at the browser pass.
+  the edit page and not on the add page, every control has an
+  accessible name, the dialog's result region is a polite live region. The refill route writes nothing (`Item.objects.count()` unchanged after a call). Browser tests marked `e2e` in
+  `tests/test_ui/test_editor.py` with the route answered by recorded JSON: applying replaces the chosen role's rows,
+  fills ticked rows only, and makes no POST to the add or edit URL; the button shows and hides as the form's DOI becomes
+  valid and invalid (SC-006).
 
 ### Group 10 — Documentation for the check
 
