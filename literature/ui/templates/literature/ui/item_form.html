@@ -83,7 +83,7 @@
                 <c-icon name="chevron-down" aria-hidden="true" class="transition-transform group-open:rotate-180" />
               </summary>
               <div class="p-3 pt-0">
-                <c-literature.preview-bar rail draft :draft-url="preview_url" :style="style" :styles="styles" />
+                <c-literature.preview-card rail draft :draft-url="preview_url" :style="style" :styles="styles" />
               </div>
             </details>
           {% endif %}
@@ -212,7 +212,7 @@
         <c-literature.editor-rail :cancel_url="cancel_url" :delete-url="delete_url" :save_label="save_label">
           {% if preview_position == "rail" %}
             <section class="rounded-box border border-base-300 bg-base-100 p-4" data-editor-preview-rail>
-              <c-literature.preview-bar rail draft :draft-url="preview_url" :style="style" :styles="styles" />
+              <c-literature.preview-card rail draft :draft-url="preview_url" :style="style" :styles="styles" />
             </section>
           {% endif %}
         </c-literature.editor-rail>
