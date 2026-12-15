@@ -73,6 +73,12 @@ urlpatterns = [
         name="item-lookup-split",
     ),
     path("lookup/", views.LookupView.as_view(), name="item-lookup"),
+    # Check an edited reference against the record its DOI names.
+    path(
+        "lookup/refill/",
+        views.RefillView.as_view(),
+        name="item-lookup-refill",
+    ),
     # Spellings of stored names for the editor's contributor rows to suggest.
     path(
         "names/",

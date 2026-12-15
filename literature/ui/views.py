@@ -74,6 +74,7 @@ from literature.ui.lookup.service import Found
 from literature.ui.picker import item_label
 from literature.ui.preferences import CitationPreferences
 from literature.ui.reference_page import ReferencePage
+from literature.ui.refill import differences
 from literature.ui.scopes import (
     JOURNAL,
     facet_url,
@@ -81,6 +82,7 @@ from literature.ui.scopes import (
 )
 from literature.ui.staging import StagedUpload
 from literature.ui.tables import ItemTable
+from literature.validators import validate_doi
 
 #: The most references one search answers with.
 SEARCH_LIMIT = 20
@@ -1014,6 +1016,78 @@ class LookupView(LookupTextView):
             {"type": kind, "value": str(csl[kind])} for kind in held
         ]
         return state
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class RefillView(PermissionRequiredMixin, View):
+    """Check the form as it stands against the record its DOI names, storing nothing."""
+
+    http_method_names = ["post"]
+    permission_required = CHANGE_PERMISSION
+
+    def post(self, request):
+        """Look up the DOI the posted form holds and list how the record differs.
+
+        Args:
+            request: The request; its JSON body is ``{"state": {...}}``, the form
+                as it stands with its unsaved changes.
+
+        Returns:
+            ``{"ok": true, "source", "rows"}`` for a record found, else
+            ``{"ok": false, "message"}``; 400 for a body that is not JSON, not an
+            object or with no state object.
+        """
+        try:
+            payload = json.loads(request.body or "{}")
+        except (ValueError, RecursionError):
+            return HttpResponseBadRequest()
+        posted = payload.get("state") if isinstance(payload, dict) else None
+        if not isinstance(posted, dict):
+            return HttpResponseBadRequest()
+        form_state = EditorState.from_value(posted)
+        doi = self.doi_of(form_state)
+        if not doi:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "message": str(_("The form holds no valid DOI to check against.")),
+                }
+            )
+        (outcome,) = look_up(doi, request.user)[:1]
+        if not isinstance(outcome, Found):
+            return JsonResponse({"ok": False, "message": outcome.sentence()})
+        try:
+            found_state = csl_state(outcome.csl)
+        except ValidationError:
+            return JsonResponse({"ok": False, "message": ENTRY_UNREADABLE.sentence()})
+        return JsonResponse(
+            {
+                "ok": True,
+                "source": str(outcome.source),
+                "rows": differences(form_state, found_state),
+            }
+        )
+
+    @staticmethod
+    def doi_of(state):
+        """Return the first valid DOI the form's identifiers hold.
+
+        Args:
+            state: The form's state.
+
+        Returns:
+            The DOI with the whitespace around it removed, or an empty string.
+        """
+        for row in state["identifiers"]:
+            value = row["value"].strip()
+            if EditorState.identifier_kind(row["type"]) != IdentifierType.DOI:
+                continue
+            try:
+                validate_doi(value)
+            except ValidationError:
+                continue
+            return value
+        return ""
 
 
 class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):

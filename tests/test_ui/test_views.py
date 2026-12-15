@@ -4427,3 +4427,169 @@ class TestLookupResultsCanBeAdded:
                 )
         first = next(row for row in state["contributors"] if row["role"] == "author")
         assert stored["author"][0]["family"] == first["family"]
+
+
+REFILL_ROUTE = "literature:item-lookup-refill"
+
+
+def refill_post(client, state):
+    """Post *state* to the check against the DOI as the editor's script does."""
+    return client.post(
+        reverse(REFILL_ROUTE),
+        data=json.dumps({"state": state}),
+        content_type="application/json",
+    )
+
+
+@pytest.fixture
+def form_with_doi():
+    """Return a function that makes the state of a form holding a DOI."""
+
+    def make(doi=LOOKUP_DOI, **fields):
+        state = EditorState.empty("article-journal")
+        state["fields"].update(fields)
+        state["identifiers"] = [{"type": "DOI", "value": doi}] if doi else []
+        return state
+
+    return make
+
+
+@pytest.fixture
+def crossref(registry, recorded):
+    """Make the registry answer the recorded article for the lookup DOI."""
+    registry.answer(LOOKUP_DOI_URL, recorded("crossref_article"))
+    return registry
+
+
+@pytest.fixture(autouse=False)
+def fresh_lookup_cache():
+    """Start with no lookup counted or kept."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("fresh_lookup_cache")
+class TestRefillView:
+    def test_a_visitor_is_sent_to_sign_in(
+        self, anonymous_client, settings, form_with_doi
+    ):
+        response = refill_post(anonymous_client, form_with_doi())
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    def test_a_user_holding_only_add_item_is_refused(self, form_with_doi):
+        assert refill_post(user_holding("add_item"), form_with_doi()).status_code == 403
+
+    def test_a_user_holding_only_change_item_is_answered(self, crossref, form_with_doi):
+        response = refill_post(user_holding("change_item"), form_with_doi())
+        assert response.status_code == 200
+        assert response.json()["ok"] is True
+
+    def test_a_post_without_a_csrf_token_is_refused(
+        self, editor, settings, form_with_doi
+    ):
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        assert refill_post(client, form_with_doi()).status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(REFILL_ROUTE)).status_code == 405
+
+    @pytest.mark.parametrize(
+        "body", ["not json", "[]", "{}", '{"state": 3}', '{"state": "x"}']
+    )
+    def test_a_body_that_holds_no_state_is_a_bad_request(self, client, body):
+        response = client.post(
+            reverse(REFILL_ROUTE), data=body, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize("doi", ["", "not a doi"])
+    def test_a_form_with_no_valid_doi_gets_a_sentence_and_no_lookup(
+        self, client, registry, form_with_doi, doi
+    ):
+        response = refill_post(client, form_with_doi(doi))
+        assert response.status_code == 200
+        answer = response.json()
+        assert answer["ok"] is False
+        assert answer["message"]
+        assert registry.calls == []
+
+    def test_the_doi_typed_in_the_unsaved_form_is_the_one_looked_up(
+        self, client, crossref, form_with_doi
+    ):
+        stored = ItemFactory()
+        ItemIdentifierFactory(item=stored, type=IdentifierType.DOI, value="10.1000/old")
+        refill_post(client, form_with_doi(f" {LOOKUP_DOI} "))
+        assert crossref.urls == [LOOKUP_DOI_URL]
+
+    def test_the_rows_set_the_form_beside_the_record(
+        self, client, crossref, form_with_doi
+    ):
+        answer = refill_post(client, form_with_doi(title="Heat")).json()
+        assert answer["ok"] is True
+        assert answer["source"]
+        rows = {row["name"]: row for row in answer["rows"]}
+        assert rows["title"]["current"] == "Heat"
+        assert rows["title"]["found"].startswith("A global heat flow")
+        assert rows["title"]["ticked"] is False
+        assert rows["issued"]["ticked"] is True
+        assert rows["author"]["kind"] == "contributors"
+
+    def test_a_record_the_form_already_matches_gives_no_rows(
+        self, client, editor, crossref
+    ):
+        from literature.ui.editor import csl_state
+        from literature.ui.lookup.service import look_up
+
+        (found,) = look_up(LOOKUP_DOI, editor)
+        state = csl_state(found.csl)
+        answer = refill_post(client, state).json()
+        assert answer == {"ok": True, "source": answer["source"], "rows": []}
+
+    def test_a_lookup_counts_against_the_limit_and_at_the_limit_says_so(
+        self, client, crossref, form_with_doi, settings
+    ):
+        settings.LITERATURE = {"LOOKUP_LIMIT": 1, "LOOKUP_LIMIT_PERIOD": 3600}
+        assert refill_post(client, form_with_doi()).json()["ok"] is True
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_an_unknown_doi_gives_a_sentence(self, client, registry, form_with_doi):
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_an_unreachable_registry_gives_a_sentence(
+        self, client, registry, form_with_doi
+    ):
+        from literature.ui.lookup import fetch
+
+        registry.fail(LOOKUP_DOI_URL, fetch.COULD_NOT_REACH)
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_a_record_the_editor_cannot_read_gives_a_sentence(
+        self, client, answer_with, form_with_doi, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship"}))
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_nothing_is_stored(self, client, crossref, form_with_doi):
+        ItemFactory()
+        before = Item.objects.count(), Name.objects.count()
+        refill_post(client, form_with_doi())
+        assert (Item.objects.count(), Name.objects.count()) == before
