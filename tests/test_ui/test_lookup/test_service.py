@@ -254,8 +254,8 @@ class TestLimit:
         assert isinstance(outcome, service.Found)
 
     def test_a_pasted_entry_never_counts(self, crossref, editor, clock, limited):
-        for _attempt in range(5):
-            service.look_up(BIBTEX, editor)
+        for line in [BIBTEX] * 5:
+            service.look_up(line, editor)
 
         (outcome,) = service.look_up(DOI, editor)
 
@@ -264,8 +264,8 @@ class TestLimit:
     def test_a_line_that_is_nothing_to_look_up_never_counts(
         self, crossref, editor, clock, limited
     ):
-        for _attempt in range(5):
-            service.look_up("hello", editor)
+        for line in ["hello"] * 5:
+            service.look_up(line, editor)
 
         (outcome,) = service.look_up(DOI, editor)
 
@@ -298,7 +298,7 @@ class TestLimit:
             "default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}
         }
 
-        outcomes = [service.look_up(DOI, editor)[0] for _attempt in range(4)]
+        outcomes = [service.look_up(line, editor)[0] for line in [DOI] * 4]
 
         assert all(isinstance(outcome, service.Found) for outcome in outcomes)
         assert len(crossref.calls) == 4
@@ -314,7 +314,7 @@ class TestLimit:
         }
         call_command("createcachetable", verbosity=0)
 
-        outcomes = [service.look_up(DOI, editor)[0] for _attempt in range(3)]
+        outcomes = [service.look_up(line, editor)[0] for line in [DOI] * 3]
 
         assert [type(outcome) for outcome in outcomes] == [
             service.Found,
