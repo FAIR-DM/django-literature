@@ -221,6 +221,28 @@ class TestLimit:
         assert outcome.reason is reasons.LIMIT_REACHED
         assert crossref.urls == [DOI_URL]
 
+    def test_lookups_that_read_the_same_count_are_both_counted(
+        self, crossref, editor, clock, limited, monkeypatch
+    ):
+        real = service.cache
+
+        class StaleReads:
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+            def get(self, key, default=None):
+                if key.startswith("literature-lookup-count"):
+                    return 0
+                return real.get(key, default)
+
+        monkeypatch.setattr(service, "cache", StaleReads())
+        service.look_up(DOI, editor)
+        service.look_up(DOI, editor)
+
+        (outcome,) = service.look_up(DOI, editor)
+
+        assert outcome.reason is reasons.LIMIT_REACHED
+
     def test_each_user_has_their_own_count(
         self, crossref, editor, other_user, clock, limited
     ):

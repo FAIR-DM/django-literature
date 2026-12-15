@@ -85,9 +85,9 @@ Outcome = Found | Missed
 def over_limit(user) -> int:
     """Count one more lookup against ``user`` and say whether the limit is passed.
 
-    The count is kept in the cache under the current period, read and written with
-    ``get`` and ``set`` so every cache backend behaves alike. The dummy cache keeps
-    nothing, so it never limits.
+    The count is kept in the cache under the current period and raised with one
+    ``incr``, so lookups made at the same moment are each counted. The dummy cache
+    keeps nothing, so it never limits.
 
     Args:
         user: The signed-in user making the lookup.
@@ -99,8 +99,11 @@ def over_limit(user) -> int:
     moment = now()
     left = math.ceil(period - moment % period)
     key = f"literature-lookup-count:{user.pk}:{int(moment // period)}"
-    used = cache.get(key, 0) + 1
-    cache.set(key, used, timeout=left)
+    cache.add(key, 0, timeout=left)
+    try:
+        used = cache.incr(key)
+    except ValueError:
+        return 0
     return left if used > config.limit() else 0
 
 

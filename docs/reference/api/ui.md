@@ -663,8 +663,8 @@ with no such record, the identifier asked for. A `Found` for an ISBN names Open 
 - A pasted entry is read locally, one outcome per entry, and is never counted.
 - A line that is not something to look up is `NOT_LOOKUPABLE`, asks nobody and is not counted.
 - Any other line is counted against the user in a fixed window of `LOOKUP_LIMIT_PERIOD` seconds,
-  kept in the cache under `literature-lookup-count:<user pk>:<window>` with `get` and `set`. Past
-  `LOOKUP_LIMIT` the outcome is `LIMIT_REACHED` and no source is asked. The dummy cache keeps no
+  kept in the cache under `literature-lookup-count:<user pk>:<window>` with `add` and `incr`, so
+  lookups made at once are each counted. Past `LOOKUP_LIMIT` the outcome is `LIMIT_REACHED` and no source is asked. The dummy cache keeps no
   count, so under it a lookup is never limited.
 - The count comes before the cache, so an answer taken from the cache still counts.
 - An answer is kept for a day under `literature-lookup:<kind>:<digest of the value>`, a DOI lower-cased
