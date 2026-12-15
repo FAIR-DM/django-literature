@@ -133,9 +133,12 @@ class Credits:
 
     @cached_property
     def others(self):
-        """Return one ``{"role", "label", "names"}`` group per role other than author.
+        """List the contributors who are not authors, grouped by role.
 
         Editors come first, then the rest in the order the roles are declared.
+
+        Returns:
+            One ``{"role", "label", "names"}`` group per role other than author.
         """
         rank = {role: place for place, role in enumerate(NameRole.values)}
         rank[NameRole.EDITOR] = -1
@@ -302,16 +305,23 @@ class ReferencePage:
 
     @property
     def shows_timeline(self):
-        """Return whether the reference holds more than one date to line up."""
+        """Say whether the reference holds more than one date to line up.
+
+        Returns:
+            ``True`` when the timeline has more than one entry.
+        """
         return len(self.timeline) > 1
 
     @cached_property
     def detail_sections(self):
-        """Return the rest of the record as ``{"label", "rows"}`` sections.
+        """Lay out the rest of the record under headings.
 
         The sections and their order are :data:`DETAIL_SECTIONS`. A section with no
         value to show is left out; a value of ``None``, an empty string or ``False``
         counts as not held.
+
+        Returns:
+            The sections as ``{"label", "rows"}`` dicts, in order.
         """
         sections = []
         item = self.item
@@ -432,12 +442,15 @@ class ReferencePage:
 
     @cached_property
     def by_same_authors(self):
-        """Return other references crediting an author spelled the same way.
+        """Find other references crediting an author spelled the same way.
 
         Names are never merged (ADR 0017), so this matches on spelling, ignoring case.
         Only the first :data:`RELATED_AUTHORS` authors are matched, so a reference
         with thousands of authors asks the database for a bounded number of
         spellings.
+
+        Returns:
+            The other references, as a list.
         """
         spellings = Q(pk__in=[])
         for name in self.credits.authors[:RELATED_AUTHORS]:

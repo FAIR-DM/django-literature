@@ -972,7 +972,8 @@ class EditorConfig:
 def csl_state(csl: dict[str, Any]) -> State:
     """Read a CSL JSON record into editor state, storing nothing.
 
-    The name other code imports to fill the editor from a found record.
+    The name other code imports to fill the editor from a found record; the next
+    feature's specification names it.
 
     Args:
         csl: One CSL JSON record.
