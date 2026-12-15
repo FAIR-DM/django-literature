@@ -5,12 +5,17 @@ registry or to a page, and everything an outside record holds is untrusted data.
 ``csl_state`` later builds the editor's state from these records.
 """
 
+import datetime
+import io
 import json
 import re
+from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import quote
 
-from literature.ui.lookup import fetch, reasons
+from literature.importers import get_format
+from literature.importers.exceptions import SkipEntry, UnknownFormat
+from literature.ui.lookup import fetch, reasons, recognise
 from literature.ui.lookup.clean import clean_csl
 
 CSL_ACCEPT = "application/vnd.citationstyles.csl+json"
@@ -20,6 +25,11 @@ PUBMED = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
 ARXIV_DOI_PREFIX = "10.48550/arXiv."
 YEAR_RE = re.compile(r"\d{4}")
 DEFINITE_MISSES = (reasons.NO_RECORD, reasons.NO_DATA)
+PAGE_ACCEPT = "text/html,application/xhtml+xml"
+PAGE_TYPES = ("text/html", "application/xhtml+xml")
+CHARSET_RE = re.compile(r"charset=([\w.:-]+)", re.IGNORECASE)
+NUMBER_RE = re.compile(r"\d+")
+DOI_TAGS = ("citation_doi", "dc.identifier", "prism.doi")
 
 
 class LookupFailed(Exception):
@@ -271,3 +281,226 @@ def summary_record(summary: dict[str, Any], value: str, listed: str) -> dict[str
     if not cleaned.get("title"):
         raise LookupFailed(reasons.NO_DATA)
     return cleaned
+
+
+class PageTags(HTMLParser):
+    """The meta tags and the title of a page, read as the page is parsed.
+
+    Attributes:
+        meta: Each meta tag's content, in page order, by lower-cased name.
+        title: The text of the page's first ``<title>``, trimmed.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.meta: dict[str, list[str]] = {}
+        self.title = ""
+        self.reading_title = False
+        self.title_done = False
+
+    def handle_starttag(self, tag, attrs):
+        """Keep a meta tag's content and begin reading the first title."""
+        given = dict(attrs)
+        if tag == "meta":
+            name = (given.get("name") or given.get("property") or "").lower()
+            content = (given.get("content") or "").strip()
+            if name and content:
+                self.meta.setdefault(name, []).append(content)
+        elif tag == "title" and not self.title_done:
+            self.reading_title = True
+
+    def handle_endtag(self, tag):
+        """Stop reading the title at its end."""
+        if tag == "title" and self.reading_title:
+            self.reading_title = False
+            self.title_done = True
+            self.title = " ".join(self.title.split())
+
+    def handle_data(self, data):
+        """Add the text inside the title."""
+        if self.reading_title:
+            self.title += data
+
+    def first(self, *names: str) -> str:
+        """Return the first value held under any of ``names``.
+
+        Args:
+            *names: Lower-cased tag names, in order of preference.
+
+        Returns:
+            The value, or an empty string.
+        """
+        return next((self.meta[name][0] for name in names if self.meta.get(name)), "")
+
+    def issued(self, *names: str) -> dict[str, list[list[int]]] | None:
+        """Return the date held under any of ``names`` as CSL date parts.
+
+        Args:
+            *names: Lower-cased tag names, in order of preference.
+
+        Returns:
+            The date parts, or ``None`` when no tag holds a date with a year.
+        """
+        parts = [int(number) for number in NUMBER_RE.findall(self.first(*names))[:3]]
+        return {"date-parts": [parts]} if parts and parts[0] > 999 else None
+
+    def citation_record(self) -> dict[str, Any]:
+        """Return the record the page's ``citation_*`` tags describe.
+
+        Returns:
+            The record, not yet cleaned.
+        """
+        record: dict[str, Any] = {
+            "title": self.first("citation_title"),
+            "author": [
+                split_name(name) for name in self.meta.get("citation_author", [])
+            ],
+            "container-title": self.first(
+                "citation_journal_title",
+                "citation_conference_title",
+                "citation_book_title",
+            ),
+            "publisher": self.first(
+                "citation_publisher",
+                "citation_technical_report_institution",
+                "citation_dissertation_institution",
+            ),
+            "volume": self.first("citation_volume"),
+            "issue": self.first("citation_issue"),
+            "abstract": self.first("citation_abstract", "description"),
+            "ISBN": self.first("citation_isbn"),
+            "issued": self.issued(
+                "citation_publication_date", "citation_date", "citation_online_date"
+            ),
+        }
+        first, last = self.first("citation_firstpage"), self.first("citation_lastpage")
+        record["page"] = f"{first}-{last}" if first and last else first
+        if self.first("citation_dissertation_institution"):
+            record["type"] = "thesis"
+        elif self.first("citation_technical_report_institution"):
+            record["type"] = "report"
+        elif self.first("citation_conference_title"):
+            record["type"] = "paper-conference"
+        elif self.first("citation_journal_title"):
+            record["type"] = "article-journal"
+        else:
+            record["type"] = "webpage"
+        return record
+
+    def webpage_record(self) -> dict[str, Any]:
+        """Return the record Open Graph tags, or failing those the title, describe.
+
+        Returns:
+            A ``webpage`` record, not yet cleaned.
+        """
+        author = self.first("author", "article:author")
+        return {
+            "type": "webpage",
+            "title": self.first("og:title", "twitter:title") or self.title,
+            "container-title": self.first("og:site_name"),
+            "abstract": self.first("og:description", "description"),
+            "author": [split_name(author)] if author and "/" not in author else [],
+            "issued": self.issued("article:published_time", "date", "dc.date"),
+        }
+
+
+def decode(answer: fetch.Fetched) -> str:
+    """Return a page's text in the character set its header names, or UTF-8.
+
+    Args:
+        answer: The page as fetched.
+
+    Returns:
+        The text, with anything undecodable replaced.
+    """
+    found = CHARSET_RE.search(answer.content_type)
+    try:
+        return answer.body.decode(found.group(1) if found else "utf-8", "replace")
+    except LookupError:
+        return answer.body.decode("utf-8", "replace")
+
+
+def url(value: str) -> dict[str, Any]:
+    """Read a web page's own description of itself.
+
+    The page's ``citation_*`` tags are read first, then Open Graph tags, then the
+    title. A tag naming a DOI hands the lookup to the DOI registry.
+
+    Args:
+        value: A web address.
+
+    Returns:
+        The cleaned record, with the address and the day it was read.
+
+    Raises:
+        fetch.FetchFailed: The page could not be reached.
+        LookupFailed: The page could not be opened, is not HTML or has no title.
+    """
+    try:
+        answer = fetch.fetch(value, PAGE_ACCEPT)
+    except fetch.FetchFailed as failure:
+        if failure.cause in (fetch.NOT_FOUND, fetch.NOT_ANSWERED):
+            raise LookupFailed(reasons.PAGE_UNOPENED) from failure
+        raise
+    if answer.content_type.split(";")[0].strip().lower() not in PAGE_TYPES:
+        raise LookupFailed(reasons.PAGE_UNOPENED)
+    tags = PageTags()
+    tags.feed(decode(answer))
+    tags.close()
+    for name in DOI_TAGS:
+        found = recognise.doi(tags.first(name)) if tags.first(name) else None
+        record = known_doi(found.value) if found else None
+        if record is not None:
+            record.setdefault("URL", answer.final_url)
+            return record
+    record = tags.citation_record() if tags.first("citation_title") else None
+    record = record or tags.webpage_record()
+    cleaned = clean_csl({key: item for key, item in record.items() if item}, "page")
+    if not cleaned.get("title"):
+        raise LookupFailed(reasons.NO_TITLE)
+    today = datetime.date.today()
+    cleaned["URL"] = answer.final_url
+    cleaned["accessed"] = {"date-parts": [[today.year, today.month, today.day]]}
+    return cleaned
+
+
+def entry(text: str) -> list[dict[str, Any] | reasons.Reason]:
+    """Read a pasted BibTeX or RIS entry, or several, with no outside request.
+
+    The configured format named ``bibtex`` reads a paste that starts with ``@``,
+    the one named ``ris`` any other.
+
+    Args:
+        text: The paste.
+
+    Returns:
+        One cleaned record per entry, in order. An entry that cannot be read is
+        its reason in that place. Comments and header material are left out.
+
+    Raises:
+        LookupFailed: The site does not read the format, or nothing in the paste
+            could be read.
+    """
+    name = "bibtex" if text.startswith("@") else "ris"
+    try:
+        reader = get_format(name)()
+    except UnknownFormat as error:
+        raise LookupFailed(reasons.FORMAT_UNREAD) from error
+    found: list[dict[str, Any] | reasons.Reason] = []
+    try:
+        for raw in reader.parse(io.StringIO(text)):
+            try:
+                record = clean_csl(reader.to_csl_json(raw), name)
+            except SkipEntry:
+                continue
+            except Exception:
+                found.append(reasons.ENTRY_UNREADABLE)
+                continue
+            found.append(record if record.get("title") else reasons.ENTRY_UNREADABLE)
+    except Exception as error:
+        if not found:
+            raise LookupFailed(reasons.ENTRY_UNREADABLE) from error
+        found.append(reasons.ENTRY_UNREADABLE)
+    if not found:
+        raise LookupFailed(reasons.ENTRY_UNREADABLE)
+    return found

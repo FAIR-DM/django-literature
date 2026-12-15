@@ -601,3 +601,19 @@ and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds
   the record is built from the summary. A registry that does not answer is never hidden by the summary.
 - `known_doi(value)`, `read_json(body)`, `split_name(text)`, `year_of(text)` and `summary_record(...)`
   are the helpers those functions share.
+
+`url(value)` and `entry(text)` read the two kinds that are not an identifier.
+
+- `url(value)` fetches the page, which must be HTML, and reads its `citation_*` tags, then its Open
+  Graph tags, then its `<title>`, with `html.parser`. A tag that names a DOI (`citation_doi`,
+  `dc.identifier`, `prism.doi`) hands the lookup to the DOI registry, and the page's own tags are
+  used when that registry has no record. Otherwise the record is a `webpage` (an article, thesis,
+  report or conference paper when the `citation_*` tags say so) with the address and the day it was
+  read as `accessed`. A page with no title is `NO_TITLE`. A page over the cap, one that is not
+  HTML, and one that answers 404, 410 or an error status are `PAGE_UNOPENED`. `PageTags` is the
+  parser.
+- `entry(text)` reads a paste that starts with `@` through the configured format named `bibtex`, and
+  any other through the one named `ris`, making no outside request. It returns one record per entry;
+  an entry that cannot be read is its `Reason` in that place, and a comment or header block is left
+  out. A format removed from `LITERATURE["BIB_FORMATS"]` is `FORMAT_UNREAD`, and a paste in which
+  nothing can be read is `ENTRY_UNREADABLE`.
