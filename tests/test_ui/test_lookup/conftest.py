@@ -1,9 +1,15 @@
 """Fixtures for the lookup tests: recorded answers from the registries."""
 
+import io
+import ipaddress
 import json
+import socket
+import ssl
 from pathlib import Path
 
 import pytest
+
+from literature.ui.lookup import fetch
 
 LOOKUP_DATA = Path(__file__).resolve().parents[2] / "data" / "lookup"
 
@@ -19,3 +25,131 @@ def recorded():
         return json.loads((LOOKUP_DATA / f"{name}.json").read_text())
 
     return load
+
+
+class FakeSocket:
+    """A socket that answers one canned reply and records what was sent."""
+
+    def __init__(self, network, address, reply):
+        self.network = network
+        self.address = address
+        self.reply = reply
+        self.sent = b""
+        self.timeouts = []
+
+    def settimeout(self, value):
+        self.timeouts.append(value)
+
+    def sendall(self, data):
+        self.sent += data
+
+    def makefile(self, mode="rb", *args, **kwargs):
+        return SlowReader(self.network, self.reply)
+
+    def close(self):
+        pass
+
+
+class SlowReader(io.BytesIO):
+    """A reader whose every read moves the fake clock on."""
+
+    def __init__(self, network, data):
+        super().__init__(data)
+        self.network = network
+
+    def read(self, *args):
+        self.network.clock += self.network.step
+        return super().read(*args)
+
+    def read1(self, *args):
+        self.network.clock += self.network.step
+        return super().read1(*args)
+
+    def readinto(self, buffer):
+        self.network.clock += self.network.step
+        return super().readinto(buffer)
+
+    def readline(self, *args):
+        self.network.clock += self.network.step
+        return super().readline(*args)
+
+
+class FakeContext:
+    """A TLS context that records the server name and wraps nothing."""
+
+    def __init__(self, network):
+        self.network = network
+
+    def wrap_socket(self, sock, server_hostname=None):
+        self.network.tls_names.append(server_hostname)
+        if self.network.tls_error:
+            raise ssl.SSLError("handshake failed")
+        return sock
+
+
+class FakeNetwork:
+    """The resolver, the socket factory and the clock a fetch talks to."""
+
+    def __init__(self):
+        self.dns = {}
+        self.refuse = set()
+        self.replies = []
+        self.resolved = []
+        self.opened = []
+        self.sockets = []
+        self.tls_names = []
+        self.tls_error = False
+        self.clock = 0.0
+        self.step = 0.0
+        self.connect_cost = 0.0
+
+    def resolve(self, host, port):
+        self.resolved.append(host)
+        if host in self.dns:
+            answer = self.dns[host]
+            return answer.pop(0) if answer and isinstance(answer[0], list) else answer
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            raise socket.gaierror("no such name") from None
+        return [host]
+
+    def open_socket(self, address, timeout):
+        self.opened.append(address)
+        self.clock += self.connect_cost
+        if address[0] in self.refuse:
+            raise ConnectionRefusedError("refused")
+        reply = self.replies.pop(0) if self.replies else reply_to(404)
+        fake = FakeSocket(self, address, reply)
+        self.sockets.append(fake)
+        return fake
+
+    def monotonic(self):
+        return self.clock
+
+
+def reply_to(status, body=b"", headers=None):
+    """Return the bytes of an HTTP answer with ``status`` and ``body``."""
+    lines = [f"HTTP/1.1 {status} Status"]
+    given = {"Content-Length": str(len(body)), **(headers or {})}
+    lines += [f"{name}: {value}" for name, value in given.items()]
+    return ("\r\n".join(lines) + "\r\n\r\n").encode() + body
+
+
+@pytest.fixture
+def network(monkeypatch):
+    """Replace the resolver, the socket factory, the clock and TLS."""
+    fake = FakeNetwork()
+    monkeypatch.setattr(fetch, "resolve", fake.resolve)
+    monkeypatch.setattr(fetch, "open_socket", fake.open_socket)
+    monkeypatch.setattr(fetch, "monotonic", fake.monotonic)
+    monkeypatch.setattr(
+        fetch.ssl, "create_default_context", lambda *args, **kwargs: FakeContext(fake)
+    )
+    return fake
+
+
+@pytest.fixture
+def answer():
+    """Return the function that builds an HTTP answer."""
+    return reply_to

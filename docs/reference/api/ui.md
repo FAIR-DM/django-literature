@@ -519,6 +519,29 @@ to the package.
   unset.
 - `positive_integer(key, default)` — the check `limit()` and `period()` share.
 
+## `literature.ui.lookup.fetch`
+
+The one request a lookup makes to a page an editor names. It is not a public interface and it uses
+the standard library only. `fetch(url, accept, max_bytes)` returns a `Fetched` with the `body`, the
+`content_type` and the `final_url`, or raises `FetchFailed`.
+
+- Only `http` and `https`, and only ports 80 and 443. At most five redirects are followed, each
+  one checked like the first request.
+- The host is resolved once per request. Every address it answers with must be public: an address
+  that is private, loopback, link-local, shared, unspecified or multicast refuses the host, as does
+  an IPv6 address that embeds one (`::ffff:`, `64:ff9b::` and `::`-prefixed forms are judged as the
+  IPv4 address inside). One refused address among several refuses the host, and nothing is
+  connected.
+- The connection goes to the checked address, never to the name a second time. The `Host` header
+  and the TLS server name stay the host's.
+- Each connect and read waits at most 10 seconds and the whole call at most 20. A body larger than
+  `max_bytes` (1 MiB unless the caller gives less) is refused.
+- `FetchFailed.cause` is one of `could_not_reach`, `could_not_open`, `timed_out`, `too_large`,
+  `too_many_redirects`, `not_found` (a 404 or 410), `not_answered` (any other status) and
+  `non_public`. `FetchFailed.reason` is the sentence from `reasons` the cause is shown as.
+- The user agent is `django-literature/<version> (reference lookup; <contact>)`, the contact being
+  `LOOKUP_CONTACT` and left out, with its separator, when unset.
+
 ## `literature.ui.lookup.recognise`, `reasons` and `clean`
 
 Three modules prepare a lookup by identifier. They are not a public interface: the find box and its
