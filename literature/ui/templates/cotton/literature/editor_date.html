@@ -17,7 +17,7 @@
            :value="dateInput({{ slot_name }}, 'begin')"
            x-on:input="setDate({{ slot_name }}, 'begin', $event.target.value)"
            x-on:blur="tidyDate({{ slot_name }}, 'begin'); $event.target.value = dateInput({{ slot_name }}, 'begin')"
-           placeholder="{% translate '2017, 2017-12 or 4 Dec 2017' %}"
+           :placeholder="importedText({{ slot_name }}) || '{% translate "2017, 2017-12 or 4 Dec 2017" %}'"
            :aria-describedby="'date-' + {{ slot_name }} + '-note'"
            :aria-invalid="!!dateProblem({{ slot_name }}, 'begin')"
            :class="dateProblem({{ slot_name }}, 'begin') && 'input-error'"

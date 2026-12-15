@@ -58,7 +58,7 @@
 }
 
 .literature-preview-citation {
-  @apply text-sm leading-relaxed break-words max-h-36 overflow-y-auto;
+  @apply text-sm md:text-[0.95rem] leading-relaxed break-words max-h-36 overflow-y-auto;
 }
 
 .literature-preview-citation i {

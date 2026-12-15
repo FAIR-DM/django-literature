@@ -381,7 +381,7 @@ prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
 
 `PlainDate(item_date).text()` says one stored date the way a reader does: `4–9 Dec 2017`,
 `Dec 2017`, `2017`, or the text a date was imported as. The `plain_date` template filter of
-`literature_ui` calls it, and the catalogue table's issued column uses it.
+`literature_ui` calls it. The catalogue table's issued column does not: it writes the date as ISO 8601 (`2024-04-11`), so the column stays the same width from row to row.
 
 `FieldLabels` in `literature.ui.fieldgroups` gives the label a field carries on a reference of a
 type (a journal article's container is its "Journal", a chapter's its "Book title"), its line of

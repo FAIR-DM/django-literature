@@ -54,7 +54,7 @@ Someone opens the catalogue and sees their references as rows rather than cards:
 5. **Given** a reference credited to four or more authors, **When** its row is read, **Then** the first three names are shown with an indication that more are credited.
 6. **Given** a reference with no author-role contributors but with editors, **When** its row is read, **Then** the editors' names fill the authors cell.
 7. **Given** a reference with no contributors at all, **When** its row is read, **Then** the authors cell shows an empty-value marker rather than nothing.
-8. **Given** a reference whose issued date is a year alone, **When** its row is read, **Then** the issued cell shows that year and does not invent a month or a day.
+8. **Given** a reference whose issued date is a year alone, **When** its row is read, **Then** the issued cell shows that year and does not invent a month or a day. A full date reads `2024-04-11`.
 9. **Given** a catalogue with more references than fit on one page, **When** the reader moves to the next page, **Then** the table renders the next set of rows under the same headings.
 10. **Given** an empty catalogue, **When** the page is opened, **Then** the existing empty-state message is shown rather than a table of no rows.
 11. **Given** a page of references, **When** the page is rendered, **Then** the number of database queries does not grow with the number of rows on it.
@@ -142,7 +142,7 @@ Someone evaluating the package starts the demo and the catalogue they land on is
 - **FR-006**: The authors cell MUST list the reference's author-role contributors in their stored order, and when it has none, its editor-role contributors instead.
 - **FR-007**: The authors cell MUST show at most three names, followed by a translatable indication that further contributors are credited when there are more.
 - **FR-008**: Each name in the authors cell MUST link to that contributor's page.
-- **FR-009**: The issued cell MUST render the reference's `issued` date slot at the precision it is stored — year, year and month, full date, or a range — and MUST NOT imply a precision the store does not hold.
+- **FR-009**: The issued cell MUST render the reference's `issued` date slot at the precision it is stored — year, year and month, full date, or a range — written as ISO 8601 (`2024`, `2024-04`, `2024-04-11`) with a range's two ends joined by an en dash, and MUST NOT imply a precision the store does not hold.
 - **FR-010**: A cell for which the reference holds no value MUST render an explicit empty-value marker rather than an empty cell.
 - **FR-011**: Pagination, page size, the empty state and the create action MUST behave as they do on the catalogue today.
 - **FR-012**: Rendering a page MUST cost a number of database queries that does not grow with the number of rows on it.
