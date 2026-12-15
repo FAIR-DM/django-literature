@@ -1325,6 +1325,28 @@ class TestBrowserWhatTheEditPageShows:
         signed_in.wait_for_selector("#field-volume", state="visible")
         expect(signed_in.locator("#more-body")).to_be_visible()
 
+    def test_a_problem_in_a_folded_date_slot_draws_the_slot_and_links_to_it(
+        self, signed_in, live_server
+    ):
+        slot = DateType.SUBMITTED
+        item = ItemFactory(type=ItemType.BOOK)
+        open_editor(signed_in, live_server, item)
+        field = signed_in.locator(f'[data-editor-date="{slot}"]')
+        expect(field).to_be_hidden()
+        signed_in.evaluate(
+            """(slot) => {
+                const root = document.querySelector("[data-literature-editor]");
+                Alpine.$data(root).state.dates[slot] = {
+                    begin: "20x4", end: "", text: ""
+                };
+            }""",
+            slot,
+        )
+        signed_in.click("[data-editor-save]")
+        expect(field).to_be_visible()
+        signed_in.click("[data-editor-problems] button")
+        expect(field).to_be_focused()
+
     def test_changing_the_type_and_saving_keeps_values_the_new_type_does_not_use(
         self, signed_in, live_server
     ):
