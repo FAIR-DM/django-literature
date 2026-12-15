@@ -1715,6 +1715,14 @@ class TestBrowserRefill:
         open_editor(signed_in, live_server, ItemFactory(title="No DOI"))
         expect(signed_in.locator(REFILL_BUTTON)).to_be_hidden()
 
+    def test_the_button_is_not_offered_for_an_identifier_that_is_not_a_doi(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(title="ISSN only")
+        ItemIdentifierFactory(item=item, type="ISSN", value="0028-0836")
+        open_editor(signed_in, live_server, item)
+        expect(signed_in.locator(REFILL_BUTTON)).to_be_hidden()
+
     def test_the_form_is_sent_as_it_stands_to_the_refill_route(
         self, edit_page, refill_item
     ):
@@ -1761,6 +1769,17 @@ class TestBrowserRefill:
         rows = browser_state(edit_page)["contributors"]
         assert [row["id"] for row in rows[:2]] == [None, None]
         assert route.saved == []
+
+    def test_a_held_identifier_is_replaced_and_a_stored_id_is_not_kept(
+        self, edit_page, refill_item
+    ):
+        refill(edit_page, "replaces", refill_item)
+        edit_page.click(REFILL_APPLY)
+        state = browser_state(edit_page)
+        assert [(i["type"], i["value"]) for i in state["identifiers"]] == [
+            ("DOI", "10.1234/other")
+        ]
+        assert [row["id"] for row in state["contributors"][:1]] == [None]
 
     def test_a_ticked_conflict_replaces_the_forms_value(self, edit_page, refill_item):
         refill(edit_page, "differences", refill_item)
