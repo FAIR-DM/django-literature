@@ -546,8 +546,8 @@ the standard library only. `fetch(url, accept, max_bytes)` returns a `Fetched` w
   one checked like the first request.
 - The host is resolved once per request. Every address it answers with must be public: an address
   that is private, loopback, link-local, shared, unspecified or multicast refuses the host, as does
-  an IPv6 address that embeds one (`::ffff:`, `64:ff9b::` and `::`-prefixed forms are judged as the
-  IPv4 address inside). One refused address among several refuses the host, and nothing is
+  an IPv6 address that embeds one (`::ffff:`, `::ffff:0:`, `64:ff9b::` and `::`-prefixed forms are judged as the
+  IPv4 address inside), and as does a site-local address (`fec0::/10`). One refused address among several refuses the host, and nothing is
   connected.
 - The connection goes to the checked address, never to the name a second time. The `Host` header
   and the TLS server name stay the host's.

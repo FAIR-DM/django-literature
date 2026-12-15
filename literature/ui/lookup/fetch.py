@@ -47,6 +47,8 @@ PORTS = {"http": 80, "https": 443}
 REDIRECTS = {301, 302, 303, 307, 308}
 NAT64_PREFIX = bytes.fromhex("0064ff9b0000000000000000")
 COMPATIBLE_PREFIX = bytes(12)
+TRANSLATED_PREFIX = bytes.fromhex("0000000000000000ffff0000")
+SITE_LOCAL = ipaddress.ip_network("fec0::/10")
 
 
 class FetchFailed(Exception):
@@ -138,7 +140,8 @@ def is_public(address: str) -> bool:
 
     Returns:
         True only for a global, non-multicast address. An IPv6 address that
-        embeds an IPv4 one is judged as the IPv4 address.
+        embeds an IPv4 one is judged as the IPv4 address, and a site-local one is
+        refused.
     """
     try:
         found = ipaddress.ip_address(address.split("%", 1)[0])
@@ -147,8 +150,10 @@ def is_public(address: str) -> bool:
     if isinstance(found, ipaddress.IPv6Address):
         if found.ipv4_mapped is not None:
             found = found.ipv4_mapped
-        elif found.packed[:12] in (NAT64_PREFIX, COMPATIBLE_PREFIX):
+        elif found.packed[:12] in (NAT64_PREFIX, COMPATIBLE_PREFIX, TRANSLATED_PREFIX):
             found = ipaddress.IPv4Address(found.packed[12:])
+        elif found in SITE_LOCAL:
+            return False
     return found.is_global and not found.is_multicast
 
 
