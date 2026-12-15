@@ -158,11 +158,13 @@ reference types the reader gives one a tag, so other roles are not written to th
 Each kind is an `ExportKind` of writer, extension and content type, and the writers are
 plain functions that `ItemExport` calls: `write_bibtex`, `write_ris` and `write_csl_json`. The
 BibTeX writer spells each character the reader would misread (`escape_bibtex`), makes the
-citation key a valid cite key (`bibtex_key`), writes each name and name list in credited order
+citation key a valid cite key (`bibtex_key`), puts the capitalised words of a title and of a
+book title in braces so a reference manager keeps them (`protect_capitals`; the first word and
+the first after a colon stay as written), writes each name and name list in credited order
 (`bibtex_name`, `bibtex_names`), picks the field a container title goes in
 (`bibtex_container_field`) and writes the year, month, full date and access date
 (`bibtex_dates`). The RIS writer puts each value on one line (`ris_value`), writes names
-(`ris_name`) and dates (`ris_date`), and lists a record's tag and value pairs (`ris_lines`).
+(`ris_name`) and dates (`ris_date`, as `2017/12/4/`, `1998/4//` or `2017///`), and lists a record's tag and value pairs (`ris_lines`).
 Both read a date's numbers with `date_parts`.
 
 ```{eval-rst}
