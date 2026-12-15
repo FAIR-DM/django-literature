@@ -234,3 +234,27 @@ the story that introduces each name.
   note at 390 px, not two). A registry that does not answer is reported as "The DOI service did not answer. Try again in
   a moment." (the service named by the kind of line: DOI, ISBN, PubMed or arXiv). Tests for the abstract and the
   sentences; the note's wrapping is measured at the browser pass, not asserted.
+
+### Group 15 — Review fixes
+
+- [ ] T027 [US1] — The whole fetch stops at its deadline, whatever the server is sending: a timer shuts the connection's
+  socket when the deadline passes, so the status line, the headers, the body and a chunked trailer are all cut, and
+  the error that follows is reported as timed out. Test: a fake server that sends one byte per read while the clock
+  advances stops with the timed-out reason; it fails when the timer is removed.
+- [ ] T028 [US1] — Splitting a paste is linear in its lines (a set of lines already seen beside the list). Test: 20,000
+  distinct lines split in well under a second.
+- [ ] T029 [US1] — A web page's record holds at most 100 authors, so a page with thousands of author tags cannot make a
+  lookup run thousands of queries; a registry's record is kept whole. Test: a page with more author tags than the limit
+  gives exactly the limit; fails when the slice is removed. Documented on the lookup's reference page.
+- [ ] T030 [US1] — The guide pages describe the shipped page: the check button in the identifiers section's heading
+  row, the dialog's rows as one list, no `refillGroups`, and the signature of the body reader.
+- [ ] T031 [US1] — The per-user count is taken atomically (`add` then `incr`), so a burst of lookups cannot pass the
+  limit; the dummy cache, which cannot count, never limits. Test: two lookups whose reads would see the same count
+  still count two; fails under get-then-set.
+- [ ] T032 [US1] — The address check refuses `::ffff:0:0/96` embeddings of a private IPv4 address and `fec0::/10`. Tests:
+  `::ffff:0:a00:1` and `fec0::1` are refused; each fails when its line is removed.
+- [ ] T033 [US1] — A DOI, ISBN or PubMed lookup that fails in transport says the service did not answer, not that a page
+  could not be opened; a contact address that cannot be sent in a request header (a character outside Latin-1, a
+  control character) is refused at start-up naming the key. Tests for both.
+- [ ] T034 [US2] — The check against the DOI compares DOIs ignoring letter case, so a stored `10.1000/ABC` is not offered
+  a change to `10.1000/abc`. Test: such a pair gives no row.
