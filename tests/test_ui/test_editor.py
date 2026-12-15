@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -1494,3 +1495,119 @@ class TestBrowserLoad:
         )
         assert replaced == ["Found elsewhere", True]
         expect(editor_page.locator("[data-editor-source]")).to_have_text("A note")
+
+
+FIND_ANSWERS = json.loads(
+    (Path(__file__).parents[1] / "data/lookup/find_answers.json").read_text()
+)
+RESULT = "[data-find-result]"
+
+
+class FindRoutes:
+    """Answers the two lookup routes from recorded JSON and holds a lookup back on demand.
+
+    Attributes:
+        lookups: The text of each lookup asked, in order.
+        added: The title of each reference posted to the add page, in order.
+        held: Routes of lookups waiting to be answered, by text.
+    """
+
+    def __init__(self, page, split):
+        self.lookups = []
+        self.added = []
+        self.held = {}
+        self.hold_texts = set()
+        self.split = FIND_ANSWERS["splits"][split]
+        page.route(f"**{reverse('literature:item-lookup-split')}", self.answer_split)
+        page.route(f"**{reverse('literature:item-lookup')}", self.answer_lookup)
+        page.on("request", self.note_add)
+
+    def answer_split(self, route):
+        route.fulfill(json=self.split)
+
+    def answer_lookup(self, route):
+        text = route.request.post_data_json["text"]
+        self.lookups.append(text)
+        if text in self.hold_texts:
+            self.held[text] = route
+        else:
+            route.fulfill(json=FIND_ANSWERS["lookups"][text])
+
+    def note_add(self, request):
+        if request.method == "POST" and request.url.endswith(reverse(ADD)):
+            self.added.append(request.post_data_json["state"]["fields"]["title"])
+
+    def release(self, text):
+        """Answer a held lookup."""
+        self.held.pop(text).fulfill(json=FIND_ANSWERS["lookups"][text])
+
+
+def find(page, text):
+    """Type *text* into the find box and press Find."""
+    page.fill("[data-find-input]", text)
+    page.click("[data-find-submit]")
+
+
+@in_browser
+class TestBrowserFindBox:
+    @pytest.fixture
+    def add_page(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}")
+        signed_in.wait_for_selector("[data-find-box]", state="visible")
+        return signed_in
+
+    def test_add_all_posts_only_the_results_with_no_warning(self, add_page):
+        routes = FindRoutes(add_page, "three")
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        add_page.click("[data-find-add-all]")
+        expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(2)
+        assert routes.added == ["Alpha waves", "Gamma rays"]
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        assert Item.objects.count() == 2
+
+    def test_an_entry_shows_looking_up_until_its_answer_while_the_others_carry_on(
+        self, add_page
+    ):
+        routes = FindRoutes(add_page, "two")
+        routes.hold_texts.add("10.1000/alpha")
+        find(add_page, "10.1000/alpha\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        expect(add_page.locator(f"{RESULT}[data-status=looking]")).to_have_count(1)
+        routes.release("10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(2)
+
+    def test_a_line_pasted_again_is_still_one_entry(self, add_page):
+        routes = FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        find(add_page, "10.1000/alpha")
+        expect(add_page.locator(RESULT)).to_have_count(1)
+        assert routes.lookups == ["10.1000/alpha"]
+
+    def test_a_failed_lookup_says_why_and_can_be_removed(self, add_page):
+        FindRoutes(add_page, "missing")
+        find(add_page, "10.1000/missing")
+        expect(add_page.locator("[data-find-failure]")).to_have_text(
+            FIND_ANSWERS["lookups"]["10.1000/missing"]["results"][0]["message"]
+        )
+        add_page.click("[data-find-remove]")
+        expect(add_page.locator(RESULT)).to_have_count(0)
+
+    def test_a_refused_add_opens_the_editor_with_the_error_at_its_field(self, add_page):
+        FindRoutes(add_page, "long")
+        find(add_page, "10.1000/long")
+        add_page.click("[data-find-quick-add]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        add_page.wait_for_selector("#field-volume", state="visible")
+        expect(add_page.locator("#field-volume[aria-invalid=true]")).to_have_count(1)
+        assert browser_state(add_page)["fields"]["title"] == "Long volume"
+        assert Item.objects.count() == 0
+
+    def test_check_and_edit_first_opens_the_editor_filled_in(self, add_page):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-review]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        assert browser_state(add_page)["fields"]["title"] == "Alpha waves"
+        expect(add_page.locator("[data-editor-source]")).to_be_visible()

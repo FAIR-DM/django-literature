@@ -11,6 +11,11 @@
 //     ``errors`` and ``dirty``;
 //   * ``load(state, source)`` replaces the whole state with one the server produced (the
 //     shape the page's own state has), marks it unsaved and shows ``source`` above the form.
+//
+// The find box on the start screen (c-literature.find-box) is driven from here: ``find``
+// splits a paste into items and asks the server about each one (``lookup``); ``quickAdd``
+// and ``addAll`` store what was found through the page's own address; ``review`` opens a
+// result in the editor, with the problems a refused add named; ``remove`` drops an entry.
 (function () {
   "use strict";
   if (window.literatureEditorLoaded) return;
@@ -357,6 +362,10 @@
         initialKeys: new Set(),
         sent: { contributors: [], identifiers: [] },
         text: {},
+        query: "",
+        entries: [],
+        finding: false,
+        addingAll: false,
 
         init() {
           const data = this.$root.dataset;
@@ -447,6 +456,143 @@
           this.syncDates();
           this.mode = "edit";
           this.autoKey();
+        },
+
+        // ----- the find box on the start screen -----
+        get foundCount() {
+          return this.entries.filter((entry) => entry.status === "found").length;
+        },
+        get severalFound() {
+          return this.foundCount > 1;
+        },
+        // How many "Add all" stores: the found ones the catalogue does not hold already.
+        get addableCount() {
+          return this.entries.filter((entry) => entry.status === "found" && !entry.duplicates.length).length;
+        },
+        queryKey(event) {
+          const text = this.query.trim();
+          if (event.key === "Enter" && !event.shiftKey && !text.includes("\n") && !text.startsWith("@") && !text.startsWith("TY")) {
+            event.preventDefault();
+            this.find();
+          }
+        },
+        async postJson(url, body) {
+          const token = this.$refs.form.querySelector("input[name=csrfmiddlewaretoken]");
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": token ? token.value : "" },
+            credentials: "same-origin",
+            body: JSON.stringify(body),
+          });
+          return response.json();
+        },
+        newEntry(text) {
+          return { key: newKey(), text: text, status: "looking", source: "", typeLabel: "", citationHtml: "", drawn: false, state: null, duplicates: [], url: "", message: "" };
+        },
+        // Shows one answer of the lookup on its entry.
+        fillEntry(entry, result) {
+          if (!result.ok) {
+            entry.status = "failed";
+            entry.message = result.message;
+            return;
+          }
+          entry.source = result.source;
+          entry.typeLabel = result.type_label;
+          entry.citationHtml = result.citation_html;
+          entry.drawn = result.drawn;
+          entry.state = result.state;
+          entry.duplicates = result.duplicates;
+          entry.status = "found";
+        },
+        // Splits what was pasted into items and looks each one up, none holding up another.
+        async find() {
+          const text = this.query.trim();
+          if (!text || this.finding) return;
+          this.finding = true;
+          try {
+            const answer = await this.postJson(this.config.lookup_split_url, { text: text });
+            for (const item of answer.items) {
+              if (this.entries.some((entry) => entry.text === item.text && entry.status !== "failed")) continue;
+              this.entries = this.entries.filter((entry) => entry.text !== item.text);
+              const entry = this.newEntry(item.text);
+              this.entries.push(entry);
+              this.lookup(entry);
+            }
+            this.query = "";
+          } catch {
+            const entry = this.newEntry(text.slice(0, 80));
+            entry.status = "failed";
+            entry.message = this.t("find.unreachable");
+            this.entries.push(entry);
+          }
+          this.finding = false;
+        },
+        // Asks the server about one item; a block holding several entries becomes several.
+        async lookup(entry) {
+          let results;
+          try {
+            results = (await this.postJson(this.config.lookup_url, { text: entry.text })).results;
+          } catch {
+            results = null;
+          }
+          const target = this.entries.find((other) => other.key === entry.key);
+          if (!target) return;
+          if (!results || !results.length) {
+            this.fillEntry(target, { ok: false, message: this.t("find.unreachable") });
+            return;
+          }
+          this.fillEntry(target, results[0]);
+          const more = results.slice(1).map((result) => {
+            const extra = this.newEntry(entry.text);
+            this.fillEntry(extra, result);
+            return extra;
+          });
+          this.entries.splice(this.entries.indexOf(target) + 1, 0, ...more);
+        },
+        // Stores a found reference as it is. Returns whether it was stored.
+        async quickAdd(entry) {
+          if (entry.status !== "found") return false;
+          entry.status = "adding";
+          entry.message = "";
+          try {
+            const answer = await this.postJson(this.$refs.form.getAttribute("action"), { state: entry.state });
+            if (answer.ok) {
+              entry.url = answer.url;
+              entry.status = "added";
+              return true;
+            }
+            entry.status = "found";
+            if (answer.errors) {
+              entry.message = this.t("find.needs_look");
+              this.review(entry, answer.errors);
+              return false;
+            }
+          } catch {
+            entry.status = "found";
+          }
+          entry.message = this.t("find.add_failed");
+          return false;
+        },
+        // Stores every found reference with no warning, one after another, until one is refused.
+        async addAll() {
+          if (this.addingAll) return;
+          this.addingAll = true;
+          for (const entry of this.entries.filter((other) => other.status === "found" && !other.duplicates.length)) {
+            if (!(await this.quickAdd(entry))) break;
+          }
+          this.addingAll = false;
+        },
+        // Opens a found reference in the editor, with the problems a refused add named.
+        review(entry, errors) {
+          this.load(entry.state, this.t("find.source", { source: entry.source }));
+          if (errors) {
+            this.errors = errors;
+            this.revealErrors();
+          }
+          window.scrollTo({ top: 0 });
+        },
+        remove(entry) {
+          this.entries = this.entries.filter((other) => other.key !== entry.key);
         },
 
         // ----- what the bar and rail follow -----

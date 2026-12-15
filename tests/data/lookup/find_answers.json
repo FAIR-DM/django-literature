@@ -1,0 +1,480 @@
+{
+ "lookups": {
+  "10.1000/alpha": {
+   "results": [
+    {
+     "citation_html": "Alvarez, J. (2019). <i>Alpha waves</i>.",
+     "citation_text": "Alvarez, J. (2019). Alpha waves.",
+     "drawn": true,
+     "duplicates": [],
+     "ok": true,
+     "source": "Crossref",
+     "state": {
+      "citation_key": "Alvarez2019",
+      "citation_key_auto": true,
+      "contributors": [
+       {
+        "dropping_particle": "",
+        "family": "Alvarez",
+        "given": "Jane",
+        "id": null,
+        "literal": "",
+        "non_dropping_particle": "",
+        "org": false,
+        "role": "author",
+        "suffix": ""
+       }
+      ],
+      "dates": {
+       "issued": {
+        "begin": "2019",
+        "end": "",
+        "text": ""
+       }
+      },
+      "fields": {
+       "abstract": "",
+       "annote": "",
+       "archive": "",
+       "archive_collection": "",
+       "archive_location": "",
+       "archive_place": "",
+       "authority": "",
+       "call_number": "",
+       "chapter_number": "",
+       "collection_number": "",
+       "collection_title": "",
+       "container_title": "",
+       "container_title_short": "",
+       "dimensions": "",
+       "division": "",
+       "edition": "",
+       "event_place": "",
+       "event_title": "",
+       "genre": "",
+       "issue": "",
+       "journal_abbreviation": "",
+       "jurisdiction": "",
+       "keyword": "",
+       "language": "",
+       "medium": "",
+       "note": "",
+       "number": "",
+       "number_of_pages": "",
+       "number_of_volumes": "",
+       "original_publisher": "",
+       "original_publisher_place": "",
+       "original_title": "",
+       "page": "",
+       "page_first": "",
+       "part": "",
+       "part_title": "",
+       "printing": "",
+       "publisher": "",
+       "publisher_place": "",
+       "references": "",
+       "reviewed_genre": "",
+       "reviewed_title": "",
+       "scale": "",
+       "section": "",
+       "source": "",
+       "status": "",
+       "supplement": "",
+       "title": "Alpha waves",
+       "title_short": "",
+       "version": "",
+       "volume": "",
+       "volume_title": "",
+       "volume_title_short": ""
+      },
+      "identifiers": [
+       {
+        "type": "DOI",
+        "value": "10.1000/alpha"
+       }
+      ],
+      "type": "article-journal"
+     },
+     "type": "article-journal",
+     "type_label": "Journal article"
+    }
+   ]
+  },
+  "10.1000/beta": {
+   "results": [
+    {
+     "citation_html": "Brandt, J. (2020). <i>Beta decay</i>.",
+     "citation_text": "Brandt, J. (2020). Beta decay.",
+     "drawn": true,
+     "duplicates": [
+      {
+       "title": "Beta decay",
+       "url": "/literature/1/"
+      }
+     ],
+     "ok": true,
+     "source": "Crossref",
+     "state": {
+      "citation_key": "Brandt2020",
+      "citation_key_auto": true,
+      "contributors": [
+       {
+        "dropping_particle": "",
+        "family": "Brandt",
+        "given": "Jane",
+        "id": null,
+        "literal": "",
+        "non_dropping_particle": "",
+        "org": false,
+        "role": "author",
+        "suffix": ""
+       }
+      ],
+      "dates": {
+       "issued": {
+        "begin": "2020",
+        "end": "",
+        "text": ""
+       }
+      },
+      "fields": {
+       "abstract": "",
+       "annote": "",
+       "archive": "",
+       "archive_collection": "",
+       "archive_location": "",
+       "archive_place": "",
+       "authority": "",
+       "call_number": "",
+       "chapter_number": "",
+       "collection_number": "",
+       "collection_title": "",
+       "container_title": "",
+       "container_title_short": "",
+       "dimensions": "",
+       "division": "",
+       "edition": "",
+       "event_place": "",
+       "event_title": "",
+       "genre": "",
+       "issue": "",
+       "journal_abbreviation": "",
+       "jurisdiction": "",
+       "keyword": "",
+       "language": "",
+       "medium": "",
+       "note": "",
+       "number": "",
+       "number_of_pages": "",
+       "number_of_volumes": "",
+       "original_publisher": "",
+       "original_publisher_place": "",
+       "original_title": "",
+       "page": "",
+       "page_first": "",
+       "part": "",
+       "part_title": "",
+       "printing": "",
+       "publisher": "",
+       "publisher_place": "",
+       "references": "",
+       "reviewed_genre": "",
+       "reviewed_title": "",
+       "scale": "",
+       "section": "",
+       "source": "",
+       "status": "",
+       "supplement": "",
+       "title": "Beta decay",
+       "title_short": "",
+       "version": "",
+       "volume": "",
+       "volume_title": "",
+       "volume_title_short": ""
+      },
+      "identifiers": [
+       {
+        "type": "DOI",
+        "value": "10.1000/beta"
+       }
+      ],
+      "type": "article-journal"
+     },
+     "type": "article-journal",
+     "type_label": "Journal article"
+    }
+   ]
+  },
+  "10.1000/gamma": {
+   "results": [
+    {
+     "citation_html": "Garcia, J. (2021). <i>Gamma rays</i>.",
+     "citation_text": "Garcia, J. (2021). Gamma rays.",
+     "drawn": true,
+     "duplicates": [],
+     "ok": true,
+     "source": "Crossref",
+     "state": {
+      "citation_key": "Garcia2021",
+      "citation_key_auto": true,
+      "contributors": [
+       {
+        "dropping_particle": "",
+        "family": "Garcia",
+        "given": "Jane",
+        "id": null,
+        "literal": "",
+        "non_dropping_particle": "",
+        "org": false,
+        "role": "author",
+        "suffix": ""
+       }
+      ],
+      "dates": {
+       "issued": {
+        "begin": "2021",
+        "end": "",
+        "text": ""
+       }
+      },
+      "fields": {
+       "abstract": "",
+       "annote": "",
+       "archive": "",
+       "archive_collection": "",
+       "archive_location": "",
+       "archive_place": "",
+       "authority": "",
+       "call_number": "",
+       "chapter_number": "",
+       "collection_number": "",
+       "collection_title": "",
+       "container_title": "",
+       "container_title_short": "",
+       "dimensions": "",
+       "division": "",
+       "edition": "",
+       "event_place": "",
+       "event_title": "",
+       "genre": "",
+       "issue": "",
+       "journal_abbreviation": "",
+       "jurisdiction": "",
+       "keyword": "",
+       "language": "",
+       "medium": "",
+       "note": "",
+       "number": "",
+       "number_of_pages": "",
+       "number_of_volumes": "",
+       "original_publisher": "",
+       "original_publisher_place": "",
+       "original_title": "",
+       "page": "",
+       "page_first": "",
+       "part": "",
+       "part_title": "",
+       "printing": "",
+       "publisher": "",
+       "publisher_place": "",
+       "references": "",
+       "reviewed_genre": "",
+       "reviewed_title": "",
+       "scale": "",
+       "section": "",
+       "source": "",
+       "status": "",
+       "supplement": "",
+       "title": "Gamma rays",
+       "title_short": "",
+       "version": "",
+       "volume": "",
+       "volume_title": "",
+       "volume_title_short": ""
+      },
+      "identifiers": [
+       {
+        "type": "DOI",
+        "value": "10.1000/gamma"
+       }
+      ],
+      "type": "article-journal"
+     },
+     "type": "article-journal",
+     "type_label": "Journal article"
+    }
+   ]
+  },
+  "10.1000/long": {
+   "results": [
+    {
+     "citation_html": "Lindqvist, J. (2018). <i>Long volume</i>.",
+     "citation_text": "Lindqvist, J. (2018). Long volume.",
+     "drawn": true,
+     "duplicates": [],
+     "ok": true,
+     "source": "Crossref",
+     "state": {
+      "citation_key": "Lindqvist2018",
+      "citation_key_auto": true,
+      "contributors": [
+       {
+        "dropping_particle": "",
+        "family": "Lindqvist",
+        "given": "Jane",
+        "id": null,
+        "literal": "",
+        "non_dropping_particle": "",
+        "org": false,
+        "role": "author",
+        "suffix": ""
+       }
+      ],
+      "dates": {
+       "issued": {
+        "begin": "2018",
+        "end": "",
+        "text": ""
+       }
+      },
+      "fields": {
+       "abstract": "",
+       "annote": "",
+       "archive": "",
+       "archive_collection": "",
+       "archive_location": "",
+       "archive_place": "",
+       "authority": "",
+       "call_number": "",
+       "chapter_number": "",
+       "collection_number": "",
+       "collection_title": "",
+       "container_title": "",
+       "container_title_short": "",
+       "dimensions": "",
+       "division": "",
+       "edition": "",
+       "event_place": "",
+       "event_title": "",
+       "genre": "",
+       "issue": "",
+       "journal_abbreviation": "",
+       "jurisdiction": "",
+       "keyword": "",
+       "language": "",
+       "medium": "",
+       "note": "",
+       "number": "",
+       "number_of_pages": "",
+       "number_of_volumes": "",
+       "original_publisher": "",
+       "original_publisher_place": "",
+       "original_title": "",
+       "page": "",
+       "page_first": "",
+       "part": "",
+       "part_title": "",
+       "printing": "",
+       "publisher": "",
+       "publisher_place": "",
+       "references": "",
+       "reviewed_genre": "",
+       "reviewed_title": "",
+       "scale": "",
+       "section": "",
+       "source": "",
+       "status": "",
+       "supplement": "",
+       "title": "Long volume",
+       "title_short": "",
+       "version": "",
+       "volume": "999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+       "volume_title": "",
+       "volume_title_short": ""
+      },
+      "identifiers": [
+       {
+        "type": "DOI",
+        "value": "10.1000/long"
+       }
+      ],
+      "type": "article-journal"
+     },
+     "type": "article-journal",
+     "type_label": "Journal article"
+    }
+   ]
+  },
+  "10.1000/missing": {
+   "results": [
+    {
+     "message": "Nothing was found for this.",
+     "ok": false,
+     "reason": "not_found"
+    }
+   ]
+  }
+ },
+ "splits": {
+  "alpha": {
+   "items": [
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/alpha"
+    }
+   ]
+  },
+  "long": {
+   "items": [
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/long"
+    }
+   ]
+  },
+  "missing": {
+   "items": [
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/missing"
+    }
+   ]
+  },
+  "three": {
+   "items": [
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/alpha"
+    },
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/beta"
+    },
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/gamma"
+    }
+   ]
+  },
+  "two": {
+   "items": [
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/alpha"
+    },
+    {
+     "kind": "doi",
+     "label": "DOI",
+     "text": "10.1000/gamma"
+    }
+   ]
+  }
+ }
+}

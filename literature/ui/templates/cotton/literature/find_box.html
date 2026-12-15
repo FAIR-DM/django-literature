@@ -12,7 +12,7 @@
   <div class="flex flex-col gap-3" aria-live="polite" data-find-results>
     <div x-show="severalFound" x-cloak class="flex items-center justify-between gap-2">
       <span class="text-sm literature-editor-quiet" x-effect="$el.textContent = t('find.found', { n: foundCount })"></span>
-      <button type="button" class="btn btn-sm btn-primary" x-on:click="addAll()" data-find-add-all><c-icon name="plus" aria-hidden="true" /><span x-effect="$el.textContent = t('find.add_all', { n: addableCount })"></span></button>
+      <button type="button" class="btn btn-sm btn-primary" x-on:click="addAll()" :disabled="addingAll" data-find-add-all><c-icon name="plus" aria-hidden="true" /><span x-effect="$el.textContent = t('find.add_all', { n: addableCount })"></span></button>
     </div>
     <template x-for="entry in entries" :key="entry.key">
       <c-literature.find-result />
