@@ -4019,10 +4019,15 @@ class TestEditorPageEditPage:
     def test_the_find_box_is_not_on_the_edit_page(self, editor_edit_page):
         assert "data-find-box" not in editor_edit_page.content.decode()
 
-    def test_the_refill_button_sits_in_the_refill_seam(self, editor_edit_page):
+    def test_the_refill_button_sits_in_the_identifiers_section(self, editor_edit_page):
         html = editor_edit_page.content.decode()
-        seam = html.index('data-editor-seam="refill"')
-        assert seam < html.index("data-editor-refill>") < html.index("</header>", seam)
+        section = html.index('id="sec-find"')
+        button = html.index("data-editor-refill>")
+        assert section < button < html.index("</section>", section)
+        assert button < html.index("data-editor-identifiers", section)
+
+    def test_the_page_header_holds_no_refill_seam(self, editor_edit_page):
+        assert 'data-editor-seam="refill"' not in editor_edit_page.content.decode()
 
     def test_the_refill_dialog_is_on_the_edit_page(self, editor_edit_page):
         assert "data-editor-refill-dialog" in editor_edit_page.content.decode()

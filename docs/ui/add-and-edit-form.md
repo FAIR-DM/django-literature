@@ -100,7 +100,7 @@ of the page, the box needs JavaScript. The settings are on the
 
 ### Checking a reference against its DOI
 
-On a stored reference's edit page, a "Check against the DOI" button appears beside the heading while
+On a stored reference's edit page, a "Check against the DOI" button appears beside the heading of the "Links and identifiers" section while
 the form holds a valid DOI, and goes again if the DOI is edited into something that is not one. It
 is not on the add page, and it is offered only to someone who may change references
 (`literature.change_item`). To fill in what the registry knows:
