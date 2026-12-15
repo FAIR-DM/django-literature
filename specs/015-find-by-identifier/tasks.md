@@ -174,3 +174,9 @@ the story that introduces each name.
   `docs/ui/displaying.md` (the `c-literature.refill-dialog` component),
   `CONTEXT.md`'s *Difference*, the `CHANGELOG.md` *Added* entry for the check and the README Features line.
   Test: the documentation test passes.
+
+## Fixes found while building
+
+- [ ] T019 [US1] — `clean_csl` keeps an organisation a registry gives as `{"name": …}` as a literal name, so a result
+  with an organisation author can be added. Tests: the cleaner's own test, and the DOI and PubMed results added
+  through `literature:item-create` (T011).
