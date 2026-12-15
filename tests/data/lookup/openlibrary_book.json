@@ -1,0 +1,19 @@
+{
+  "ISBN:9780262033848": {
+    "url": "https://openlibrary.org/books/OL7352188M/Introduction_to_Algorithms",
+    "key": "/books/OL7352188M",
+    "title": "Introduction to Algorithms",
+    "subtitle": "third edition",
+    "authors": [
+      {"url": "https://openlibrary.org/authors/OL382025A/Thomas_H._Cormen", "name": "Thomas H. Cormen"},
+      {"url": "https://openlibrary.org/authors/OL2644427A/Rivest", "name": "Rivest, Ronald L."}
+    ],
+    "number_of_pages": 1292,
+    "identifiers": {"isbn_13": ["9780262033848"], "openlibrary": ["OL7352188M"]},
+    "publishers": [{"name": "MIT Press"}],
+    "publish_places": [{"name": "Cambridge, Mass"}],
+    "publish_date": "July 31, 2009",
+    "subjects": [{"name": "Algorithms", "url": "https://openlibrary.org/subjects/algorithms"}],
+    "cover": {"small": "https://covers.openlibrary.org/b/id/1-S.jpg"}
+  }
+}

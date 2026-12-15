@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -631,6 +632,13 @@ class TestEditorConfig:
         assert limits["citation_key"] == Item._meta.get_field("citation_key").max_length
         assert limits["fields"]["volume"] == Item._meta.get_field("volume").max_length
         assert "abstract" not in limits["fields"]
+
+    def test_names_the_two_lookup_routes_the_find_box_posts_to(self, config):
+        assert config["lookup_split_url"] == reverse("literature:item-lookup-split")
+        assert config["lookup_url"] == reverse("literature:item-lookup")
+
+    def test_names_the_route_the_refill_dialog_posts_to(self, config):
+        assert config["refill_url"] == reverse("literature:item-lookup-refill")
 
     def test_describes_every_column_the_editor_sets(self, config):
         assert set(config["fields"]) == set(EditorState.SCALAR_FIELDS)
@@ -1490,3 +1498,474 @@ class TestBrowserLoad:
         )
         assert replaced == ["Found elsewhere", True]
         expect(editor_page.locator("[data-editor-source]")).to_have_text("A note")
+
+
+FIND_ANSWERS = json.loads(
+    (Path(__file__).parents[1] / "data/lookup/find_answers.json").read_text()
+)
+RESULT = "[data-find-result]"
+
+
+class FindRoutes:
+    """Answers the lookup routes from recorded JSON, holding a lookup back on demand.
+
+    Attributes:
+        lookups: The text of each lookup asked, in order.
+        added: The title of each reference posted to the add page, in order.
+        held: Routes of lookups waiting to be answered, by text.
+    """
+
+    def __init__(self, page, split):
+        self.lookups = []
+        self.added = []
+        self.held = {}
+        self.hold_texts = set()
+        self.split = FIND_ANSWERS["splits"][split]
+        page.route(f"**{reverse('literature:item-lookup-split')}", self.answer_split)
+        page.route(f"**{reverse('literature:item-lookup')}", self.answer_lookup)
+        page.on("request", self.note_add)
+
+    def answer_split(self, route):
+        route.fulfill(json=self.split)
+
+    def answer_lookup(self, route):
+        text = route.request.post_data_json["text"]
+        self.lookups.append(text)
+        if text in self.hold_texts:
+            self.held[text] = route
+        else:
+            route.fulfill(json=FIND_ANSWERS["lookups"][text])
+
+    def note_add(self, request):
+        if request.method == "POST" and request.url.endswith(reverse(ADD)):
+            self.added.append(request.post_data_json["state"]["fields"]["title"])
+
+    def release(self, text):
+        """Answer a held lookup."""
+        self.held.pop(text).fulfill(json=FIND_ANSWERS["lookups"][text])
+
+
+def find(page, text):
+    """Type *text* into the find box and press Find."""
+    page.fill("[data-find-input]", text)
+    page.click("[data-find-submit]")
+
+
+@in_browser
+class TestBrowserFindBox:
+    @pytest.fixture
+    def add_page(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}")
+        signed_in.wait_for_selector("[data-find-box]", state="visible")
+        return signed_in
+
+    def test_add_all_posts_only_the_results_with_no_warning(self, add_page):
+        routes = FindRoutes(add_page, "three")
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        expect(add_page.locator("[data-find-add-all]")).to_contain_text("2")
+        add_page.click("[data-find-add-all]")
+        expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(2)
+        assert routes.added == ["Gamma rays", "Alpha waves"]
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        assert Item.objects.count() == 2
+
+    def test_add_all_stops_at_the_first_refused_add(self, add_page):
+        routes = FindRoutes(add_page, "three")
+        add_page.route(
+            f"**{reverse(ADD)}",
+            lambda route: route.fulfill(
+                json={"ok": False, "errors": {"title": ["Refused"]}}
+            ),
+        )
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        add_page.click("[data-find-add-all]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        assert routes.added == ["Gamma rays"]
+        assert Item.objects.count() == 0
+
+    def test_an_entry_shows_looking_up_until_its_answer_while_the_others_carry_on(
+        self, add_page
+    ):
+        routes = FindRoutes(add_page, "two")
+        routes.hold_texts.add("10.1000/alpha")
+        find(add_page, "10.1000/alpha\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        expect(add_page.locator(f"{RESULT}[data-status=looking]")).to_have_count(1)
+        routes.release("10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(2)
+
+    def test_a_line_pasted_again_is_still_one_entry(self, add_page):
+        routes = FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+        expect(add_page.locator("[data-find-input]")).to_have_value("")
+        find(add_page, "10.1000/alpha")
+        expect(add_page.locator(RESULT)).to_have_count(1)
+        assert routes.lookups == ["10.1000/alpha"]
+
+    def test_the_last_line_typed_is_listed_first(self, add_page):
+        FindRoutes(add_page, "three")
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        citations = add_page.locator(f"{RESULT} [data-find-citation]")
+        assert [
+            text.split(".")[-2].strip() for text in citations.all_inner_texts()
+        ] == [
+            "Gamma rays",
+            "Beta decay",
+            "Alpha waves",
+        ]
+
+    def test_a_looking_up_card_shows_the_line_as_it_was_typed(self, add_page):
+        routes = FindRoutes(add_page, "alpha")
+        routes.hold_texts.add("10.1000/alpha")
+        add_page.route(
+            f"**{reverse('literature:item-lookup-split')}",
+            lambda route: route.fulfill(
+                json={
+                    "items": [
+                        {
+                            "kind": "doi",
+                            "label": "DOI",
+                            "text": "10.1000/alpha",
+                            "typed": "https://doi.org/10.1000/alpha",
+                        }
+                    ]
+                }
+            ),
+        )
+        find(add_page, "https://doi.org/10.1000/alpha")
+        card = add_page.locator(f"{RESULT}[data-status=looking]")
+        expect(card).to_contain_text("https://doi.org/10.1000/alpha")
+        routes.release("10.1000/alpha")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(1)
+
+    def test_an_example_fills_the_box_and_finds_it(self, add_page):
+        split = reverse("literature:item-lookup-split")
+        add_page.route(f"**{split}", lambda route: None)
+        with add_page.expect_request(f"**{split}") as asked:
+            add_page.locator("[data-find-example]").nth(1).click()
+        assert asked.value.post_data_json["text"] == "978-0-262-03384-8"
+        expect(add_page.locator("[data-find-input]")).to_have_value("978-0-262-03384-8")
+
+    def test_removing_a_result_leaves_the_window_where_it_was(self, add_page):
+        FindRoutes(add_page, "three")
+        add_page.set_viewport_size({"width": 1400, "height": 500})
+        find(add_page, "10.1000/alpha\n10.1000/beta\n10.1000/gamma")
+        expect(add_page.locator(f"{RESULT}[data-status=found]")).to_have_count(3)
+        add_page.evaluate("window.scrollTo(0, 300)")
+        before = add_page.evaluate("window.scrollY")
+        assert before > 0
+        add_page.locator("[data-find-remove]").nth(1).click()
+        expect(add_page.locator(RESULT)).to_have_count(2)
+        assert add_page.evaluate("window.scrollY") == before
+
+    def test_adding_a_result_in_place_leaves_no_message_for_the_next_page(
+        self, add_page, live_server
+    ):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-quick-add]")
+        expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(1)
+        assert Item.objects.count() == 1
+        add_page.goto(f"{live_server.url}{Item.objects.get().get_absolute_url()}")
+        expect(add_page.locator("#mvp-messages .alert")).to_have_count(0)
+
+    def test_a_failed_lookup_says_why_and_can_be_removed(self, add_page):
+        FindRoutes(add_page, "missing")
+        find(add_page, "10.1000/missing")
+        expect(add_page.locator("[data-find-failure]")).to_have_text(
+            FIND_ANSWERS["lookups"]["10.1000/missing"]["results"][0]["message"]
+        )
+        add_page.click("[data-find-remove]")
+        expect(add_page.locator(RESULT)).to_have_count(0)
+
+    def test_a_refused_add_opens_the_editor_with_the_error_at_its_field(self, add_page):
+        FindRoutes(add_page, "long")
+        find(add_page, "10.1000/long")
+        add_page.click("[data-find-quick-add]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        add_page.wait_for_selector("#field-volume", state="visible")
+        expect(add_page.locator("#field-volume[aria-invalid=true]")).to_have_count(1)
+        assert browser_state(add_page)["fields"]["title"] == "Long volume"
+        assert Item.objects.count() == 0
+
+    def test_check_and_edit_first_opens_the_editor_filled_in(self, add_page):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-review]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        assert browser_state(add_page)["fields"]["title"] == "Alpha waves"
+        expect(add_page.locator("[data-editor-source]")).to_be_visible()
+
+    def test_the_note_over_the_form_sets_the_source_in_strong_type(self, add_page):
+        FindRoutes(add_page, "alpha")
+        find(add_page, "10.1000/alpha")
+        add_page.click("[data-find-review]")
+        add_page.wait_for_selector("[data-editor-form]", state="visible")
+        source = add_page.locator("[data-editor-source] strong")
+        expect(source).to_have_text("Crossref")
+        assert (
+            add_page.locator("[data-editor-source]")
+            .inner_text()
+            .endswith("Check it over, then save.")
+        )
+
+
+REFILL_ANSWERS = json.loads(
+    (Path(__file__).parents[1] / "data/lookup/refill_answers.json").read_text()
+)
+REFILL_BUTTON = "[data-editor-refill]"
+REFILL_DIALOG = "[data-editor-refill-dialog]"
+REFILL_ROW = "[data-editor-refill-row]"
+REFILL_APPLY = "[data-editor-refill-apply]"
+
+
+class RefillRoute:
+    """Answers the refill route from a recorded answer and notes every post made.
+
+    Attributes:
+        asked: The state each refill request carried, in order.
+        saved: The address of each post to the add or edit page.
+    """
+
+    def __init__(self, page, answer, saving):
+        self.asked = []
+        self.saved = []
+        self.saving = saving
+        self.answer = REFILL_ANSWERS[answer]
+        page.route(f"**{reverse('literature:item-lookup-refill')}", self.respond)
+        page.on("request", self.note_save)
+
+    def respond(self, route):
+        self.asked.append(route.request.post_data_json["state"])
+        route.fulfill(json=self.answer)
+
+    def note_save(self, request):
+        if request.method == "POST" and request.url.endswith(self.saving):
+            self.saved.append(request.url)
+
+
+@pytest.fixture
+def refill_item():
+    """Return a saved book with a DOI, an author and an editor."""
+    item = ItemFactory(type=ItemType.BOOK, title="Old title", volume="")
+    ItemIdentifierFactory(item=item, type="DOI", value="10.1234/test")
+    ItemNameFactory(
+        item=item,
+        role=NameRole.AUTHOR,
+        name=NameFactory(family="Doe", given="Jane"),
+    )
+    ItemNameFactory(
+        item=item,
+        role=NameRole.EDITOR,
+        name=NameFactory(family="Roe", given="Rick"),
+    )
+    return item
+
+
+def refill(page, answer, item):
+    """Route the refill answer for *item*'s page and press the button."""
+    saving = (reverse(ADD), reverse("literature:item-update", args=[item.pk]))
+    route = RefillRoute(page, answer, saving)
+    page.click(REFILL_BUTTON)
+    return route
+
+
+@in_browser
+class TestBrowserRefill:
+    @pytest.fixture
+    def edit_page(self, signed_in, live_server, refill_item):
+        open_editor(signed_in, live_server, refill_item)
+        return signed_in
+
+    def test_the_button_shows_and_hides_as_the_doi_becomes_valid_and_invalid(
+        self, edit_page, refill_item
+    ):
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_visible()
+        edit_page.fill('[data-editor-identifiers] input[type="text"]', "not a doi")
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_hidden()
+        edit_page.fill('[data-editor-identifiers] input[type="text"]', "10.5555/ok")
+        expect(edit_page.locator(REFILL_BUTTON)).to_be_visible()
+
+    def test_the_button_is_not_offered_while_the_form_holds_no_doi(
+        self, signed_in, live_server
+    ):
+        open_editor(signed_in, live_server, ItemFactory(title="No DOI"))
+        expect(signed_in.locator(REFILL_BUTTON)).to_be_hidden()
+
+    def test_the_button_is_not_offered_for_an_identifier_that_is_not_a_doi(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(title="ISSN only")
+        ItemIdentifierFactory(item=item, type="ISSN", value="0028-0836")
+        open_editor(signed_in, live_server, item)
+        expect(signed_in.locator(REFILL_BUTTON)).to_be_hidden()
+
+    def test_the_form_is_sent_as_it_stands_to_the_refill_route(
+        self, edit_page, refill_item
+    ):
+        edit_page.fill("#field-title", "Typed here")
+        route = refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        assert route.asked[0]["fields"]["title"] == "Typed here"
+
+    def test_rows_come_ticked_as_the_server_gave_them(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        ticked = edit_page.locator(f"{REFILL_ROW} input[type=checkbox]:checked")
+        expect(ticked).to_have_count(3)
+        expect(edit_page.locator(REFILL_APPLY)).to_be_enabled()
+
+    def test_applying_fills_the_ticked_rows_only_and_posts_nothing(
+        self, edit_page, refill_item
+    ):
+        route = refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        edit_page.click(REFILL_APPLY)
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+        state = browser_state(edit_page)
+        assert state["fields"]["volume"] == "12"
+        assert state["dates"]["issued"]["begin"] == "2020-05"
+        assert [(i["type"], i["value"]) for i in state["identifiers"]] == [
+            ("DOI", "10.1234/test"),
+            ("ISSN", "0028-0836"),
+        ]
+        assert (state["type"], state["fields"]["title"]) == ("book", "Old title")
+        assert families(edit_page) == ["Doe", "Roe"]
+        assert route.saved == []
+        assert edit_page.evaluate(
+            "Alpine.$data(document.querySelector('[data-literature-editor]')).dirty"
+        )
+
+    def test_applying_a_role_replaces_that_roles_rows_and_keeps_the_others(
+        self, edit_page, refill_item
+    ):
+        route = refill(edit_page, "differences", refill_item)
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(5).check()
+        edit_page.click(REFILL_APPLY)
+        assert families(edit_page) == ["Smith", "Lee", "Roe"]
+        rows = browser_state(edit_page)["contributors"]
+        assert [row["id"] for row in rows[:2]] == [None, None]
+        assert route.saved == []
+
+    def test_a_held_identifier_is_replaced_and_a_stored_id_is_not_kept(
+        self, edit_page, refill_item
+    ):
+        refill(edit_page, "replaces", refill_item)
+        edit_page.click(REFILL_APPLY)
+        state = browser_state(edit_page)
+        assert [(i["type"], i["value"]) for i in state["identifiers"]] == [
+            ("DOI", "10.1234/other")
+        ]
+        assert [row["id"] for row in state["contributors"][:1]] == [None]
+
+    def test_a_ticked_conflict_replaces_the_forms_value(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(0).check()
+        edit_page.locator(f"{REFILL_ROW} input[type=checkbox]").nth(1).check()
+        edit_page.click(REFILL_APPLY)
+        state = browser_state(edit_page)
+        assert (state["type"], state["fields"]["title"]) == (
+            "article-journal",
+            "New title",
+        )
+
+    def test_everything_matching_shows_no_apply(self, edit_page, refill_item):
+        refill(edit_page, "matches", refill_item)
+        expect(edit_page.locator("[data-editor-refill-matches]")).to_be_visible()
+        expect(edit_page.locator(REFILL_APPLY)).to_be_hidden()
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(0)
+
+    def test_a_failure_says_why_and_leaves_the_form_unchanged(
+        self, edit_page, refill_item
+    ):
+        before = browser_state(edit_page)
+        refill(edit_page, "failure", refill_item)
+        expect(edit_page.locator("[data-editor-refill-message]")).to_have_text(
+            REFILL_ANSWERS["failure"]["message"]
+        )
+        expect(edit_page.locator(REFILL_APPLY)).to_be_hidden()
+        assert browser_state(edit_page) == before
+
+    def test_escape_closes_the_dialog(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_DIALOG)).to_have_attribute("open", "")
+        edit_page.keyboard.press("Escape")
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+
+    def test_the_dialog_is_named_after_the_check(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(
+            edit_page.get_by_role("dialog", name="Check against the DOI")
+        ).to_be_visible()
+
+    def test_the_rows_are_one_list_without_group_headings(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        expect(edit_page.locator(f"{REFILL_DIALOG} h4")).to_have_count(0)
+        expect(edit_page.locator(f"{REFILL_DIALOG} ul")).to_have_count(1)
+
+    @pytest.mark.parametrize("size", [(390, 844), (1280, 800)])
+    def test_close_and_apply_stay_outside_the_list_that_scrolls(
+        self, edit_page, refill_item, size
+    ):
+        edit_page.set_viewport_size({"width": size[0], "height": size[1]})
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        outside = edit_page.evaluate(
+            """() => {
+                const list = document.querySelector('[data-editor-refill-rows]');
+                const buttons = document.querySelectorAll(
+                    '[data-editor-refill-dialog] .modal-action button');
+                return buttons.length === 2 &&
+                    [...buttons].every(button => !list.contains(button));
+            }"""
+        )
+        assert outside
+
+    def test_opening_and_closing_leave_the_window_where_it_was(
+        self, edit_page, refill_item
+    ):
+        edit_page.set_viewport_size({"width": 1280, "height": 500})
+        edit_page.evaluate("window.scrollTo(0, 120)")
+        before = edit_page.evaluate("window.scrollY")
+        assert before > 0
+        RefillRoute(edit_page, "differences", ())
+        edit_page.evaluate(
+            """() => {
+                const button = document.querySelector('[data-editor-refill]');
+                button.focus({ preventScroll: true });
+                button.click();
+            }"""
+        )
+        expect(edit_page.locator(REFILL_ROW)).to_have_count(6)
+        assert edit_page.evaluate("window.scrollY") == before
+        edit_page.keyboard.press("Escape")
+        expect(edit_page.locator(REFILL_DIALOG)).not_to_have_attribute("open", "")
+        assert edit_page.evaluate("window.scrollY") == before
+        assert edit_page.evaluate(
+            "document.activeElement.matches('[data-editor-refill]')"
+        )
+
+    @pytest.mark.parametrize(
+        ("answer", "line"),
+        [
+            ("differences", "3 changes applied. Save to keep them."),
+        ],
+    )
+    def test_the_line_after_applying_has_the_count(
+        self, edit_page, refill_item, answer, line
+    ):
+        refill(edit_page, answer, refill_item)
+        edit_page.click(REFILL_APPLY)
+        expect(edit_page.get_by_text(line)).to_be_visible()
+
+    def test_focus_moves_into_the_dialog(self, edit_page, refill_item):
+        refill(edit_page, "differences", refill_item)
+        expect(edit_page.locator(REFILL_DIALOG)).to_have_attribute("open", "")
+        assert edit_page.evaluate(
+            "document.activeElement.closest('[data-editor-refill-dialog]') !== null"
+        )

@@ -124,3 +124,11 @@ def scalar_field_names():
         for field in Item._meta.get_fields()
         if hasattr(field, "attname") and not field.primary_key
     }
+
+
+# The registry fixtures the lookup tests use, shared with the view tests.
+from tests.test_ui.test_lookup.conftest import (  # noqa: E402, F401
+    recorded,
+    recorded_text,
+    registry,
+)

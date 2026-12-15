@@ -1,0 +1,5 @@
+{% load i18n %}
+{# @description The button on the edit page that checks the stored reference against its DOI. It appears only while the form holds a valid DOI and opens c-literature.refill-dialog. Draw it in the aside of the identifiers section, inside the Alpine component `literatureEditor`, which holds `refillDoi` and `refillFromDoi()`. #}
+<button type="button" class="btn btn-sm btn-soft btn-primary" x-show="refillDoi" x-cloak x-on:click="refillFromDoi()" data-editor-refill>
+  <c-icon name="refresh" aria-hidden="true" /> {% translate "Check against the DOI" %}
+</button>

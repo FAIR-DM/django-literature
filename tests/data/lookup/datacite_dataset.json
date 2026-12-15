@@ -1,0 +1,13 @@
+{
+  "DOI": "10.1594/pangaea.807217",
+  "type": "dataset",
+  "title": "Component parts of the World Heat Flow Data Collection",
+  "publisher": "PANGAEA - Data Publisher for Earth & Environmental Science",
+  "author": [{"family": "MacDonald", "given": "D"}],
+  "issued": {"date-parts": [[2009]]},
+  "URL": "https://doi.org/10.1594/pangaea.807217",
+  "version": "1",
+  "abstract": "A collection &lt;of&gt; heat flow data.",
+  "id": "10.1594/pangaea.807217",
+  "unknown-registry-key": {"anything": [1, 2, 3]}
+}

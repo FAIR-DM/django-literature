@@ -228,6 +228,22 @@ yet: the body is `{"style": ..., "csl": {...}}`. It saves nothing, and a style o
 a `csl` that is not an object answers 400. `ItemCitationView` and `ItemCitationDraftView` share
 `CitationAnswerView.answer()`, which builds the answer, so the two cannot drift apart.
 
+`LookupSplitView` answers `POST lookup/split/`, route name `literature:item-lookup-split`, and
+`LookupView` answers `POST lookup/`, route name `literature:item-lookup`. Both read the JSON body
+`{"text": "..."}` through `LookupTextView`, answer 400 for a body that is not that, and need the add
+permission. The first splits a paste into the lines to look up, fetching nothing, and answers
+`{"items": [{"text", "kind", "label", "typed"}]}`, with an empty `kind` for a line that is nothing to
+look up. `text` is what the line was read as and `typed` the line as it was written.
+The second looks one item up and answers `{"results": [...]}`, one result for each record the item
+gave. A record found is `{"ok": true, "source", "type", "type_label", "citation_html",
+"citation_text", "drawn", "state", "duplicates": [{"title", "url", "year"}]}`: `state` is what the editor
+holds for the record, the citation is drawn in the user's stored style, and `duplicates` are the
+stored references that match on DOI, ISBN, PubMed id or title, each with the year it was issued
+(`null` when it has none). An identifier the catalogue refuses
+stays in `state["identifiers"]` as a row, so adding the result reports it against its field. A line
+that found nothing, or a record that cannot be read, is `{"ok": false, "reason", "message"}`. Every
+string is text, except `citation_html`, which is escaped markup. Nothing is stored.
+
 `ItemNameSuggestionsView` answers `GET names/?q=<text>`, route name
 `literature:item-name-suggestions`, with `{"names": [...]}`: up to `ItemNameSuggestionsView.LIMIT`
 spellings, "Family, Given" or an organisation's name, of the stored names whose family name or name
@@ -309,6 +325,7 @@ Every view that changes the catalogue uses Django's `PermissionRequiredMixin`, w
 | `ItemCreateView`, and the four import views | `ADD_PERMISSION` | `literature.add_item` |
 | `ItemUpdateView` | `CHANGE_PERMISSION` | `literature.change_item` |
 | `ItemCitationDraftView`, `ItemNameSuggestionsView` | `ADD_PERMISSION` or `CHANGE_PERMISSION` | `literature.add_item` or `literature.change_item` |
+| `LookupSplitView`, `LookupView` | `ADD_PERMISSION` | `literature.add_item` |
 | `ItemDeleteView` | `DELETE_PERMISSION` | `literature.delete_item` |
 
 The list, detail and contributor views check nothing. Their Add, Import, Edit and Delete
@@ -505,3 +522,176 @@ and the ordering it sorts by.
 outcome as a badge, its reason where it has one and, in a preview, the tick that leaves a flagged
 entry out. It takes `rows`, the report's `ImportReport.rows`, and `preview`. The preview page around
 it supplies the Alpine state `show` (which outcome is listed) and `skips` (the positions ticked).
+
+## `literature.ui.lookup.config`
+
+Three functions read the lookup settings on every call, so a changed setting takes effect at once.
+Each raises `ImproperlyConfigured` naming the key for a wrong value. They are not a public
+interface: set the keys, described on the [settings page](../settings.md), and leave the functions
+to the package.
+
+- `contact()` — `LITERATURE["LOOKUP_CONTACT"]`, a string, empty when unset. A value that is not
+  a string, or that `header_safe(value)` refuses (a character outside Latin-1 or a control
+  character), raises `ImproperlyConfigured`.
+- `limit()` — `LITERATURE["LOOKUP_LIMIT"]`, an integer above zero, 60 when unset.
+- `period()` — `LITERATURE["LOOKUP_LIMIT_PERIOD"]`, an integer above zero in seconds, 3600 when
+  unset.
+- `positive_integer(key, default)` — the check `limit()` and `period()` share.
+
+## `literature.ui.lookup.fetch`
+
+The one request a lookup makes to a page an editor names. It is not a public interface and it uses
+the standard library only. `fetch(url, accept, max_bytes)` returns a `Fetched` with the `body`, the
+`content_type` and the `final_url`, or raises `FetchFailed`.
+
+- Only `http` and `https`, and only ports 80 and 443. At most five redirects are followed, each
+  one checked like the first request.
+- The host is resolved once per request. Every address it answers with must be public: an address
+  that is private, loopback, link-local, shared, unspecified or multicast refuses the host, as does
+  an IPv6 address that embeds one (`::ffff:`, `::ffff:0:`, `64:ff9b::` and `::`-prefixed forms are judged as the
+  IPv4 address inside), and as does a site-local address (`fec0::/10`). One refused address among several refuses the host, and nothing is
+  connected.
+- The connection goes to the checked address, never to the name a second time. The `Host` header
+  and the TLS server name stay the host's.
+- Each connect and read waits at most 10 seconds and the whole call at most 20, however slowly
+  the server sends: a timer shuts the connection's socket down when the 20 seconds are up, so a
+  status line, a header or a body sent a byte at a time stops there with `timed_out`. A body larger than
+  `max_bytes` (1 MiB unless the caller gives less) is refused.
+- `FetchFailed.cause` is one of `could_not_reach`, `could_not_open`, `timed_out`, `too_large`,
+  `too_many_redirects`, `not_found` (a 404 or 410), `not_answered` (any other status) and
+  `non_public`. `FetchFailed.reason` is the sentence from `reasons` the cause is shown as.
+- The user agent is `django-literature/<version> (reference lookup; <contact>)`, the contact being
+  `LOOKUP_CONTACT` and left out, with its separator, when unset.
+
+The names in the module, in the order a request uses them:
+
+- `resolve(host, port)` and `open_socket(address, timeout)` — the two calls that reach outside the
+  process: the resolver and the socket factory. Tests replace these and the clock, `monotonic`.
+- `check_host(host, port)` — resolves a host once and returns its addresses, or raises. It tests each
+  with `is_public(address)`.
+- `CheckedHTTPConnection` and `CheckedHTTPSConnection` — connection classes that connect to the
+  checked addresses through `connect_checked(port, addresses, deadline)`, and open TLS for the
+  host's name. `remaining(deadline)` raises `FetchFailed` once the deadline has passed.
+- `hop(url, accept, max_bytes, deadline)` — one request without a redirect, reading the body with
+  `read_body(response, max_bytes, deadline)`; `user_agent()` gives the header.
+- `answer_from(connection, url, accept, max_bytes, deadline)` sends the request on a connected
+  connection and reads the answer; `cut_connection(connection, expired)` returns the action that
+  sets `expired` and shuts the connection's socket down.
+- `start_timer(delay, action)` — runs `action` once after `delay` seconds on its own thread and
+  returns the timer. `hop` uses it to shut the connection down at the deadline, and cancels it when
+  the request ends. Tests replace it with a timer the fake clock runs.
+
+## `literature.ui.lookup.recognise`, `reasons` and `clean`
+
+Three modules prepare a lookup by identifier. They are not a public interface: the find box and its
+views call them.
+
+`recognise(line)` says what one line is: a `Recognised` with a `kind`, a `value` and a `label`. The
+kinds are `doi`, `arxiv`, `isbn`, `pubmed` and `url`, and the kind is empty for a line that is none
+of them. A `doi.org` address is a DOI, an `arxiv.org` address an arXiv id, and a `www.` address is
+read as `https://`. An ISBN whose check digit fails and a bare number under five digits are not
+recognised. The helpers `doi`, `arxiv`, `isbn`, `pubmed` and `url` each read one kind, and
+`is_valid` runs a validator and says whether it accepted the value.
+
+`split_paste(text)` turns a paste into the items to look up. A paste that starts with `@` or
+`TY  -` is one `entry` item (`is_entry` decides); otherwise each non-blank line is an item, in
+order, and a line repeating an earlier kind and value is left out. Each item also holds `typed`,
+the line as it was written. `entry_label(text)` names the format of an entry paste, `BibTeX entry`
+or `RIS entry`.
+
+`reasons` holds the fixed reasons a line finds nothing. Each `Reason` has a stable `code` and a
+translatable `message`; `Reason.sentence()` returns it as text. `LIMIT_REACHED` carries a `{when}`
+blank: `LIMIT_REACHED.sentence(when="in 12 minutes")`. `REASONS` maps each code to its reason.
+
+`clean_csl(record, source)` makes a registry's record ready to store. It keeps the variables the
+catalogue stores (`stored_keys()`), so counts, licences, funders, reference lists and links are left
+out. For a `"crossref"` record it maps Crossref's types to CSL types (`csl_type`): `journal-article`
+becomes `article-journal`, `book-chapter` becomes `chapter`, `proceedings-article` becomes
+`paper-conference` and `posted-content` becomes `article`. A type the catalogue does not hold
+becomes `document`. `plain_text` reduces markup in the title, abstract and container title to
+text, and `first_entry` reduces a list-valued ISSN, ISBN, title or container title to its first
+entry, and `literal_name` keeps an organisation a registry gives as `{"name": …}` as a literal name.
+`plain_text` also leaves out a JATS section title such as `SUMMARY`, and `repeats_doi_link(url, doi)`
+says whether a `URL` is only the `doi.org` or `dx.doi.org` address of the record's own DOI; `clean_csl`
+drops such a `URL`. A record with unknown keys or no title does not raise.
+
+## `literature.ui.lookup.sources`
+
+One function per kind of line, each returning a cleaned CSL record. The module is not a public
+interface. Every request goes through `fetch.fetch`, and every answer is treated as untrusted data.
+A function raises `fetch.FetchFailed` when a service does not answer or does not know the record,
+and `LookupFailed` (with a `reason` from `reasons`) when the answer itself holds nothing to cite.
+
+- `doi(value)` — asks `https://doi.org/<doi>` for CSL JSON, the DOI quoted in the path. The record
+  always holds the DOI. An answer that is not a record, or has no title, is `NO_DATA`.
+- `arxiv(value)` — asks for the DOI arXiv registers, `10.48550/arXiv.<id>`, and sets the arXiv
+  abstract address as the `URL`.
+- `isbn(value)` — asks Open Library for the book and returns a `book` with the title, authors,
+  publisher, year, ISBN, page count and address it holds. A sparse answer gives a sparser book.
+- `pubmed(value)` — asks NCBI's summary service. When the summary lists a DOI, the DOI registry
+  answers and the record keeps the PubMed id; when that registry has no record, or none with a title,
+  the record is built from the summary. A registry that does not answer is never hidden by the summary.
+- `ask_registry(url, accept)` — the request `doi`, `isbn` and `pubmed` make. A failure that would
+  read as an unopened page (a TLS error, a garbled or oversized answer, too many redirects) is
+  reported as a service that did not answer, so only a web address says the page could not be opened.
+- `known_doi(value)`, `read_json(body)`, `split_name(text)`, `year_of(text)` and `summary_record(...)`
+  are the helpers those functions share.
+
+`url(value)` and `entry(text)` read the two kinds that are not an identifier.
+
+- `url(value)` fetches the page, which must be HTML, and reads its `citation_*` tags, then its Open
+  Graph tags, then its `<title>`, with `html.parser`. A tag that names a DOI (`citation_doi`,
+  `dc.identifier`, `prism.doi`) hands the lookup to the DOI registry, and the page's own tags are
+  used when that registry has no record. Otherwise the record is a `webpage` (an article, thesis,
+  report or conference paper when the `citation_*` tags say so) with the address and the day it was
+  read as `accessed`. A page with no title is `NO_TITLE`. A page over the cap, one that is not
+  HTML, and one that answers 404, 410 or an error status are `PAGE_UNOPENED`. `PageTags` is the
+  parser. A page's `citation_author` tags give at most `MAX_PAGE_NAMES` (100) authors, the first
+  hundred in page order, so a page cannot make a lookup write thousands of names. A registry's
+  record is not cut: it is stored exactly as it is shown.
+- `entry(text)` reads a paste that starts with `@` through the configured format named `bibtex`, and
+  any other through the one named `ris`, making no outside request. It returns one record per entry;
+  an entry that cannot be read is its `Reason` in that place, and a comment or header block is left
+  out. A format removed from `LITERATURE["BIB_FORMATS"]` is `FORMAT_UNREAD`, and a paste in which
+  nothing can be read is `ENTRY_UNREADABLE`.
+
+## `literature.ui.lookup`, `service`
+
+The package gives two entry points and is not a public interface: `look_up(line, user)` and
+`split_paste(text)`, which is the function in `recognise`.
+
+`look_up` answers one line for a signed-in user with a list of outcomes. A `Found` holds `source`, a
+short phrase naming what was asked (`DOI 10.1093/gji/ggz376`), and `csl`, the cleaned record. A
+`Missed` holds a `reason`, for the limit `retry_after` in seconds, and the `kind` and `value` that
+were asked for; its `sentence()` is the reason as text, naming when to try again and, for a registry
+with no such record, the identifier asked for. A `Found` for an ISBN names Open Library
+(`ISBN 9780262033848, from Open Library`) and one for a pasted entry names its format
+(`BibTeX entry` or `RIS entry`).
+
+- A pasted entry is read locally, one outcome per entry, and is never counted.
+- A line that is not something to look up is `NOT_LOOKUPABLE`, asks nobody and is not counted.
+- Any other line is counted against the user in a fixed window of `LOOKUP_LIMIT_PERIOD` seconds,
+  kept in the cache under `literature-lookup-count:<user pk>:<window>` with `add` and `incr`, so
+  lookups made at once are each counted. Past `LOOKUP_LIMIT` the outcome is `LIMIT_REACHED` and no source is asked. The dummy cache keeps no
+  count, so under it a lookup is never limited.
+- The count comes before the cache, so an answer taken from the cache still counts.
+- An answer is kept for a day under `literature-lookup:<kind>:<digest of the value>`, a DOI lower-cased
+  first, so two users and two spellings of a DOI share it. A record and a registry's "no such record"
+  are kept. A timeout, an unreachable service, a page that could not be opened and an answer with no
+  citation data are not, so the next ask goes out again.
+- `now` is the clock the window reads; `READERS` maps each kind to its function in `sources`.
+- The steps of `look_up`: `over_limit(user)` counts the lookup and returns the seconds until the
+  count restarts when the limit is passed, `answer_key(item)` names the cache key, `ask(item)` answers
+  from the cache or the source, and `read_entry(item)` reads a paste. `Outcome` is `Found | Missed`.
+
+## `literature.ui.refill`
+
+These names are not a public interface; they are listed so every name the package defines has a page.
+
+`differences(form_state, found_state)` compares the form as the editor holds it with the record the
+DOI registry holds and returns one `Row` for each place they differ: the type, a field, a date, an
+identifier type or a role's contributor list. Only a value the registry holds is compared, so no row
+offers to empty a field. A row is ticked when the form's value is empty. `Differences` is the list the
+function builds, and `RefillView` serves it as JSON to the editor's "Check against the DOI" action for
+a user who may change references. It stores nothing. The editor's dialog fills the form with the rows a
+person leaves ticked; see "Put the DOI check on your own page" in the displaying guide.

@@ -40,6 +40,102 @@ reverse("literature:item-create") + "?type=book"
 
 A `type` that is not a reference type is ignored and the tiles are shown.
 
+### Finding a reference by its identifier
+
+The start screen opens with a box above the tiles for anyone who may add a reference. Paste into
+it what you have and press Find, or Enter for a single line:
+
+- a DOI, bare (`10.1038/nature14539`) or as a `doi.org` address;
+- an ISBN, with a correct check digit;
+- a PubMed id, or an arXiv id or `arxiv.org` address;
+- a web address, with or without `https://`;
+- a BibTeX or RIS entry, one or several.
+
+Put one on each line to find several at once. Each line is read from the line itself, so there is
+nothing to choose first ([ADR 0042](../adr/0042-a-pasted-line-is-recognised-from-the-line-itself.md)).
+
+Under the box, four examples (a DOI, an ISBN, an arXiv id and a PubMed id) fill it and find it when
+clicked. The newest line's result is listed first.
+
+Each result is shown as a citation in your chosen style, with a badge for the type and a line
+saying what the line was read as and where the record came from ("DOI 10.1093/gji/ggz376"), so a
+wrong reading is visible before anything is stored. Nothing is stored by finding.
+
+- **Add to catalogue** stores the result as it is, and the result then shows a link to the stored
+  reference. A result the catalogue refuses, for instance an identifier of the wrong shape, opens
+  in the editor with the problem against its field.
+- **Add all** appears when more than one result was found and stores them one after another. It
+  leaves out every result carrying a warning.
+- **Check and edit first** opens the result in the editor, to correct it before saving. Nothing is
+  stored until you save.
+- **Not this one** (the cross at the end of a result) drops it from the list, and so does **Remove**
+  on a line that found nothing.
+
+A result gets a warning when the catalogue already holds a reference with the same DOI, ISBN or
+PubMed id, or with exactly the same title. The warning links to each such reference. The result
+can still be added, as "Add anyway".
+
+A line that finds nothing gives one sentence saying why. The reasons are:
+
+- That doesn't look like a DOI, ISBN, PubMed or arXiv id, a web address, or a BibTeX or RIS entry.
+- No record for the identifier: "No DOI 10.1000/x is registered", "No book with ISBN ... was found",
+  "No PubMed record ... was found" or "No arXiv paper ... was found".
+- The service could not be reached or did not answer. The sentence names the service for a
+  DOI ("The DOI service did not answer"), an ISBN (Open Library), a PubMed id (PubMed), an arXiv
+  id (arXiv) and a web address ("The page did not answer"), each with "Try again in a moment."
+  Any other line reads "The service could not be reached or did not answer."
+- The page could not be opened (a web address only; a failed DOI, ISBN or PubMed lookup says the
+  service did not answer).
+- The page has no title to cite.
+- The address points at a host this site will not contact.
+- The entry could not be read.
+- This site does not read that format.
+- The lookup limit is reached; try again in a stated time.
+- The record has no citation data.
+
+Each person may look up a limited number of lines in a period (60 in an hour unless the project
+sets `LOOKUP_LIMIT` and `LOOKUP_LIMIT_PERIOD`). A pasted BibTeX or RIS entry is read on the server
+and never counted. An answer from a service is kept for a day, so finding the same DOI again, by
+anyone, asks nobody; it still counts against the limit. A web address is fetched only from a
+public address, and only after every address its host names has been checked
+([ADR 0043](../adr/0043-lookups-contact-only-public-addresses-they-have-checked.md)). A page's
+author tags give its first 100 authors and no more; a registry's record keeps all of its
+authors. Like the rest
+of the page, the box needs JavaScript. The settings are on the
+[settings page](../reference/settings.md).
+
+### Checking a reference against its DOI
+
+On a stored reference's edit page, a "Check against the DOI" button appears beside the heading of the "Links and identifiers" section while
+the form holds a valid DOI, and goes again if the DOI is edited into something that is not one. It
+is not on the add page, and it is offered only to someone who may change references
+(`literature.change_item`). To fill in what the registry knows:
+
+1. Press **Check against the DOI**. The dialog asks the registry about the DOI the form holds as it
+   stands, so unsaved changes count, and so does a DOI typed but not yet saved.
+2. Read the list. Every difference between the form and the registry's record has a tick, the
+   form's current value struck through beside the registry's. Differences are found in the reference
+   type, in each field, in each date, in each identifier and in each role's list of contributors.
+3. Tick the ones to take and press **Apply**. The dialog says how many were applied and closes.
+4. Save the form as usual.
+
+A difference where the form is empty starts ticked. A difference where the form holds another value
+starts unticked, so the registry never overwrites what someone wrote unless they choose it.
+
+A value the registry does not hold is never listed, so checking never offers to empty a field.
+Applying puts only the ticked values into the form and marks it unsaved: nothing is stored until
+you save. A contributor list taken for a role replaces that role's rows with the registry's, in the
+registry's order, and leaves the other roles alone.
+
+When the form already holds everything the registry holds, the dialog says everything matches and
+offers no Apply.
+
+A check can fail, and then the dialog says why and the form is left as it was. The reasons are
+those of finding a reference by its DOI: the registry has no record of the DOI, the registry could
+not be reached or did not answer, the record has no citation data or could not be read, or the
+lookup limit is reached. A check is a lookup, so it counts against the same limit as a line found
+on the add page, and the registry's answer is kept for a day in the same way.
+
 ### Fields follow the type
 
 Labels and fields follow the reference's type: a journal article's container is its "Journal", a
@@ -153,6 +249,8 @@ way. The page's own form has no `state` field and does not work without its scri
 or a test that posts a form, the same value in the form field `state` is read too: a problem
 draws the page again with the errors and everything typed, and a save redirects to the reference
 with a message ("Saved." or "Added to the catalogue."), which the reference page shows.
+A JSON post that also carries `"quick": true`, as the find box sends when it adds a result in place,
+queues no message, since the person stays on the add page.
 
 The reference, its contributors, its identifiers and its dates are written in one transaction, so
 anything refused stores nothing. Adding needs the `literature.add_item` permission and editing

@@ -1,6 +1,7 @@
 """Views for the opt-in front end."""
 
 import json
+import logging
 from functools import cached_property
 
 from crispy_forms.layout import Hidden
@@ -43,8 +44,9 @@ from mvp.views import (
 )
 from mvp_tables.views import MVPTableView
 
-from literature.choices import ItemType, NameRole
+from literature.choices import IdentifierType, ItemType, NameRole
 from literature.converters import to_csl_json
+from literature.duplicates import find_matches
 from literature.importers import get_format
 from literature.models import Item, ItemName, Name
 from literature.ui import kinds
@@ -53,7 +55,7 @@ from literature.ui.contributors import (
     name_text,
     spelling_q,
 )
-from literature.ui.editor import EditorConfig, EditorState
+from literature.ui.editor import EditorConfig, EditorState, csl_state
 from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
@@ -67,9 +69,13 @@ from literature.ui.importing import (
     leaving_out,
     read_entries,
 )
+from literature.ui.lookup import look_up, split_paste
+from literature.ui.lookup.reasons import ENTRY_UNREADABLE
+from literature.ui.lookup.service import Found
 from literature.ui.picker import item_label
 from literature.ui.preferences import CitationPreferences
 from literature.ui.reference_page import ReferencePage
+from literature.ui.refill import differences
 from literature.ui.scopes import (
     JOURNAL,
     facet_url,
@@ -77,6 +83,7 @@ from literature.ui.scopes import (
 )
 from literature.ui.staging import StagedUpload
 from literature.ui.tables import ItemTable
+from literature.validators import validate_doi
 
 #: The most references one search answers with.
 SEARCH_LIMIT = 20
@@ -350,7 +357,9 @@ class EditorMixin:
             The response to send: JSON for a post of JSON, a redirect to the saved
             reference for a form post. ``None`` when a form post has problems; the
             page is drawn again with them, and everything typed, in
-            ``posted_state`` and ``posted_errors``.
+            ``posted_state`` and ``posted_errors``. A JSON post that carries
+            ``"quick": true`` is an add made in place from the find box, so no
+            message is left for the next page.
         """
         sends_json = self.request.content_type == "application/json"
         if sends_json:
@@ -358,10 +367,11 @@ class EditorMixin:
                 payload = json.loads(self.request.body or "{}")
             except (ValueError, RecursionError):
                 payload = {}
-            state = EditorState.from_value(
-                payload.get("state") if isinstance(payload, dict) else None
-            )
+            is_dict = isinstance(payload, dict)
+            quick = is_dict and payload.get("quick") is True
+            state = EditorState.from_value(payload.get("state") if is_dict else None)
         else:
+            quick = False
             state = EditorState.from_post(self.request.POST.get("state", ""))
         errors = EditorState.validate(state)
         saved = None
@@ -375,10 +385,11 @@ class EditorMixin:
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
             self.posted_state, self.posted_errors = state, errors
             return None
-        messages.success(
-            self.request,
-            _("Saved.") if item else _("Added to the catalogue."),
-        )
+        if not quick:
+            messages.success(
+                self.request,
+                _("Saved.") if item else _("Added to the catalogue."),
+            )
         if sends_json:
             return JsonResponse(
                 {
@@ -855,6 +866,251 @@ class ItemCitationDraftView(AddOrChangePermissionMixin, CitationAnswerView):
         if style not in dict(STYLES) or not isinstance(csl, dict):
             return HttpResponseBadRequest()
         return self.answer(csl, style)
+
+
+class LookupTextView(PermissionRequiredMixin, View):
+    """A view that reads ``{"text": ...}`` from a JSON post for a user who may add."""
+
+    http_method_names = ["post"]
+    permission_required = ADD_PERMISSION
+
+    def post(self, request):
+        """Read the text the request holds and answer it.
+
+        Args:
+            request: The request; its JSON body is ``{"text": "..."}``.
+
+        Returns:
+            The answer as JSON, or 400 for a body that is not JSON, not an object or
+            with no text.
+        """
+        try:
+            payload = json.loads(request.body or "{}")
+        except (ValueError, RecursionError):
+            return HttpResponseBadRequest()
+        text = payload.get("text") if isinstance(payload, dict) else None
+        if not isinstance(text, str):
+            return HttpResponseBadRequest()
+        return JsonResponse(self.answer(request, text))
+
+    def answer(self, request, text):
+        """Return the JSON-ready answer for *text*.
+
+        Args:
+            request: The request.
+            text: The text posted.
+
+        Returns:
+            The answer as a dict.
+        """
+        raise NotImplementedError
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LookupSplitView(LookupTextView):
+    """Split a paste into the lines to look up, fetching nothing."""
+
+    def answer(self, request, text):
+        """Return each line of the paste with what it was read as.
+
+        Args:
+            request: The request.
+            text: The pasted text.
+
+        Returns:
+            ``{"items": [{"text", "kind", "label", "typed"}]}``; ``kind`` is empty for
+            a line that is nothing to look up, and ``typed`` is the line as written.
+        """
+        return {
+            "items": [
+                {
+                    "text": item.value,
+                    "kind": item.kind,
+                    "label": str(item.label),
+                    "typed": item.typed,
+                }
+                for item in split_paste(text)
+            ]
+        }
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LookupView(LookupTextView):
+    """Look one pasted item up and answer what it found, nothing stored.
+
+    The editor's state is read from a record inside a transaction that is rolled back,
+    so the converter's rows are written and then discarded.
+    """
+
+    def answer(self, request, text):
+        """Return one result per outcome of looking *text* up.
+
+        Args:
+            request: The request.
+            text: One identifier, address or pasted entry.
+
+        Returns:
+            ``{"results": [...]}``: for a record found, its source, type, citation,
+            editor state and the stored references it matches; for a line that found
+            nothing, the reason's code and sentence. Every string is text except
+            ``citation_html``, which is already escaped markup.
+        """
+        style = CitationPreferences.style_for(request.user)
+        results = []
+        for outcome in look_up(text, request.user):
+            result = self.found(outcome, style) if isinstance(outcome, Found) else None
+            if result is None:
+                reason = getattr(outcome, "reason", ENTRY_UNREADABLE)
+                sentence = getattr(outcome, "sentence", reason.sentence)
+                result = {"ok": False, "reason": reason.code, "message": sentence()}
+            results.append(result)
+        return {"results": results}
+
+    def found(self, outcome, style):
+        """Return the result for a record found, or ``None`` when it cannot be read.
+
+        Args:
+            outcome: The ``Found`` outcome.
+            style: The user's citation style.
+
+        Returns:
+            The result, or ``None`` for a record the editor cannot be filled from.
+        """
+        csl = outcome.csl
+        state = self.state_of(csl)
+        if state is None:
+            return None
+        citation = CitationFormatter().format(csl, style, get_language())
+        matches = find_matches([csl]).get(0, [])
+        return {
+            "ok": True,
+            "source": str(outcome.source),
+            "type": state["type"],
+            "type_label": str(dict(ItemType.choices).get(state["type"], "")),
+            "citation_html": citation.html if citation else "",
+            "citation_text": citation.text if citation else "",
+            "drawn": citation is not None,
+            "state": state,
+            "duplicates": [
+                {
+                    "title": item.title or item.citation_key,
+                    "url": item.get_absolute_url(),
+                    "year": item.year,
+                }
+                for item in matches
+            ],
+        }
+
+    @staticmethod
+    def state_of(csl):
+        """Read *csl* into editor state, keeping an identifier the catalogue refuses.
+
+        Args:
+            csl: The record as CSL JSON.
+
+        Returns:
+            The state; when only the identifiers made the record unreadable, the state
+            of the record without them with each one added as a plain row, for the
+            editor to report against its field. ``None`` for a record still refused
+            and for one that fails for any other reason, which the caller shows as a
+            line that could not be read.
+        """
+        try:
+            return csl_state(csl)
+        except ValidationError:
+            held = [kind for kind in IdentifierType.values if csl.get(kind)]
+            if not held:
+                return None
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "A found record could not be read into editor state"
+            )
+            return None
+        try:
+            state = csl_state({k: v for k, v in csl.items() if k not in held})
+        except ValidationError:
+            return None
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "A found record could not be read into editor state"
+            )
+            return None
+        state["identifiers"] = [
+            {"type": kind, "value": str(csl[kind])} for kind in held
+        ]
+        return state
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class RefillView(PermissionRequiredMixin, View):
+    """Check the form as it stands against the record its DOI names, storing nothing."""
+
+    http_method_names = ["post"]
+    permission_required = CHANGE_PERMISSION
+
+    def post(self, request):
+        """Look up the DOI the posted form holds and list how the record differs.
+
+        Args:
+            request: The request; its JSON body is ``{"state": {...}}``, the form
+                as it stands with its unsaved changes.
+
+        Returns:
+            ``{"ok": true, "source", "rows"}`` for a record found, else
+            ``{"ok": false, "message"}``; 400 for a body that is not JSON, not an
+            object or with no state object.
+        """
+        try:
+            payload = json.loads(request.body or "{}")
+        except (ValueError, RecursionError):
+            return HttpResponseBadRequest()
+        posted = payload.get("state") if isinstance(payload, dict) else None
+        if not isinstance(posted, dict):
+            return HttpResponseBadRequest()
+        form_state = EditorState.from_value(posted)
+        doi = self.doi_of(form_state)
+        if not doi:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "message": str(_("The form holds no valid DOI to check against.")),
+                }
+            )
+        (outcome,) = look_up(doi, request.user)[:1]
+        if not isinstance(outcome, Found):
+            return JsonResponse({"ok": False, "message": outcome.sentence()})
+        try:
+            found_state = csl_state(outcome.csl)
+        except ValidationError:
+            return JsonResponse({"ok": False, "message": ENTRY_UNREADABLE.sentence()})
+        return JsonResponse(
+            {
+                "ok": True,
+                "source": str(outcome.source),
+                "rows": differences(form_state, found_state),
+            }
+        )
+
+    @staticmethod
+    def doi_of(state):
+        """Return the first valid DOI the form's identifiers hold.
+
+        Args:
+            state: The form's state.
+
+        Returns:
+            The DOI with the whitespace around it removed, or an empty string.
+        """
+        for row in state["identifiers"]:
+            value = row["value"].strip()
+            if EditorState.identifier_kind(row["type"]) != IdentifierType.DOI:
+                continue
+            try:
+                validate_doi(value)
+            except ValidationError:
+                continue
+            return value
+        return ""
 
 
 class ItemNameSuggestionsView(AddOrChangePermissionMixin, View):

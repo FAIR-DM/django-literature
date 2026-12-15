@@ -1,0 +1,39 @@
+{
+  "indexed": {"date-parts": [[2022, 9, 5]], "timestamp": 1662402519633},
+  "reference-count": 3,
+  "publisher": "Oxford University Press (OUP)",
+  "issue": "2",
+  "license": [{"URL": "https://example.org/licence", "content-version": "vor"}],
+  "funder": [{"name": "A Funding Body", "award": ["X-1"]}],
+  "content-domain": {"domain": [], "crossmark-restriction": false},
+  "short-container-title": ["Geophys J Int"],
+  "abstract": "<jats:title>SUMMARY</jats:title>\n<jats:p>Heat flow in the <jats:italic>upper</jats:italic> crust &amp; mantle.</jats:p>\n<jats:p>A second paragraph.</jats:p>",
+  "DOI": "10.1093/gji/ggz376",
+  "type": "journal-article",
+  "created": {"date-parts": [[2019, 8, 16]]},
+  "page": "1189-1204",
+  "source": "Crossref",
+  "is-referenced-by-count": 14,
+  "title": ["A <i>global</i> heat flow\n   compilation &amp; map"],
+  "prefix": "10.1093",
+  "volume": "219",
+  "author": [
+    {"given": "Ada", "family": "Lovelace", "sequence": "first", "affiliation": []},
+    {"name": "The Heat Flow Consortium", "sequence": "additional", "affiliation": []}
+  ],
+  "member": "286",
+  "reference": [
+    {"key": "ref1", "DOI": "10.1000/one", "unstructured": "One"},
+    {"key": "ref2", "unstructured": "Two"}
+  ],
+  "container-title": ["Geophysical Journal International"],
+  "link": [{"URL": "https://example.org/full.pdf", "content-type": "application/pdf"}],
+  "deposited": {"date-parts": [[2022, 9, 5]]},
+  "score": 1.0,
+  "issued": {"date-parts": [[2019, 11, 1]]},
+  "references-count": 3,
+  "ISSN": ["0956-540X", "1365-246X"],
+  "URL": "http://dx.doi.org/10.1093/gji/ggz376",
+  "relation": {},
+  "subject": ["Geochemistry and Petrology"]
+}

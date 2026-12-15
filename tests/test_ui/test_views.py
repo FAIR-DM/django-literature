@@ -1531,6 +1531,16 @@ class TestItemCreateView:
         ]
         assert 'id="mvp-messages"' in landed.content.decode()
 
+    def test_a_quick_add_leaves_no_message_for_the_next_page(self, client):
+        response = client.post(
+            self.url,
+            data=json.dumps({"state": editor_state(), "quick": True}),
+            content_type="application/json",
+        )
+        assert response.json()["ok"] is True
+        assert Item.objects.count() == 1
+        assert list(get_messages(client.get(self.url).wsgi_request)) == []
+
     def test_either_way_of_posting_leaves_one_success_message(self, client):
         post_state_field(client, self.url, editor_state())
         post_state(client, self.url, editor_state() | {"citation_key": "Second"})
@@ -3867,6 +3877,101 @@ def editor_edit_page(client):
     return client.get(reverse("literature:item-update", args=[item.pk]))
 
 
+class FindBoxPage(HTMLParser):
+    """The elements of the find box and its results, templates included, as
+    ``(tag, attrs, text)``.
+
+    The results are drawn from templates a script clones, so unlike ``BarPage`` this
+    reads inside them.
+    """
+
+    VOID = ("br", "img", "input", "link", "meta", "source")
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.stack = []
+        self.depth = 0
+        self.labels = set()
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "data-find-box" in attrs or "data-find-results" in attrs:
+            self.depth = 1
+        elif self.depth and tag not in self.VOID:
+            self.depth += 1
+        if not self.depth:
+            return
+        if tag == "label" and "for" in attrs:
+            self.labels.add(attrs["for"])
+        element = [tag, attrs, ""]
+        self.elements.append(element)
+        if tag not in self.VOID:
+            self.stack.append(element)
+        if "textContent" in attrs.get("x-effect", ""):
+            self.handle_data("text set by the script")
+
+    def handle_endtag(self, tag):
+        if not self.depth:
+            return
+        self.depth -= 1
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+    def handle_data(self, data):
+        for element in self.stack:
+            element[2] += data
+
+    def find(self, attribute):
+        """Return the elements that carry *attribute*."""
+        return [element for element in self.elements if attribute in element[1]]
+
+    def controls(self):
+        """Return the buttons, links and boxes a person operates."""
+        return [
+            tuple(element)
+            for element in self.elements
+            if element[0] in ("button", "textarea", "input", "a", "select")
+        ]
+
+    def named(self, attrs, text):
+        """Return whether a control has a name: a label, its text or an attribute."""
+        return bool(
+            attrs.get("aria-label") or text.strip() or attrs.get("id") in self.labels
+        )
+
+
+class RefillPage(FindBoxPage):
+    """The refill button and dialog, read the way ``FindBoxPage`` reads the find box.
+
+    Text an ``x-effect`` sets counts as the control's name, and
+    so does the label a box sits inside.
+    """
+
+    ROOTS = ("data-editor-refill", "data-editor-refill-dialog")
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if any(root in attrs for root in self.ROOTS):
+            self.depth = 1
+        elif self.depth and tag not in self.VOID:
+            self.depth += 1
+        if not self.depth:
+            return
+        if tag == "label" and "for" in attrs:
+            self.labels.add(attrs["for"])
+        element = [tag, attrs, ""]
+        self.elements.append(element)
+        if tag not in self.VOID:
+            self.stack.append(element)
+        if "textContent" in attrs.get("x-effect", ""):
+            self.handle_data("text set by the script")
+        if tag == "input" and any(held[0] == "label" for held in self.stack):
+            element[2] = "named by the label around it"
+
+
 class TestEditorPageStartScreen:
     def test_adding_opens_on_the_start_screen_with_a_tile_per_common_type(
         self, editor_add_page
@@ -3880,18 +3985,67 @@ class TestEditorPageStartScreen:
         response = client.get(reverse("literature:item-create") + "?type=book")
         assert page_attribute(response, "data-mode") == "edit"
 
-    def test_the_seam_for_finding_a_reference_is_there_and_empty(self, editor_add_page):
-        assert '<div data-editor-seam="find"></div>' in editor_add_page.content.decode()
+    def test_the_find_box_fills_the_seam_above_the_type_tiles(self, editor_add_page):
+        html = editor_add_page.content.decode()
+        seam = html.index('data-editor-seam="find"')
+        assert seam < html.index("data-find-box") < html.index("data-editor-type-tiles")
+
+    def test_the_results_region_is_a_polite_live_region(self, editor_add_page):
+        page = FindBoxPage(editor_add_page.content.decode())
+        region = page.find("data-find-results")
+        assert len(region) == 1
+        assert region[0][1]["aria-live"] == "polite"
+
+    def test_every_control_in_the_find_box_has_an_accessible_name(
+        self, editor_add_page
+    ):
+        page = FindBoxPage(editor_add_page.content.decode())
+        controls = page.controls()
+        assert controls
+        unnamed = [tag for tag, attrs, text in controls if not page.named(attrs, text)]
+        assert not unnamed
 
     def test_editing_has_no_start_screen(self, editor_edit_page):
         assert "data-editor-start" not in editor_edit_page.content.decode()
 
+    def test_the_refill_button_and_dialog_are_not_on_the_add_page(
+        self, editor_add_page
+    ):
+        html = editor_add_page.content.decode()
+        assert "data-editor-refill" not in html
+
 
 class TestEditorPageEditPage:
-    def test_the_seam_for_checking_a_reference_is_there_and_empty(
+    def test_the_find_box_is_not_on_the_edit_page(self, editor_edit_page):
+        assert "data-find-box" not in editor_edit_page.content.decode()
+
+    def test_the_refill_button_sits_in_the_identifiers_section(self, editor_edit_page):
+        html = editor_edit_page.content.decode()
+        section = html.index('id="sec-find"')
+        button = html.index("data-editor-refill>")
+        assert section < button < html.index("</section>", section)
+        assert button < html.index("data-editor-identifiers", section)
+
+    def test_the_page_header_holds_no_refill_seam(self, editor_edit_page):
+        assert 'data-editor-seam="refill"' not in editor_edit_page.content.decode()
+
+    def test_the_refill_dialog_is_on_the_edit_page(self, editor_edit_page):
+        assert "data-editor-refill-dialog" in editor_edit_page.content.decode()
+
+    def test_the_refill_results_region_is_a_polite_live_region(self, editor_edit_page):
+        page = RefillPage(editor_edit_page.content.decode())
+        region = page.find("data-editor-refill-results")
+        assert len(region) == 1
+        assert region[0][1]["aria-live"] == "polite"
+
+    def test_every_control_in_the_refill_button_and_dialog_has_an_accessible_name(
         self, editor_edit_page
     ):
-        assert 'data-editor-seam="refill"></div>' in editor_edit_page.content.decode()
+        page = RefillPage(editor_edit_page.content.decode())
+        controls = page.controls()
+        assert controls
+        unnamed = [tag for tag, attrs, text in controls if not page.named(attrs, text)]
+        assert not unnamed
 
     def test_the_page_opens_on_the_form(self, editor_edit_page):
         assert page_attribute(editor_edit_page, "data-mode") == "edit"
@@ -3998,3 +4152,580 @@ class TestEditorPageTranslatedSentences:
             re.findall(r'data-string="([^"]+)"', editor_edit_page.content.decode())
         )
         assert not self.asked_for() - on_page
+
+
+LOOKUP_DOI = "10.1093/gji/ggz376"
+LOOKUP_DOI_URL = f"https://doi.org/{LOOKUP_DOI}"
+LOOKUP_ISBN = "9780262033848"
+LOOKUP_ISBN_URL = (
+    "https://openlibrary.org/api/books?bibkeys=ISBN:9780262033848"
+    "&format=json&jscmd=data"
+)
+LOOKUP_PUBMED_URL = (
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+    "?db=pubmed&id=31402780&retmode=json"
+)
+LOOKUP_PAGE = "https://example.org/articles/heat"
+LOOKUP_HTML = "text/html; charset=utf-8"
+LOOKUP_ROUTES = ["literature:item-lookup-split", "literature:item-lookup"]
+BIBTEX_ENTRY = """@article{doe2020,
+  author = {Doe, Jane},
+  title = {Heat Flow Beneath the Ice},
+  journal = {Journal of Testing},
+  year = {2020},
+  doi = {10.1000/doe2020}
+}"""
+RIS_ENTRY = """TY  - JOUR
+AU  - Doe, Jane
+TI  - Heat Flow Beneath the Ice
+PY  - 2020
+JO  - Journal of Testing
+DO  - 10.1000/doe2020
+ER  -
+"""
+
+
+def lookup_post(client, route, body):
+    """Post *body* to a lookup route as the editor's script does."""
+    return client.post(
+        reverse(route), data=json.dumps(body), content_type="application/json"
+    )
+
+
+@pytest.fixture
+def found_record():
+    """Return the CSL record a lookup finds, with one author and a DOI."""
+    return {
+        "type": "article-journal",
+        "title": "Heat Flow Beneath the Ice",
+        "author": [{"family": "Doe", "given": "Jane"}],
+        "issued": {"date-parts": [[2020]]},
+        "container-title": "Journal of Testing",
+        "DOI": "10.1000/doe2020",
+    }
+
+
+@pytest.fixture
+def answer_with(monkeypatch):
+    """Return a function that makes every lookup answer with the given outcomes."""
+    from literature.ui import views
+
+    def answer(*outcomes):
+        monkeypatch.setattr(views, "look_up", lambda line, user: list(outcomes))
+
+    return answer
+
+
+def one_result(client, text="anything"):
+    """Look *text* up and return the single result."""
+    response = lookup_post(client, "literature:item-lookup", {"text": text})
+    assert response.status_code == 200
+    (result,) = response.json()["results"]
+    return result
+
+
+@pytest.mark.django_db
+class TestLookupRoutesRequirePermission:
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_visitor_is_sent_to_sign_in(self, anonymous_client, settings, route):
+        response = lookup_post(anonymous_client, route, {"text": "x"})
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_user_without_add_item_is_refused(self, reader_client, route):
+        assert lookup_post(reader_client, route, {"text": "x"}).status_code == 403
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_user_holding_only_add_item_is_answered(self, route, db):
+        user = UserFactory()
+        user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="literature", codename="add_item"
+            )
+        )
+        user_client = Client()
+        user_client.force_login(user)
+        assert lookup_post(user_client, route, {"text": "x"}).status_code == 200
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_a_post_without_a_csrf_token_is_refused(self, editor, settings, route):
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        assert lookup_post(client, route, {"text": "x"}).status_code == 403
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    def test_only_a_post_is_answered(self, client, route):
+        assert client.get(reverse(route)).status_code == 405
+
+    @pytest.mark.parametrize("route", LOOKUP_ROUTES)
+    @pytest.mark.parametrize("body", ["not json", "[]", "{}", '{"text": 3}'])
+    def test_a_body_that_is_not_a_text_is_a_bad_request(self, client, route, body):
+        response = client.post(
+            reverse(route), data=body, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestLookupSplitView:
+    def test_three_lines_are_three_items_with_their_kinds(self, client):
+        text = f"{LOOKUP_DOI}\n\n9780262033848\nhello there"
+        response = lookup_post(client, "literature:item-lookup-split", {"text": text})
+        items = response.json()["items"]
+        assert [item["kind"] for item in items] == ["doi", "isbn", ""]
+        assert [item["text"] for item in items] == [
+            LOOKUP_DOI,
+            "9780262033848",
+            "hello there",
+        ]
+        assert all(set(item) == {"text", "kind", "label", "typed"} for item in items)
+
+    def test_nothing_is_looked_up(self, client, registry):
+        lookup_post(client, "literature:item-lookup-split", {"text": LOOKUP_DOI})
+        assert registry.calls == []
+
+
+@pytest.mark.django_db
+class TestLookupView:
+    def test_a_found_record_comes_with_its_state_and_citation(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("DOI 10.1000/doe2020", found_record))
+        result = one_result(client)
+        assert result["ok"] is True
+        assert result["source"] == "DOI 10.1000/doe2020"
+        assert result["type"] == "article-journal"
+        assert result["type_label"] == ItemType("article-journal").label
+        assert result["state"]["citation_key"] == "Doe2020"
+        assert result["state"]["fields"]["title"] == "Heat Flow Beneath the Ice"
+        assert result["drawn"] is True
+        assert "Heat Flow Beneath the Ice" in result["citation_text"]
+        assert "Heat Flow Beneath the Ice" in result["citation_html"]
+        assert result["duplicates"] == []
+
+    @pytest.mark.parametrize(
+        ("kind", "csl", "make"),
+        [
+            (
+                "doi",
+                {"DOI": "10.1000/doe2020"},
+                {"type": IdentifierType.DOI, "value": "10.1000/doe2020"},
+            ),
+            (
+                "isbn",
+                {"ISBN": "9780262033848"},
+                {"type": IdentifierType.ISBN, "value": "978-0-262-03384-8"},
+            ),
+            (
+                "pubmed",
+                {"PMID": "31402780"},
+                {"type": IdentifierType.PMID, "value": "31402780"},
+            ),
+            ("title", {}, None),
+        ],
+    )
+    def test_a_stored_reference_matching_one_way_is_linked(
+        self, client, answer_with, found_record, kind, csl, make
+    ):
+        from literature.ui.lookup.service import Found
+
+        record = {
+            key: value for key, value in found_record.items() if key != "DOI"
+        } | csl
+        stored = (
+            ItemIdentifierFactory(item=ItemFactory(title="Stored Title"), **make).item
+            if make
+            else ItemFactory(title=found_record["title"])
+        )
+        answer_with(Found("source", record))
+        assert one_result(client)["duplicates"] == [
+            {
+                "title": stored.title,
+                "url": stored.get_absolute_url(),
+                "year": None,
+            }
+        ]
+
+    def test_a_linked_reference_carries_the_year_it_was_issued(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        stored = ItemIdentifierFactory(
+            item=ItemFactory(title="Stored Title"),
+            type=IdentifierType.DOI,
+            value=found_record["DOI"],
+        ).item
+        ItemDateFactory(item=stored, begin="2015")
+        answer_with(Found("source", found_record))
+        (duplicate,) = one_result(client)["duplicates"]
+        assert duplicate["year"] == 2015
+
+    def test_a_record_whose_author_is_stored_twice_is_still_shown(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        NameFactory(family="Doe", given="Jane")
+        NameFactory(family="Doe", given="Jane")
+        answer_with(Found("source", found_record))
+        result = one_result(client)
+        assert result["ok"] is True
+        assert result["state"]["contributors"][0]["family"] == "Doe"
+
+    def test_a_record_that_cannot_be_read_for_any_reason_is_a_missed_line(
+        self, client, answer_with, found_record, monkeypatch
+    ):
+        from literature.ui import views
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Found
+
+        def refuse(csl):
+            raise RuntimeError("something unforeseen")
+
+        monkeypatch.setattr(views, "csl_state", refuse)
+        answer_with(Found("source", found_record))
+        assert one_result(client) == {
+            "ok": False,
+            "reason": reasons.ENTRY_UNREADABLE.code,
+            "message": reasons.ENTRY_UNREADABLE.sentence(),
+        }
+
+    def test_a_missed_line_carries_its_reason_and_a_sentence(self, client, answer_with):
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Missed
+
+        answer_with(Missed(reasons.NO_RECORD))
+        assert one_result(client) == {
+            "ok": False,
+            "reason": "no_record",
+            "message": reasons.NO_RECORD.sentence(),
+        }
+
+    @pytest.mark.parametrize(
+        ("line", "url", "name"),
+        [
+            (LOOKUP_DOI, LOOKUP_DOI_URL, "DOI"),
+            (LOOKUP_ISBN, LOOKUP_ISBN_URL, "Open Library"),
+        ],
+    )
+    def test_a_registry_that_did_not_answer_is_named_in_the_sentence(
+        self, client, registry, line, url, name
+    ):
+        from literature.ui.lookup import fetch
+
+        registry.fail(url, fetch.COULD_NOT_REACH)
+        response = lookup_post(client, "literature:item-lookup", {"text": line})
+        (result,) = response.json()["results"]
+        assert result["reason"] == "unreachable"
+        assert name in result["message"]
+
+    def test_a_pasted_block_of_three_entries_gives_three_results(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(*(Found(f"Entry {n}", found_record) for n in range(3)))
+        response = lookup_post(client, "literature:item-lookup", {"text": "@x"})
+        assert [r["source"] for r in response.json()["results"]] == [
+            "Entry 0",
+            "Entry 1",
+            "Entry 2",
+        ]
+
+    def test_the_stored_style_of_the_user_draws_the_citation(
+        self, client, editor, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record))
+        apa = one_result(client)["citation_text"]
+        editor.preferences.change("citation", style="ieee")
+        editor.preferences.save()
+        assert one_result(client)["citation_text"] != apa
+
+    def test_a_record_no_style_draws_has_no_citation(
+        self, client, answer_with, found_record, monkeypatch
+    ):
+        from literature.ui.lookup.service import Found
+
+        monkeypatch.setattr(CitationFormatter, "format", lambda *args: None)
+        answer_with(Found("source", found_record))
+        result = one_result(client)
+        assert result["drawn"] is False
+        assert result["citation_html"] == result["citation_text"] == ""
+
+    def test_markup_in_a_title_comes_out_as_text(self, client, registry, recorded):
+        record = recorded("crossref_article") | {"title": ["<script>x</script>"]}
+        registry.answer(LOOKUP_DOI_URL, record)
+        result = one_result(client, LOOKUP_DOI)
+        assert result["state"]["fields"]["title"] == "x"
+        assert "<script" not in json.dumps({**result, "citation_html": ""})
+
+    def test_an_unknown_type_is_a_missed_result(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup import reasons
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship"}))
+        result = one_result(client)
+        assert result["ok"] is False
+        assert result["reason"] == reasons.ENTRY_UNREADABLE.code
+
+    def test_a_refused_identifier_is_shown_as_a_row_and_reported_on_adding(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        record = found_record | {"ISBN": "9780262033849", "ISSN": ["0956-540X"]}
+        answer_with(Found("source", record))
+        result = one_result(client)
+        assert result["ok"] is True
+        rows = {row["type"]: row["value"] for row in result["state"]["identifiers"]}
+        assert rows["ISBN"] == "9780262033849"
+        assert rows["DOI"] == "10.1000/doe2020"
+        response = post_state(
+            client, reverse("literature:item-create"), result["state"]
+        )
+        assert response.status_code == 400
+        errors = response.json()["errors"]
+        assert any(
+            path.endswith(".value") and path.startswith("identifiers.")
+            for path in errors
+        )
+        assert not Item.objects.exists()
+
+    def test_a_record_refused_for_more_than_its_identifiers_is_a_missed_result(
+        self, client, answer_with, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship", "ISBN": "1"}))
+        assert one_result(client)["ok"] is False
+
+
+@pytest.mark.django_db
+class TestLookupResultsCanBeAdded:
+    """Every kind of answer, posted back as the page does, stores the reference."""
+
+    @pytest.fixture
+    def answers(self, registry, recorded, recorded_text):
+        registry.answer(LOOKUP_DOI_URL, recorded("crossref_article"))
+        registry.answer(
+            "https://doi.org/10.48550/arXiv.2101.00001",
+            recorded("datacite_dataset") | {"DOI": "10.48550/arxiv.2101.00001"},
+        )
+        registry.answer(LOOKUP_ISBN_URL, recorded("openlibrary_book"))
+        registry.answer(LOOKUP_PUBMED_URL, recorded("pubmed_with_doi"))
+        registry.answer(LOOKUP_PAGE, recorded_text("page_citation.html"), LOOKUP_HTML)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            LOOKUP_DOI,
+            "arXiv:2101.00001",
+            LOOKUP_ISBN,
+            "PMID 31402780",
+            LOOKUP_PAGE,
+            BIBTEX_ENTRY,
+            RIS_ENTRY,
+        ],
+        ids=["doi", "arxiv", "isbn", "pubmed", "page", "bibtex", "ris"],
+    )
+    def test_the_stored_reference_has_what_the_result_showed(
+        self, client, answers, text
+    ):
+        result = one_result(client, text)
+        assert result["ok"] is True
+        response = post_state(
+            client, reverse("literature:item-create"), result["state"]
+        )
+        assert response.status_code == 200, response.json()
+        assert response.json()["ok"] is True
+        stored = to_csl_json(Item.objects.get(pk=response.json()["pk"]))
+        state = result["state"]
+        assert stored["title"] == state["fields"]["title"]
+        assert stored["type"] == state["type"]
+        shown = {row["type"]: row["value"] for row in state["identifiers"]}
+        for kind in ("DOI", "ISBN"):
+            if kind in shown:
+                assert (
+                    stored[kind].replace("-", "")
+                    == shown[kind].replace("-", "").lower()
+                    or stored[kind] == shown[kind]
+                )
+        first = next(row for row in state["contributors"] if row["role"] == "author")
+        assert stored["author"][0]["family"] == first["family"]
+
+
+REFILL_ROUTE = "literature:item-lookup-refill"
+
+
+def refill_post(client, state):
+    """Post *state* to the check against the DOI as the editor's script does."""
+    return client.post(
+        reverse(REFILL_ROUTE),
+        data=json.dumps({"state": state}),
+        content_type="application/json",
+    )
+
+
+@pytest.fixture
+def form_with_doi():
+    """Return a function that makes the state of a form holding a DOI."""
+
+    def make(doi=LOOKUP_DOI, **fields):
+        state = EditorState.empty("article-journal")
+        state["fields"].update(fields)
+        state["identifiers"] = [{"type": "DOI", "value": doi}] if doi else []
+        return state
+
+    return make
+
+
+@pytest.fixture
+def crossref(registry, recorded):
+    """Make the registry answer the recorded article for the lookup DOI."""
+    registry.answer(LOOKUP_DOI_URL, recorded("crossref_article"))
+    return registry
+
+
+@pytest.fixture(autouse=False)
+def fresh_lookup_cache():
+    """Start with no lookup counted or kept."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("fresh_lookup_cache")
+class TestRefillView:
+    def test_a_visitor_is_sent_to_sign_in(
+        self, anonymous_client, settings, form_with_doi
+    ):
+        response = refill_post(anonymous_client, form_with_doi())
+        assert response.status_code == 302
+        assert response.url.startswith(settings.LOGIN_URL)
+
+    def test_a_user_holding_only_add_item_is_refused(self, form_with_doi):
+        assert refill_post(user_holding("add_item"), form_with_doi()).status_code == 403
+
+    def test_a_user_holding_only_change_item_is_answered(self, crossref, form_with_doi):
+        response = refill_post(user_holding("change_item"), form_with_doi())
+        assert response.status_code == 200
+        assert response.json()["ok"] is True
+
+    def test_a_post_without_a_csrf_token_is_refused(
+        self, editor, settings, form_with_doi
+    ):
+        settings.MIDDLEWARE = [
+            name for name in settings.MIDDLEWARE if "CsrfViewMiddleware" not in name
+        ]
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        assert refill_post(client, form_with_doi()).status_code == 403
+
+    def test_only_a_post_is_answered(self, client):
+        assert client.get(reverse(REFILL_ROUTE)).status_code == 405
+
+    @pytest.mark.parametrize(
+        "body", ["not json", "[]", "{}", '{"state": 3}', '{"state": "x"}']
+    )
+    def test_a_body_that_holds_no_state_is_a_bad_request(self, client, body):
+        response = client.post(
+            reverse(REFILL_ROUTE), data=body, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize("doi", ["", "not a doi"])
+    def test_a_form_with_no_valid_doi_gets_a_sentence_and_no_lookup(
+        self, client, registry, form_with_doi, doi
+    ):
+        response = refill_post(client, form_with_doi(doi))
+        assert response.status_code == 200
+        answer = response.json()
+        assert answer["ok"] is False
+        assert answer["message"]
+        assert registry.calls == []
+
+    def test_the_doi_typed_in_the_unsaved_form_is_the_one_looked_up(
+        self, client, crossref, form_with_doi
+    ):
+        stored = ItemFactory()
+        ItemIdentifierFactory(item=stored, type=IdentifierType.DOI, value="10.1000/old")
+        refill_post(client, form_with_doi(f" {LOOKUP_DOI} "))
+        assert crossref.urls == [LOOKUP_DOI_URL]
+
+    def test_the_rows_set_the_form_beside_the_record(
+        self, client, crossref, form_with_doi
+    ):
+        answer = refill_post(client, form_with_doi(title="Heat")).json()
+        assert answer["ok"] is True
+        assert answer["source"]
+        rows = {row["name"]: row for row in answer["rows"]}
+        assert rows["title"]["current"] == "Heat"
+        assert rows["title"]["found"].startswith("A global heat flow")
+        assert rows["title"]["ticked"] is False
+        assert rows["issued"]["ticked"] is True
+        assert rows["author"]["kind"] == "contributors"
+
+    def test_a_record_the_form_already_matches_gives_no_rows(
+        self, client, editor, crossref
+    ):
+        from literature.ui.editor import csl_state
+        from literature.ui.lookup.service import look_up
+
+        (found,) = look_up(LOOKUP_DOI, editor)
+        state = csl_state(found.csl)
+        answer = refill_post(client, state).json()
+        assert answer == {"ok": True, "source": answer["source"], "rows": []}
+
+    def test_a_lookup_counts_against_the_limit_and_at_the_limit_says_so(
+        self, client, crossref, form_with_doi, settings
+    ):
+        settings.LITERATURE = {"LOOKUP_LIMIT": 1, "LOOKUP_LIMIT_PERIOD": 3600}
+        assert refill_post(client, form_with_doi()).json()["ok"] is True
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_an_unknown_doi_gives_a_sentence(self, client, registry, form_with_doi):
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_an_unreachable_registry_gives_a_sentence(
+        self, client, registry, form_with_doi
+    ):
+        from literature.ui.lookup import fetch
+
+        registry.fail(LOOKUP_DOI_URL, fetch.COULD_NOT_REACH)
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_a_record_the_editor_cannot_read_gives_a_sentence(
+        self, client, answer_with, form_with_doi, found_record
+    ):
+        from literature.ui.lookup.service import Found
+
+        answer_with(Found("source", found_record | {"type": "spaceship"}))
+        answer = refill_post(client, form_with_doi()).json()
+        assert answer["ok"] is False
+        assert answer["message"]
+
+    def test_nothing_is_stored(self, client, crossref, form_with_doi):
+        ItemFactory()
+        before = Item.objects.count(), Name.objects.count()
+        refill_post(client, form_with_doi())
+        assert (Item.objects.count(), Name.objects.count()) == before

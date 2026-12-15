@@ -100,6 +100,57 @@ That card is `literature/ui/item_list_item.html`. To change it, for example to l
 contributor role on the card, put a template with the same path in your project's template
 directory. Django finds yours first.
 
+## Put the find box on your own page
+
+`<c-literature.find-box>` draws the box that finds a reference from a pasted identifier, link or
+entry, and the list of what was found. `<c-literature.find-result>` draws one answer in that list.
+Neither takes an attribute: both read the state of the Alpine component `literatureEditor`, which
+`literature/item-form.js` provides, so they work only inside it. The add page draws them for anyone
+holding the add permission:
+
+```html
+{% if perms.literature.add_item %}<c-literature.find-box />{% endif %}
+```
+
+`c-literature.find-box` holds the textarea, the Find button, the examples to try and, below the box,
+the polite live region the results are announced in, each result in a card of its own. It reads `query`, `finding`, `entries` and the counts `foundCount`, `addableCount`
+and `severalFound`, and calls `find()`, `queryKey()` and `addAll()`. It draws
+`<c-literature.find-result />` once for each `entry`. `c-literature.find-result` reads the entry's
+`status` (`looking`, `found`, `adding`, `added` or `failed`), `typeLabel`, `source`, `citationHtml`,
+`duplicates`, `message`, `typed` and `url`, and calls `quickAdd()`, `review()` and `remove()`. The citation
+is the server's escaped markup; every other value is set as text.
+
+The page needs the `lookup_split_url` and `lookup_url` keys in its `editor_config`, which the
+catalogue's views supply, and the routes `literature:item-lookup-split` and `literature:item-lookup`
+behind them. To change the look, provide a template of the same name earlier on the template search
+path.
+
+## Put the DOI check on your own page
+
+`<c-literature.refill-button>` draws the "Check against the DOI" button, and
+`<c-literature.refill-dialog>` draws the dialog that lists what the DOI registry holds that the form
+does not. Neither takes an attribute: both read the state of the Alpine component `literatureEditor`,
+so they work only inside it. The edit page draws the button as the aside of the "Links and identifiers"
+section and the dialog after the editor's other dialogs, only when it edits a stored reference:
+
+```html
+<c-literature.editor-section id="sec-find" title="Links and identifiers" centered>
+  {% if item %}<c-slot name="aside"><c-literature.refill-button /></c-slot>{% endif %}
+  ...
+</c-literature.editor-section>
+...
+{% if item %}<c-literature.refill-dialog />{% endif %}
+```
+
+The button shows while `refillDoi` is true: the form holds a DOI row that the editor's own identifier
+check accepts, so it appears and disappears as a person types. Pressing it calls `refillFromDoi()`,
+which posts the form's state to the `refill_url` key of the page's `editor_config` (the route
+`literature:item-lookup-refill`) and opens the dialog. The dialog's polite live region shows a busy
+note, the failure sentence the server gave, "Everything matches", or the rows as one list. Each row is ticked as the server gave it: a field the form leaves empty is ticked and a
+value that conflicts is not. Apply calls `applyRefill()`, which puts only the ticked rows into the
+form, replaces a role's contributor rows with the registry's for that role, leaves the other roles
+alone and marks the form unsaved. It stores nothing: the person saves as usual.
+
 ## Show the citation bar on your own page
 
 Three components draw the bar the catalogue's reference pages and its editor end with. Use them on a page of your own

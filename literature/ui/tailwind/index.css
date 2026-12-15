@@ -185,3 +185,45 @@
 .literature-preview-card {
   @apply flex flex-col gap-2;
 }
+
+/* A found reference in the start screen's list: a card that turns red when the lookup
+   failed and green once the reference is stored. The citation inside is the server's
+   markup, so its emphasis is restored here. */
+.literature-find-result {
+  @apply rounded-box border border-base-300 bg-base-100 p-4;
+}
+
+.literature-find-failed {
+  border-color: color-mix(in oklab, var(--color-error) 40%, transparent);
+}
+
+.literature-find-added {
+  border-color: color-mix(in oklab, var(--color-success) 40%, transparent);
+  background-color: color-mix(in oklab, var(--color-success) 5%, transparent);
+}
+
+.literature-find-citation {
+  @apply text-sm leading-relaxed break-words;
+}
+
+.literature-find-citation i {
+  @apply italic;
+}
+
+.literature-refill-rows {
+  @apply flex flex-col rounded-box border border-base-300 overflow-auto;
+  max-height: 55vh;
+}
+
+.literature-refill-row {
+  @apply border-b border-base-300;
+}
+
+.literature-refill-row:last-child {
+  @apply border-b-0;
+}
+
+.literature-refill-was {
+  @apply line-through;
+  text-decoration-color: color-mix(in oklab, var(--color-error) 50%, transparent);
+}

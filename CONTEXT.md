@@ -238,6 +238,34 @@ it, at import time or otherwise — a project can add `literature` on its own an
 UI app at all. Built on [django-mvp](https://github.com/django-mvp), which owns the interface's look
 end to end; the UI app ships no styling of its own.
 
+### Lookup
+
+Finding a reference from a pasted line: a DOI, an ISBN, a PubMed or arXiv id, a web address or a
+BibTeX or RIS entry. The editor's add page reads the kind from the line itself, asks the service
+that holds the record (or reads the entry on the server), and shows what it found without storing
+anything. An editor asks for it; the package never looks anything up on its own. Part of the
+**UI app**.
+
+### Result
+
+One answer of a **Lookup**: a record found, shown as a citation with what the line was read as, where
+it came from and a warning when the catalogue already holds it, or a sentence saying why a line
+found nothing. A result becomes an **Item** only when the editor adds it. Not an **import result**,
+which reports a file's entry.
+
+### Contact address
+
+The address a **Lookup** gives the services it asks, in the user agent of each request, so a service
+can reach whoever runs the site. Set with `LITERATURE["LOOKUP_CONTACT"]`; left out when unset.
+
+### Difference
+
+One place where the form on a stored reference's edit page and the DOI registry's record for its
+DOI disagree: the reference type, a field, a date slot, an identifier type or one role's contributor
+list. It carries both values and whether the editor takes the registry's, which starts true when the
+form's value is empty. A value the registry does not hold is never a difference. Part of the
+**UI app**; an editor's **Lookup** of the DOI supplies the record.
+
 ### catalogue
 
 The set of stored items, spoken about from the interface. The core's own term for the same set is

@@ -1,0 +1,21 @@
+{
+  "header": {"type": "esummary", "version": "0.3"},
+  "result": {
+    "uids": ["12345678"],
+    "12345678": {
+      "uid": "12345678",
+      "pubdate": "1998 Mar",
+      "source": "Nature",
+      "authors": [
+        {"name": "Hooke R", "authtype": "Author", "clusterid": ""},
+        {"name": "Consortium Group", "authtype": "CollectiveName", "clusterid": ""}
+      ],
+      "title": "Heat flow from the continents.",
+      "volume": "392",
+      "issue": "6673",
+      "pages": "245-9",
+      "fulljournalname": "Nature",
+      "articleids": [{"idtype": "pubmed", "idtypeid": 12345678, "value": "12345678"}]
+    }
+  }
+}

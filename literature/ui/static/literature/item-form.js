@@ -9,8 +9,15 @@
 // Seams for the feature that finds a reference by its identifier:
 //   * the Alpine component is registered as ``literatureEditor``; its data holds ``state``,
 //     ``errors`` and ``dirty``;
-//   * ``load(state, source)`` replaces the whole state with one the server produced (the
-//     shape the page's own state has), marks it unsaved and shows ``source`` above the form.
+//   * ``load(state, source, filled)`` replaces the whole state with one the server produced (the
+//     shape the page's own state has), marks it unsaved and shows ``source`` above the form:
+//     as a note when ``filled`` is false, and as the name of the registry the form was
+//     filled in from when it is true.
+//
+// The find box on the start screen (c-literature.find-box) is driven from here: ``find``
+// splits a paste into items and asks the server about each one (``lookup``); ``quickAdd``
+// and ``addAll`` store what was found through the page's own address; ``review`` opens a
+// result in the editor, with the problems a refused add named; ``remove`` drops an entry.
 (function () {
   "use strict";
   if (window.literatureEditorLoaded) return;
@@ -339,6 +346,7 @@
         saving: false,
         submitted: false,
         source: "",
+        filled: false,
         showAll: false,
         moreOpen: false,
         peopleOpen: false,
@@ -357,6 +365,12 @@
         initialKeys: new Set(),
         sent: { contributors: [], identifiers: [] },
         text: {},
+        query: "",
+        entries: [],
+        finding: false,
+        addingAll: false,
+        refill: { busy: false, done: false, rows: [], message: "" },
+        refillOpener: null,
 
         init() {
           const data = this.$root.dataset;
@@ -437,9 +451,10 @@
         },
 
         // Replaces the whole state with one the server made. Marks it unsaved.
-        load(state, source) {
+        load(state, source, filled = false) {
           this.state = this.normalise(clone(state));
           this.source = source || "";
+          this.filled = filled;
           this.saved = null;
           this.dirty = true;
           this.errors = {};
@@ -447,6 +462,212 @@
           this.syncDates();
           this.mode = "edit";
           this.autoKey();
+        },
+
+        // ----- the find box on the start screen -----
+        get foundCount() {
+          return this.entries.filter((entry) => entry.status === "found").length;
+        },
+        get severalFound() {
+          return this.foundCount > 1;
+        },
+        // How many "Add all" stores: the found ones the catalogue does not hold already.
+        get addableCount() {
+          return this.entries.filter((entry) => entry.status === "found" && !entry.duplicates.length).length;
+        },
+        queryKey(event) {
+          const text = this.query.trim();
+          if (event.key === "Enter" && !event.shiftKey && !text.includes("\n") && !text.startsWith("@") && !text.startsWith("TY")) {
+            event.preventDefault();
+            this.find();
+          }
+        },
+        async postJson(url, body) {
+          const token = this.$refs.form.querySelector("input[name=csrfmiddlewaretoken]");
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": token ? token.value : "" },
+            credentials: "same-origin",
+            body: JSON.stringify(body),
+          });
+          return response.json();
+        },
+        useExample(value) {
+          this.query = value;
+          this.find();
+        },
+        newEntry(text, typed) {
+          return { key: newKey(), text: text, typed: typed, status: "looking", source: "", typeLabel: "", citationHtml: "", drawn: false, state: null, duplicates: [], url: "", message: "" };
+        },
+        // Shows one answer of the lookup on its entry.
+        fillEntry(entry, result) {
+          if (!result.ok) {
+            entry.status = "failed";
+            entry.message = result.message;
+            return;
+          }
+          entry.source = result.source;
+          entry.typeLabel = result.type_label;
+          entry.citationHtml = result.citation_html;
+          entry.drawn = result.drawn;
+          entry.state = result.state;
+          entry.duplicates = result.duplicates;
+          entry.status = "found";
+        },
+        // Splits what was pasted into items and looks each one up, none holding up another.
+        async find() {
+          const text = this.query.trim();
+          if (!text || this.finding) return;
+          this.finding = true;
+          try {
+            const answer = await this.postJson(this.config.lookup_split_url, { text: text });
+            for (const item of answer.items) {
+              if (this.entries.some((entry) => entry.text === item.text && entry.status !== "failed")) continue;
+              this.entries = this.entries.filter((entry) => entry.text !== item.text);
+              const entry = this.newEntry(item.text, item.typed);
+              this.entries.unshift(entry);
+              this.lookup(entry);
+            }
+            this.query = "";
+          } catch {
+            const entry = this.newEntry(text.slice(0, 80), text.slice(0, 80));
+            entry.status = "failed";
+            entry.message = this.t("find.unreachable");
+            this.entries.unshift(entry);
+          }
+          this.finding = false;
+        },
+        // Asks the server about one item; a block holding several entries becomes several.
+        async lookup(entry) {
+          let results;
+          try {
+            results = (await this.postJson(this.config.lookup_url, { text: entry.text })).results;
+          } catch {
+            results = null;
+          }
+          const target = this.entries.find((other) => other.key === entry.key);
+          if (!target) return;
+          if (!results || !results.length) {
+            this.fillEntry(target, { ok: false, message: this.t("find.unreachable") });
+            return;
+          }
+          this.fillEntry(target, results[0]);
+          const more = results.slice(1).map((result) => {
+            const extra = this.newEntry(entry.text, entry.typed);
+            this.fillEntry(extra, result);
+            return extra;
+          });
+          this.entries.splice(this.entries.indexOf(target) + 1, 0, ...more);
+        },
+        // Stores a found reference as it is. Returns whether it was stored.
+        async quickAdd(entry) {
+          if (entry.status !== "found") return false;
+          entry.status = "adding";
+          entry.message = "";
+          try {
+            const answer = await this.postJson(this.$refs.form.getAttribute("action"), { state: entry.state, quick: true });
+            if (answer.ok) {
+              entry.url = answer.url;
+              entry.status = "added";
+              return true;
+            }
+            entry.status = "found";
+            if (answer.errors) {
+              entry.message = this.t("find.needs_look");
+              this.review(entry, answer.errors);
+              return false;
+            }
+          } catch {
+            entry.status = "found";
+          }
+          entry.message = this.t("find.add_failed");
+          return false;
+        },
+        // Stores every found reference with no warning, one after another, until one is refused.
+        async addAll() {
+          if (this.addingAll) return;
+          this.addingAll = true;
+          for (const entry of this.entries.filter((other) => other.status === "found" && !other.duplicates.length)) {
+            if (!(await this.quickAdd(entry))) break;
+          }
+          this.addingAll = false;
+        },
+        // Opens a found reference in the editor, with the problems a refused add named.
+        review(entry, errors) {
+          this.load(entry.state, entry.source, true);
+          if (errors) {
+            this.errors = errors;
+            this.revealErrors();
+          }
+          window.scrollTo({ top: 0 });
+        },
+        remove(entry) {
+          this.entries = this.entries.filter((other) => other.key !== entry.key);
+        },
+
+        // ----- checking a stored reference against its DOI -----
+        // The DOI row the check can ask about: one the form's own check accepts.
+        get refillDoi() {
+          return this.state.identifiers.some((row) => row.type === "DOI" && row.value.trim() && !this.identifierProblem(row));
+        },
+        get refillChosen() {
+          return this.refill.rows.filter((row) => row.ticked).length;
+        },
+        refillShort(text) {
+          return text.length > 220 ? text.slice(0, 220) + "…" : text;
+        },
+        async refillFromDoi() {
+          if (!this.refillDoi) return;
+          this.refill = { busy: true, done: false, rows: [], message: "" };
+          this.refillOpener = document.activeElement;
+          const dialog = this.$refs.refillDialog;
+          dialog.showModal();
+          dialog.querySelector("button").focus({ preventScroll: true });
+          try {
+            const answer = await this.postJson(this.config.refill_url, { state: this.payload() });
+            this.refill = answer.ok
+              ? { busy: false, done: true, rows: answer.rows, message: "" }
+              : { busy: false, done: true, rows: [], message: answer.message };
+          } catch {
+            this.refill = { busy: false, done: true, rows: [], message: this.t("refill.unreachable") };
+          }
+        },
+        // Hands focus back to the button that opened the dialog, leaving the page where it is.
+        refillClosed() {
+          if (this.refillOpener) this.refillOpener.focus({ preventScroll: true });
+          this.refillOpener = null;
+        },
+        // Puts one ticked difference into the form's state.
+        applyRefillRow(row) {
+          if (row.kind === "type") this.state.type = row.value;
+          if (row.kind === "field") this.state.fields[row.name] = row.value;
+          if (row.kind === "date") {
+            this.state.dates[row.name] = { begin: row.value.begin || "", end: row.value.end || "", text: row.value.text || "" };
+            this.dateInputs[row.name] = { begin: row.value.begin || "", end: row.value.end || "" };
+            if (row.value.end) this.endShown[row.name] = true;
+          }
+          if (row.kind === "identifier") {
+            const held = this.state.identifiers.find((other) => other.type === row.name);
+            if (held) held.value = row.value;
+            else this.state.identifiers.push({ key: newKey(), type: row.name, value: row.value, custom: !this.config.identifierTypes.includes(row.name) });
+          }
+          if (row.kind === "contributors") {
+            const incoming = row.value.map((c) => Object.assign(NameParser.blank(row.name), c, { id: null, key: newKey() }));
+            const at = this.state.contributors.findIndex((c) => c.role === row.name);
+            const others = this.state.contributors.filter((c) => c.role !== row.name);
+            const place = at < 0 ? (row.name === "author" ? 0 : others.length) : at;
+            others.splice(place, 0, ...incoming);
+            this.state.contributors = others;
+          }
+        },
+        // Fills the form with the ticked differences. Nothing is stored: saving does that.
+        applyRefill() {
+          const chosen = this.refill.rows.filter((row) => row.ticked);
+          if (!chosen.length) return;
+          for (const row of chosen) this.applyRefillRow(row);
+          this.dirty = true;
+          this.$refs.refillDialog.close();
+          this.toast(this.plural("refill.applied", chosen.length));
         },
 
         // ----- what the bar and rail follow -----

@@ -1,0 +1,39 @@
+{% load i18n %}
+{# @description The dialog that lists what the DOI registry holds that the form does not: each difference with a tick, the form's current value struck through beside the registry's, and a button that applies the ticked ones to the form. The result region is a polite live region, so a screen reader hears the answer. Must sit inside the editor's Alpine component, which opens it and holds `refill`, `refillChosen` and `applyRefill()`. #}
+<dialog x-ref="refillDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="refill-dialog-h" x-on:close="refillClosed()" data-editor-refill-dialog>
+  <div class="modal-box sm:max-w-2xl flex flex-col gap-4">
+    <h3 id="refill-dialog-h" class="font-semibold text-lg">{% translate "Check against the DOI" %}</h3>
+    <div class="flex flex-col gap-4" aria-live="polite" data-editor-refill-results>
+      <div x-show="refill.busy" x-cloak class="flex items-center gap-2 text-sm" data-editor-refill-busy>
+        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> {% translate "Asking the DOI registry…" %}
+      </div>
+      <p x-show="refill.message" x-cloak class="text-sm text-error" x-effect="$el.textContent = refill.message" data-editor-refill-message></p>
+      <div x-show="refill.done && !refill.rows.length" x-cloak class="alert alert-success alert-soft text-sm" data-editor-refill-matches>
+        <c-icon name="check" aria-hidden="true" /> {% translate "Everything matches what the registry holds." %}
+      </div>
+      <div x-show="refill.rows.length" x-cloak class="flex flex-col gap-2">
+        <p class="text-sm literature-editor-quiet">{% translate "The registry differs on these. Empty fields are ticked; choose which others to take." %}</p>
+        <ul class="literature-refill-rows" data-editor-refill-rows>
+          <template x-for="row in refill.rows" :key="row.kind + row.name">
+            <li class="literature-refill-row p-3" data-editor-refill-row>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="checkbox checkbox-sm mt-0.5" x-model="row.ticked">
+                <span class="min-w-0 flex-1 text-sm flex flex-col gap-1">
+                  <span class="font-medium" x-effect="$el.textContent = row.label"></span>
+                  <span class="break-words" x-show="row.current"><span class="literature-editor-muted">{% translate "Now" %}</span> <span class="literature-refill-was" x-effect="$el.textContent = refillShort(row.current)"></span></span>
+                  <span class="break-words"><span class="literature-editor-muted" x-show="row.current">{% translate "Registry" %}</span><span class="literature-editor-muted" x-show="!row.current">{% translate "Add" %}</span> <span class="text-success" x-effect="$el.textContent = refillShort(row.found)"></span></span>
+                </span>
+              </label>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" x-on:click="$refs.refillDialog.close()">{% translate "Close" %}</button>
+      <button type="button" class="btn btn-primary" x-show="refill.rows.length" x-cloak x-on:click="applyRefill()" :disabled="!refillChosen" data-editor-refill-apply
+              x-effect="$el.textContent = t('refill.apply', { n: refillChosen })"></button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>{% translate "close" %}</button></form>
+</dialog>
