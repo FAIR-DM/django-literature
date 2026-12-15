@@ -2217,7 +2217,7 @@ msgstr ""
 msgid "remove end date"
 msgstr ""
 
-#: ui/templates/cotton/literature/editor_date.html:20
+#: ui/templates/cotton/literature/editor_text.html:13
 msgid "2017, 2017-12 or 4 Dec 2017"
 msgstr ""
 
