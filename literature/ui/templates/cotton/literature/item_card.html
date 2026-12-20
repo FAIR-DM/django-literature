@@ -1,5 +1,5 @@
 {% load i18n literature_ui %}
-{# @description One reference as a card in a list: year and type at the side, the title in the reading face, the names with the given contributors in bold, where it appeared, the first two lines of the abstract, and its DOI. The whole card opens the reference. Prefetch item_names__name, item_dates and item_identifiers on a list. #}
+{# @description One reference as a card in a list: year and type at the side, the title in the reading face, the names with the given contributors in bold, where it appeared, the first two lines of the abstract, and its DOI. The whole card opens the reference. Load a list through ReferencePage.with_credits. #}
 {# @prop item:text | description:"The literature.models.Item to show." #}
 {# @prop highlight:text | description:"Primary keys of the names to set in bold, such as the contributor whose page this is." #}
 {# @prop roles:text | description:"The labels of the roles the highlighted contributor holds on this reference; shown as badges; leave out author, which needs none." #}

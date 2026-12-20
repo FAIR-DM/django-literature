@@ -357,7 +357,8 @@ class StaffOnlyDeleteView(ItemDeleteView):
 
 The reference page, `ItemDetailView`, puts one `ReferencePage` in its context as `reference`.
 It works out what the page draws from the stored reference, reading what the view already
-prefetched (`item_names__name`, `item_dates` and `item_identifiers`):
+loaded through `ReferencePage.with_credits`: each credit with its name joined in, the dates and
+the identifiers.
 
 - `credits` is a `Credits`: `shown` the first eight authors, `hidden_count` how many more there
   are, `authors` all of them, and `others` one group per other role, editors first, each

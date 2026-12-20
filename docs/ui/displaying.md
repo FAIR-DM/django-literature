@@ -32,11 +32,19 @@ holds it: a card, a list row or a table cell.
 ## Show a list of references
 
 Prefetch what the component reads, so the page costs the same number of queries however many
-references it lists:
+references it lists. Load each credit with its name joined in, rather than prefetching
+`item_names__name`: that prefetch lists every name's id in one condition, which SQLite refuses
+once the list holds around a thousand authors.
 
 ```python
+from django.db.models import Prefetch
+
+from literature.models import ItemName
+
 references = dataset.related_literature.prefetch_related(
-    "item_names__name", "item_dates", "item_identifiers"
+    Prefetch("item_names", queryset=ItemName.objects.select_related("name")),
+    "item_dates",
+    "item_identifiers",
 )
 ```
 
@@ -83,7 +91,7 @@ the first two lines of the abstract and a link to the DOI. The whole card opens 
 
 | Prop | Default | What it does |
 |---|---|---|
-| `item` | | The `Item` to show. Prefetch `item_names__name`, `item_dates` and `item_identifiers` on a list. |
+| `item` | | The `Item` to show. Prefetch `item_names` with each name selected, `item_dates` and `item_identifiers` on a list, as above. |
 | `highlight` | none | Primary keys of the names to set in bold, as a contributor's page sets that contributor, even when the name is past the sixth. |
 | `roles` | none | Labels of the roles the highlighted contributor held, shown as badges. |
 | `abstract` | `True` | Show the first two lines of the abstract. |

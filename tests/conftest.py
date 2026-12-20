@@ -93,3 +93,4 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "e2e: drives the page in a real browser (Playwright)"
     )
+    config.addinivalue_line("markers", "slow: takes over a second")

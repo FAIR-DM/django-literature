@@ -4,11 +4,11 @@ import re
 from functools import cached_property
 from itertools import groupby
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils.translation import gettext_lazy as _
 
 from literature.choices import DateType, IdentifierType, NameRole
-from literature.models import Item, Name
+from literature.models import Item, ItemName, Name
 from literature.ui.contributors import ContributorGroups, spelling_q
 from literature.ui.dates import PlainDate
 from literature.ui.fieldgroups import (
@@ -105,7 +105,7 @@ class Credits:
     """The people a reference credits: its byline and the other roles under it.
 
     Args:
-        item: The reference, with ``item_names__name`` prefetched.
+        item: The reference, loaded through :meth:`ReferencePage.with_credits`.
     """
 
     def __init__(self, item):
@@ -162,8 +162,8 @@ class Credits:
 class ReferencePage:
     """The parts of a reference's page that are worked out rather than stored.
 
-    Every part reads what the reference's own page already loaded: prefetch
-    ``item_names__name``, ``item_dates`` and ``item_identifiers``.
+    Every part reads what the reference's own page already loaded through
+    :meth:`with_credits`.
 
     Args:
         item: The reference the page is about.
@@ -488,9 +488,15 @@ class ReferencePage:
         Args:
             queryset: A queryset of references.
 
+        The names come joined to their credits in one query rather than prefetched
+        by id: a prefetch by id lists every name in one condition, which SQLite
+        refuses once a reference has around a thousand authors.
+
         Returns:
             The queryset with the names, dates and identifiers a card reads loaded.
         """
         return queryset.prefetch_related(
-            "item_names__name", "item_dates", "item_identifiers"
+            Prefetch("item_names", queryset=ItemName.objects.select_related("name")),
+            "item_dates",
+            "item_identifiers",
         )

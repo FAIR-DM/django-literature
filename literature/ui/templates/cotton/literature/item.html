@@ -1,5 +1,5 @@
 {% load i18n %}
-{# @description One reference, shown the way a reference list shows it: its title, who made it, what it is, when and where it appeared, and its DOI. Works from the item alone; prefetch item_names__name, item_dates and item_identifiers on a list. #}
+{# @description One reference, shown the way a reference list shows it: its title, who made it, what it is, when and where it appeared, and its DOI. Works from the item alone; load a list through ReferencePage.with_credits. #}
 {# @prop item:text | description:"The literature.models.Item to show." #}
 {# @prop href:text | description:"Where the title links to. Defaults to the item's catalogue page." #}
 {# @prop link:boolean | default:True | description:"Link the title and names. Pass :link=\"False\" where the catalogue is not mounted." #}
