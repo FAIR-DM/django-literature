@@ -354,15 +354,15 @@ class TestRisLayout:
         (back,) = read_ris(ItemExport("ris").write(csl))
         assert back["issued"] == {"date-parts": parts}
 
-    def test_a_conference_paper_names_its_proceedings_in_c3_and_its_year_in_c2(self):
+    def test_a_conference_paper_names_its_proceedings_in_c3_and_reads_back(self):
         csl = sample(type="paper-conference", **{"container-title": "Proceedings"})
         lines = ItemExport("ris").write(csl).splitlines()
         assert lines[0] == "TY  - CONF"
         assert "C3  - Proceedings" in lines
-        assert "C2  - 2020" in lines
-        assert not [line for line in lines if line.startswith("T2")]
+        assert not [line for line in lines if line.startswith(("T2", "C2"))]
         (back,) = read_ris(ItemExport("ris").write(csl))
         assert back["type"] == "paper-conference"
+        assert back["container-title"] == "Proceedings"
         assert year_of(back) == 2020
 
     def test_the_pages_of_an_article_are_written(self):

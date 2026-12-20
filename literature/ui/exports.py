@@ -131,7 +131,7 @@ RIS_BOOK_LIKE = frozenset(
 RIS_PAGE_COUNT = frozenset({"BOOK", "EBOOK", "EDBOOK", "THES"})
 
 #: The reference type of a conference paper: it names its proceedings in ``C3``
-#: rather than ``T2`` and keeps the year of the conference in ``C2``.
+#: rather than ``T2``.
 RIS_CONFERENCE = "CONF"
 
 #: Reference types the reader gives a translator tag to.
@@ -471,8 +471,6 @@ def ris_lines(csl):
     if parts:
         lines.append(("PY", str(parts[0])))
         lines.append(("DA", ris_date(parts)))
-        if ris_type == RIS_CONFERENCE:
-            lines.append(("C2", str(parts[0])))
     elif issued.get("literal"):
         lines.append(("PY", issued["literal"]))
     accessed = csl.get("accessed") or {}

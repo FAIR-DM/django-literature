@@ -325,9 +325,11 @@ as they are:
   conference paper and a date held only as text, and writes the date in `DA` on every type that has one;
   `review-book` has no RIS type of its own and is written as a generic entry, which reads back as a
   document, where the prototype's `BOOK` would read back as a book. The values of the other tags are the
-  prototype's: `TY - CONF` for a conference paper, `DA` as `2017///`, `2016/6//` or `2016/2/11/`, the
-  year in `C2` and the proceedings title in `C3` for a conference paper, with no `T2`. The package's own
-  RIS reader keeps `C2` and `C3` with the record and does not read them back into a field.
+  prototype's: `TY - CONF` for a conference paper, `DA` as `2017///`, `2016/6//` or `2016/2/11/`, and
+  the proceedings title in `C3` for a conference paper, with no `T2`. The prototype's `C2` year is not
+  written: `C2` is a custom field each reference manager reads differently, and the year is already in
+  `PY` and `DA`. The package's own RIS reader reads `C3` back as the container title of a conference
+  paper with no `T2`.
 - The page's icon font comes from a CDN, as on every page django-mvp draws; it is not a request this
   feature makes.
 - The order of the Citations group on the preferences page follows the project's `INSTALLED_APPS` (D22).
