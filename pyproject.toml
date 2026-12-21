@@ -196,3 +196,11 @@ non-mirror-paths = [
     # Subject is docstring presence across the whole package, not one module.
     "tests/test_documentation.py",
 ]
+
+[tool.scriv]
+format = "md"
+fragment_directory = "changelog.d"
+categories = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+md_header_level = "2"
+md_html_anchors = false
+entry_title_template = "[v{{ version }}] - {{ date.strftime('%Y-%m-%d') }}"
