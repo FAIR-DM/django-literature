@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-21
+
 ### Fixed
 
 - The BibTeX download protects the capitals of a title, so a reference manager does not lower-case them: `Attention {Is} {All} {You} {Need}`. A chapter's or conference paper's book title is protected the same way.
