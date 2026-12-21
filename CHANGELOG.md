@@ -52,6 +52,7 @@ All notable changes to this project are documented in this file. The format foll
 - `literature.converters.django_field_to_csl_key` is public.
 - The demo's walk creates, corrects and removes a reference, and credits a contributor, dates a reference and identifies one, through the editor's posted value.
 - A DOI, PMID or PMCID is valid only when its digits are 0-9, so the editor's check as a value is typed and the server's agree. The editor refuses text holding a NUL character or a lone surrogate, in any column, name part, identifier or key, with a message at its own field, and reads a posted flag or text that is not what the editor sends as a problem instead of guessing. Name suggestions count distinct spellings, so duplicates never hide a later name.
+- The lock file, used for development and CI, moves to django-mvp 0.52.1 and sphinx-daisyui 0.4.0
 
 ### Changed
 
