@@ -319,14 +319,14 @@ wheels = [
 
 [[package]]
 name = "citeproc-py"
-version = "0.13.1"
+version = "0.13.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lxml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ad/c1/a782ed48152f6964a4cfb89b14d7f71d110224d9a6cdeaf9c672283db349/citeproc_py-0.13.1.tar.gz", hash = "sha256:8a40eb2ff16d496c80ae831060f78572db14cf301828ab559707c3a8570943db", size = 313469, upload-time = "2026-12-10T22:12:26.666Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/be/e3/bd557b812f54c1a47f7e334c68afb5074994aa812426294dc75f111713f1/citeproc_py-0.13.2.tar.gz", hash = "sha256:9f0681c3b20e4ca3fc5902cd5c180109543e8fd54182e6c65677f51b0a71befb", size = 314124, upload-time = "2026-12-14T18:29:57.036Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b3/d1/3f9a7046423d7ca2b8c5d0bbbd24bd0469dadbd6fef51a2ba8572cca0f40/citeproc_py-0.13.1-py3-none-any.whl", hash = "sha256:07bf5853717bbdb5d9e54f0c2a889b069bdf46e908c44d533dda7f187029f937", size = 397510, upload-time = "2026-12-10T22:12:25.567Z" },
+    { url = "https://files.pythonhosted.org/packages/96/4c/cac971183e8242fd0eceda6cc52c0a456cef06816b1331c3d49573bf4c4b/citeproc_py-0.13.2-py3-none-any.whl", hash = "sha256:7191bea58414788864a72144c1bb8d300e95e6e59476f6cdabf4509e04e147ed", size = 397667, upload-time = "2026-12-14T18:29:55.946Z" },
 ]
 
 [[package]]
