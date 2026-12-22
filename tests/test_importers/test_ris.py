@@ -840,6 +840,26 @@ class TestT2ContainerOrCollection:
         ] == ("Technical Report Series")
 
 
+class TestC3ProceedingsTitle:
+    @pytest.mark.parametrize("ty", ["CONF", "CPAPER"])
+    def test_c3_is_container_title_on_a_conference_paper_with_no_t2(self, ty):
+        csl = RISFormat().to_csl_json(entry(ty=ty, c3="Proceedings of the Meeting"))
+        assert csl["container-title"] == "Proceedings of the Meeting"
+        assert "C3" not in csl.get("custom", {}).get("ris", {})
+
+    def test_t2_stays_the_container_title_and_c3_is_kept_when_both_are_present(self):
+        csl = RISFormat().to_csl_json(
+            entry(ty="CONF", t2="Annual Meeting", c3="Proceedings of the Meeting")
+        )
+        assert csl["container-title"] == "Annual Meeting"
+        assert csl["custom"]["ris"]["C3"] == "Proceedings of the Meeting"
+
+    def test_c3_on_another_type_is_kept_rather_than_read_as_a_container(self):
+        csl = RISFormat().to_csl_json(entry(ty="JOUR", c3="An affiliation"))
+        assert "container-title" not in csl
+        assert csl["custom"]["ris"]["C3"] == "An affiliation"
+
+
 class TestSPLocatorOrPageCount:
     def test_sp_is_the_page_locator_on_jour(self):
         assert RISFormat().to_csl_json(entry(ty="JOUR", sp="20"))["page"] == "20"

@@ -432,8 +432,8 @@ class Item(models.Model):
     def names_in_role(self, role: str) -> list["Name"]:
         """Return the names credited in ``role``, in their stored order.
 
-        Reads ``item_names.all()``, so a queryset that prefetches
-        ``item_names__name`` answers it without a query per item.
+        Reads ``item_names.all()``, so a queryset that prefetches ``item_names``
+        with each credit's name selected answers it without a query per item.
 
         Args:
             role: A ``NameRole`` value.

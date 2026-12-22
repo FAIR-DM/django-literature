@@ -366,6 +366,11 @@ _BOOK_LIKE_TYPES: frozenset[str] = frozenset(
 #: Reference types where ``SP`` states a page count rather than a locator, being whole works.
 _PAGE_COUNT_TYPES: frozenset[str] = frozenset({"BOOK", "EBOOK", "EDBOOK", "THES"})
 
+#: Conference papers, which name their proceedings in ``C3``. ``C3`` is their
+#: container title when they carry no ``T2``; anywhere else it is kept under
+#: ``custom["ris"]``.
+CONFERENCE_TYPES: frozenset[str] = frozenset({"CONF", "CPAPER"})
+
 
 def _container_or_collection_variable(ref_type: str) -> str:
     """Return the CSL variable ``T2`` maps to for ``ref_type``.
@@ -796,6 +801,8 @@ def _unmapped(raw: RISEntry, ref_type: str) -> dict[str, str | list[str]]:
 
     Scopus's article-number tag ``C7`` reaches the item this way rather than through a dedicated
     mapping, as does a contributor tag with no role on ``ref_type``, such as ``A2`` on a thesis.
+    ``C3`` is swept here unless it became the container title: on a conference
+    paper with no ``T2``, which depends on the entry rather than its type alone.
 
     Args:
         raw: The entry.
@@ -805,6 +812,8 @@ def _unmapped(raw: RISEntry, ref_type: str) -> dict[str, str | list[str]]:
         The unmapped values, keyed by tag.
     """
     consumed = _consumed_tags(ref_type)
+    if ref_type in CONFERENCE_TYPES and not raw.first("T2"):
+        consumed |= {"C3"}
     preserved: dict[str, str | list[str]] = {}
     seen: set[str] = set()
     for tag, _value in raw.tags:
@@ -1042,12 +1051,16 @@ def _mapping_document() -> str:
     ]
     lines += [
         "",
-        "`T2` and `SP` map to different CSL variables depending on the entry's reference type, so",
-        "they carry no single row above:",
+        "`T2`, `C3` and `SP` map to different CSL variables depending on the entry's",
+        "reference type, so they carry no single row above:",
         "",
         "- `T2` is `collection-title` on "
         + ", ".join(f"`{t}`" for t in sorted(_BOOK_LIKE_TYPES))
         + " — types that are already their own container — and `container-title` everywhere else.",
+        "- `C3` is `container-title` on "
+        + ", ".join(f"`{t}`" for t in sorted(CONFERENCE_TYPES))
+        + " when the entry has no `T2`: a conference paper names its proceedings"
+        + ' there. Anywhere else it is kept under `custom["ris"]`.',
         "- `SP` is `number-of-pages` on "
         + ", ".join(f"`{t}`" for t in sorted(_PAGE_COUNT_TYPES))
         + " — a whole work rather than something with a locator inside a container — and `page` "
@@ -1227,6 +1240,8 @@ class RISFormat(BibFormat):
         t2 = raw.first("T2")
         if t2:
             result[_container_or_collection_variable(ref_type)] = t2
+        elif ref_type in CONFERENCE_TYPES and raw.first("C3"):
+            result["container-title"] = raw.first("C3")
 
         sp = raw.first("SP")
         if sp:

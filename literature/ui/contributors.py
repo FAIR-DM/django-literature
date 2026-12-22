@@ -129,7 +129,7 @@ class ContributorGroups:
         are the store's rather than this class's.
 
         Reads ``item.item_names`` as given, so an item drawn through
-        ``prefetch_related("item_names__name")`` costs no further query.
+        ``ReferencePage.with_credits`` costs no further query.
 
         Returns:
             A list rather than a generator, so the reference page can split it

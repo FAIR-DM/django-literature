@@ -72,9 +72,9 @@ ER  -
 
 
 #: What each list page costs in queries, whatever the number of rows it shows.
-CARD_LIST_QUERIES = 12
+CARD_LIST_QUERIES = 11
 TABLE_QUERIES = 10
-CONTRIBUTOR_PAGE_QUERIES = 20
+CONTRIBUTOR_PAGE_QUERIES = 19
 AUTOCOMPLETE_QUERIES = 6
 
 
@@ -2314,6 +2314,21 @@ class TestItemDetailView:
         response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
         assert response.status_code == 200
         assert response.context["reference"].by_same_authors == [shares_first]
+
+    @pytest.mark.slow
+    def test_a_reference_with_more_than_a_thousand_authors_opens(self, client, db):
+        # On SQLite, a query over every author's name at once exceeds the
+        # 1,000-deep expression limit on Django 5.2.
+        item = ItemFactory()
+        names = Name.objects.bulk_create(
+            Name(family=f"Author{number:04}") for number in range(1001)
+        )
+        ItemName.objects.bulk_create(
+            ItemName(item=item, name=name, role=NameRole.AUTHOR, order=order)
+            for order, name in enumerate(names)
+        )
+        response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+        assert response.status_code == 200
 
     def test_the_page_is_titled_with_the_full_title(self, client, db):
         # str(item) cuts a title at 80 characters for lists; the page about

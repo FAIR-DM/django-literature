@@ -163,11 +163,7 @@ class CatalogueListMixin:
 
     def get_queryset(self):
         """Prefetch what the reference component reads, for a constant query count."""
-        return (
-            super()
-            .get_queryset()
-            .prefetch_related("item_names__name", "item_dates", "item_identifiers")
-        )
+        return ReferencePage.with_credits(super().get_queryset())
 
     def get_model_info(self):
         """Name the collection ``CATALOGUE_NAME_PLURAL``, not the model's own name."""
@@ -704,11 +700,7 @@ class ItemUpdateView(PermissionRequiredMixin, EditorMixin, MVPDetailView):
 
     def get_queryset(self):
         """Prefetch the related rows the state reads."""
-        return (
-            super()
-            .get_queryset()
-            .prefetch_related("item_names__name", "item_dates", "item_identifiers")
-        )
+        return ReferencePage.with_credits(super().get_queryset())
 
     def get_context_data(self, **kwargs):
         """Add the editor's state, errors and configuration."""
@@ -754,11 +746,7 @@ class ItemDetailView(MVPDetailView):
 
     def get_queryset(self):
         """Prefetch the related rows the page renders."""
-        return (
-            super()
-            .get_queryset()
-            .prefetch_related("item_names__name", "item_dates", "item_identifiers")
-        )
+        return ReferencePage.with_credits(super().get_queryset())
 
     def get_page_title(self):
         """Title the page with the full title; ``str()`` cuts it at 80 characters."""
@@ -1459,7 +1447,7 @@ class ReferenceAutocompleteView(AutocompleteModelView):
 
     def hook_prepare_results(self, results):
         """Label each result, reading the page's references once."""
-        items = Item.objects.prefetch_related("item_dates", "item_names__name").in_bulk(
+        items = ReferencePage.with_credits(Item.objects).in_bulk(
             [result["id"] for result in results]
         )
         return [

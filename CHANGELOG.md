@@ -12,7 +12,9 @@ All notable changes to this project are documented in this file. The format foll
 
 - The BibTeX download protects the capitals of a title, so a reference manager does not lower-case them: `Attention {Is} {All} {You} {Need}`. A chapter's or conference paper's book title is protected the same way.
 - The CSL JSON download carries the reference's `citation-key`.
-- The RIS download writes a conference paper as `TY - CONF` with its proceedings in `C3` and its year in `C2`, and writes every date in `DA` as `YYYY/M/D/` (`2017///`, `1998/4//`, `2024/4/11/`).
+- The RIS download writes a conference paper as `TY - CONF` with its proceedings in `C3`, and writes every date in `DA` as `YYYY/M/D/` (`2017///`, `1998/4//`, `2024/4/11/`).
+- The RIS import reads a conference paper's proceedings title from `C3` when the record has no `T2` (`TY - CONF` and `TY - CPAPER`), so a downloaded conference paper imports again with its proceedings title.
+- A reference with more than about a thousand authors opens on SQLite with Django 5.2. The reference page, the catalogue and the other pages that show names load each credit with its name joined in, rather than prefetching `item_names__name`, which lists every name in one condition that SQLite refuses.
 - The catalogue table's Issued column writes dates as `2024-04-11`, so the column keeps its width from row to row.
 - The citation preview is 15.2 px on a wide screen, and the import preview's foot bar has rounded top corners and sits inside the page's width there.
 - The editor shows the text a date is held as, such as "in press", as the empty Published box's placeholder.

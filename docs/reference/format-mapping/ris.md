@@ -88,10 +88,11 @@ A reference type with no row above becomes `document` rather than failing the en
 | `TI` | `title` |
 | `VL` | `volume` |
 
-`T2` and `SP` map to different CSL variables depending on the entry's reference type, so
-they carry no single row above:
+`T2`, `C3` and `SP` map to different CSL variables depending on the entry's
+reference type, so they carry no single row above:
 
 - `T2` is `collection-title` on `BOOK`, `CLSWK`, `COMP`, `EDBOOK`, `ELEC`, `MAP`, `MULTI`, `RPRT`, `UNPB` — types that are already their own container — and `container-title` everywhere else.
+- `C3` is `container-title` on `CONF`, `CPAPER` when the entry has no `T2`: a conference paper names its proceedings there. Anywhere else it is kept under `custom["ris"]`.
 - `SP` is `number-of-pages` on `BOOK`, `EBOOK`, `EDBOOK`, `THES` — a whole work rather than something with a locator inside a container — and `page` everywhere else.
 
 ## Contributors
