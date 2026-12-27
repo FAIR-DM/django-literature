@@ -1,7 +1,7 @@
 # ADR-0008 — A format mints a citation key for every entry it hands over
 
 - **Status:** Accepted
-- **Context date:** spec 005 (FR-019 through FR-023, SC-003, SC-004), `literature/importers/ris.py`, `literature/converters.py` (`_resolve_citation_key`), issue #23
+- **Context date:** FS-005 (US-2), `literature/importers/ris.py`, `literature/converters.py` (`_resolve_citation_key`), issue #23
 
 ## Context
 

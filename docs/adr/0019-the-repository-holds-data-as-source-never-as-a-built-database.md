@@ -1,7 +1,7 @@
 # ADR-0019 — The repository holds data as source, never as a built database
 
 - **Status:** Accepted
-- **Context date:** spec 007 (D4), `demo/seed/catalogue.json`, issue #46
+- **Context date:** FS-018 (decisions.md, 007's D4), `demo/seed/catalogue.json`, issue #46
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""Search and filter definitions for the catalogue, shared by both presentations (FS-010, #96)."""
+"""Search and filter definitions for the catalogue, shared by both presentations (FS-008, #96)."""
 
 import django_filters
 from crispy_forms.helper import FormHelper
@@ -170,7 +170,7 @@ def counted(scope, field, label, *, newest_first=False):
 
 
 class ItemFilterSet(django_filters.FilterSet):
-    """The search and filters above every list of references (FS-010, #96).
+    """The search and filters above every list of references (FS-008 US-3, US-4, #96).
 
     Type and language are tick lists of the values the scope holds, with how many of
     each; the issued year is a range. Search covers contributor names, so there is no

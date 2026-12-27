@@ -1,13 +1,14 @@
 # ADR-0005 — Contributor ordering is scoped per (item, role) in the model, not via django-ordered-model
 
 - **Status:** Accepted (confirmed by Sam 2026-07-24)
-- **Context date:** `literature/models.py` (`ItemName`), spec 001 (FR-003), superseded spec 002, issue #11
+- **Context date:** `literature/models.py` (`ItemName`), FS-001 (US-2), the superseded specification
+  of the bundled admin (FS-006 decisions.md, "The bundled admin"), issue #11
 
 ## Context
 
 A contributor's position must be numbered *within its role* — the author list, the editor
 list, and so on each ordered independently — so that adding or reordering an author never
-shifts editor positions. Spec 001 (FR-003) specifies exactly this: ordering "scoped per
+shifts editor positions. FS-001 (US-2) specifies exactly this: ordering "scoped per
 `(item, role)`".
 
 `ItemName` was implemented with `django-ordered-model` (`OrderedModelBase`) using
@@ -25,9 +26,10 @@ enum, not a ForeignKey — and making it an FK purely to satisfy the library wou
 data model to fit a dependency. Separately, the field's `default=0` defeated the package's
 auto-assignment entirely, so every row was being saved with `order = 0`.
 
-Spec 002 (now superseded) had worked around the FK constraint by choosing the item-flat scope
-and justifying it as a UI preference; that rationale rested on a false premise (that
-`(item, role)` was a valid-but-worse option).
+The bundled admin's specification (now superseded; FS-006 decisions.md, "The bundled admin") had
+worked around the FK constraint by choosing the item-flat scope and justifying it as a UI
+preference; that rationale rested on a false premise (that `(item, role)` was a valid-but-worse
+option).
 
 ## Decision
 

@@ -1,7 +1,8 @@
 # ADR-0013 — No copyleft fixture enters this package
 
 - **Status:** Accepted
-- **Context date:** spec 005 (FR-030, *Verification corpus*), `tests/data/ris/`, `LICENSE`, issue #23
+- **Context date:** FS-005 (*What the import is proved against*), FS-018 (US-10), `tests/data/ris/`,
+  `LICENSE`, issue #23
 
 ## Context
 

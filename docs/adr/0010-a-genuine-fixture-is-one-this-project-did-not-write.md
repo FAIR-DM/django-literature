@@ -1,7 +1,8 @@
 # ADR-0010 — A genuine fixture is one this project did not write
 
 - **Status:** Accepted
-- **Context date:** spec 005 (FR-030, *Verification corpus*), `tests/data/ris/`, issue #23
+- **Context date:** FS-005 (*What the import is proved against*), FS-018 (US-10), `tests/data/ris/`,
+  issue #23
 
 ## Context
 

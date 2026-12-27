@@ -7,7 +7,8 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # django.setup() imports every INSTALLED_APPS entry before any command runs, so a missing
-# 'ui' extra is caught here rather than as a traceback from deep inside mvp or django_cotton (FS-007).
+# 'ui' extra is caught here rather than as a traceback from deep inside mvp or
+# django_cotton (FS-018 US-1).
 try:
     import mvp  # noqa: F401
 except ImportError:
@@ -28,7 +29,8 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 # its own (demo/models.py).
 AUTH_USER_MODEL = "demo.User"
 
-# DEMO_DB_PATH points the destructive seed_demo command at a scratch file in a test run (FS-007).
+# DEMO_DB_PATH points the destructive seed_demo command at a scratch file in a test run
+# (FS-018 US-3).
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -43,7 +45,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "demo",
-    # The front end, wired as docs/ui/installation.md documents (FS-007).
+    # The front end, wired as docs/ui/installation.md documents (FS-018).
     "literature",
     "django.contrib.sites",
     "django.contrib.staticfiles",
@@ -82,10 +84,10 @@ else:
     INSTALLED_APPS += ["django_watchfiles", "django_browser_reload"]
 
 # crispy-forms has no default pack: leaving this unset is an AttributeError on the first
-# form render (FS-008). Shared with tests/settings.py.
+# form render (FS-012). Shared with tests/settings.py.
 CRISPY_TEMPLATE_PACK = "daisyui"
 
-# The {% crispy %} tag checks the pack against this allowlist at template-compile time (FS-008).
+# The {% crispy %} tag checks the pack against this allowlist at template-compile time (FS-012).
 CRISPY_ALLOWED_TEMPLATE_PACKS = ["daisyui"]
 
 MIDDLEWARE = [
@@ -133,8 +135,8 @@ LOGIN_REDIRECT_URL = "literature:item-list"
 # (docs/ui/installation.md, tests/settings.py).
 STATIC_URL = "static/"
 
-# Where a preview's staged upload lives (FS-011, literature/ui/staging.py); the default
-# would be the working directory.
+# Where a preview's staged upload lives (FS-014 US-11, literature/ui/staging.py); the
+# default would be the working directory.
 MEDIA_ROOT = BASE_DIR / "demo" / "media"
 
 # Without a "default" icon renderer, any page in the UI app raises ImproperlyConfigured

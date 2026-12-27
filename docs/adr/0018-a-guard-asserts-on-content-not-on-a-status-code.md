@@ -1,7 +1,7 @@
 # ADR-0018 — A guard asserts on content, not on a status code
 
 - **Status:** Accepted
-- **Context date:** spec 007 (D3), `demo/smoke.py`, issue #46
+- **Context date:** FS-018 (decisions.md, 007's D3), `demo/smoke.py`, issue #46
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""The journal and publisher pages and their sidebar pickers' JSON (FS-006, #220).
+"""The journal and publisher pages and their sidebar pickers' JSON (FS-010, #220).
 
 Neither has a model: see ``literature.ui.scopes``.
 """

@@ -1,7 +1,7 @@
 # ADR-0002 — Identifier types are open, not a closed enum
 
 - **Status:** Accepted (confirmed by Sam 2026-07-23)
-- **Context date:** observed in `literature/models.py` (`ItemIdentifier`), `literature/choices.py` (`IdentifierType`), spec 001 (FR-017)
+- **Context date:** observed in `literature/models.py` (`ItemIdentifier`), `literature/choices.py` (`IdentifierType`), FS-001 (US-4)
 
 ## Context
 
@@ -12,10 +12,10 @@ restrict identifiers to a fixed `choices` set, or accept arbitrary types.
 ## Decision
 
 `ItemIdentifier.type` is a plain `CharField` with **no `choices=` validation** — any identifier
-type string is stored rather than rejected (FR-017). The `IdentifierType` enum lists the six known
-types for lookup, documentation, and format validation only; it is not a constraint. Known-type
-values are format-validated (`validators.py`); unknown types are stored as-is. Each item holds at
-most one identifier per type (`unique(item, type)`).
+type string is stored rather than rejected (FS-001 US-4). The `IdentifierType` enum lists the six
+known types for lookup, documentation, and format validation only; it is not a constraint.
+Known-type values are format-validated (`validators.py`); unknown types are stored as-is. Each item
+holds at most one identifier per type (`unique(item, type)`).
 
 ## Consequences
 

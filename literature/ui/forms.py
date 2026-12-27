@@ -1,4 +1,4 @@
-"""The forms the import pages share (FS-011, #103)."""
+"""The forms the import pages share (FS-014, #103)."""
 
 import re
 
@@ -9,7 +9,7 @@ from literature.importers import available_formats
 
 
 class ImportForm(forms.Form):
-    """Choose a configured format and a file to run it through (FS-011, #103).
+    """Choose a configured format and a file to run it through (FS-014 US-1, #103).
 
     Not a ``ModelForm``: the format resolves the file into entries and items, as
     the front end has no reading path of its own.
@@ -66,7 +66,7 @@ class PositionsField(forms.MultipleChoiceField):
 
 
 class ConfirmImportForm(forms.Form):
-    """Carry out the import a preview described (FS-011, #103).
+    """Carry out the import a preview described (FS-014 US-5, US-8, #103).
 
     The staged file's token and format live in the reader's own session, so
     nothing on the page can name someone else's upload. The one field names which

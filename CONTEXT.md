@@ -315,7 +315,7 @@ own pages. Part of the **UI app**.
 - `citation_key` uniqueness is batch-scoped, not global — a spec that assumes global uniqueness is
   wrong against the current model.
 - `ItemIdentifier.type` is deliberately un-validated at the choices layer; a spec that adds
-  `choices=` to it would break the store-unknown-types contract (FR-017).
+  `choices=` to it would break the store-unknown-types contract (FS-001 US-4).
 - One identifier per `(item, type)` and one date per `(item, date_type)` are current design limits,
   not oversights — widening either is a feature, not a fix.
 - An import is per **entry**, and an entry is atomic: it lands with its names, dates and identifiers

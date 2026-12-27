@@ -1,7 +1,7 @@
 # ADR-0016 — The front end arrives through an optional extra
 
 - **Status:** Accepted
-- **Context date:** spec 006 (D5), `pyproject.toml`, `literature/ui/`, issue #45
+- **Context date:** FS-006 (decisions.md, 006's D5), `pyproject.toml`, `literature/ui/`, issue #45
 
 ## Context
 

@@ -53,7 +53,7 @@ MIDDLEWARE = [
     "mvp.middleware.PreferencesMiddleware",
 ]
 
-# Both required together; see demo/settings.py for why (FS-008).
+# Both required together; see demo/settings.py for why (FS-012).
 CRISPY_TEMPLATE_PACK = "daisyui"
 CRISPY_ALLOWED_TEMPLATE_PACKS = ["daisyui"]
 

@@ -1,7 +1,8 @@
 # ADR-0030 — The import page accepts an unbounded upload from anyone who can reach it
 
 - **Status:** Accepted
-- **Context date:** spec 011 (FR-007, and the assumptions behind FR-041), issue #50
+- **Context date:** FS-014 (US-1, and its Behaviour, *Limits*), FS-006 (decisions.md, 011's D12),
+  issue #50
 
 ## Context
 

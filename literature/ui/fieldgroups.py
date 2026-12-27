@@ -5,8 +5,9 @@ from django.utils.translation import gettext_lazy as _
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 
 #: Field membership, one field in exactly one group. CSL publishes no type-to-field
-#: mapping, so this one follows specs/008-add-edit-remove-references/plan.md D-1; it
-#: governs presentation, never what can be stored.
+#: mapping, so this one follows D-1 of the plan kept at
+#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/008-add-edit-remove-references/plan.md
+#: It governs presentation, never what can be stored.
 GROUPS: dict[str, tuple[str, ...]] = {
     "core": ("type", "citation_key", "title", "abstract"),
     "general": (
@@ -80,7 +81,8 @@ GROUP_LABELS = {
 }
 
 #: Groups each type shows beyond ``core`` and ``general``; the code beside each entry is
-#: the criterion that decided it (specs/008-add-edit-remove-references/plan.md D-1).
+#: the criterion that decided it (D-1 of the same plan,
+#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/008-add-edit-remove-references/plan.md).
 #: ``titles`` is assigned to no type, so it is reached only through "Show every field".
 TYPE_GROUPS: dict[str, frozenset[str]] = {
     ItemType.ARTICLE: frozenset({"numbering"}),  # C4a
@@ -137,8 +139,9 @@ TYPE_GROUPS: dict[str, frozenset[str]] = {
 }
 
 #: Date slots that lead for each type beyond ``issued``, which is always on; the code
-#: beside each entry is the criterion that decided it. Both are defined in
-#: specs/012-reference-contributors-dates/plan.md D-5, which also says why this is not in ``GROUPS``.
+#: beside each entry is the criterion that decided it. Both are defined in D-5 of
+#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/012-reference-contributors-dates/plan.md,
+#: which also says why this is not in ``GROUPS``.
 TYPE_DATE_SLOTS: dict[str, frozenset[str]] = {
     ItemType.ARTICLE: frozenset(),  # DC6
     ItemType.ARTICLE_JOURNAL: frozenset({DateType.AVAILABLE_DATE}),  # DC2
