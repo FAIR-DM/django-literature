@@ -1,13 +1,15 @@
 # ADR-0007 — `import_entry` catches every exception by default, not a named few
 
 - **Status:** Accepted, amended 2026-08-04 for the maintainer's Phase 7 rework
-- **Context date:** spec 003 (FR-013, FR-014, FR-023), `literature/importers/base.py`, issue #21
+- **Context date:** FS-003 (US-1 scenario 7, US-2 scenarios 2, 5 and 6),
+  `literature/importers/base.py`, issue #21
 
 ## Context
 
 The import contract promises that bad file content is reported through the returned result rather
-than raised at the caller (FR-014), that every failure appears in that result (FR-013), and that no
-file content, however malformed, causes an unhandled error (FR-023).
+than raised at the caller (FS-003 US-2 scenario 2), that every failure appears in that result (US-1
+scenario 7), and that no file content, however malformed, causes an unhandled error (US-2 scenarios
+5 and 6).
 
 The first implementation caught the exceptions the contract names: `SkipEntry`, `EntryError` and
 `ValidationError` around converting an entry, and `ValidationError` and `IntegrityError` around
@@ -69,8 +71,9 @@ guarantee, not the guarantee itself.
 - **A subclass that overrides `import_entry` takes over this decision entirely.** It may narrow the
   net, widen it, or drop it — nothing in `BibFormat` prevents that, per the maintainer's ruling that
   the base class only has to get the job done when its instructions are followed, not police what a
-  subclass does instead. A subclass doing so is responsible for FR-013/FR-014/FR-023 holding for its
-  own entries; the base class no longer enforces them on its behalf once `import_entry` is replaced.
+  subclass does instead. A subclass doing so is responsible for FS-003 US-1 scenario 7 and US-2
+  scenarios 2, 5 and 6 holding for its own entries; the base class no longer enforces them on its
+  behalf once `import_entry` is replaced.
 - **Revisit if** `from_csl_json` ever becomes strict about the shape of its input and raises
   `ValidationError` for everything malformed. The narrow net would then be defensible for content in
   the default implementation, though a format with a bug in it would still escape.

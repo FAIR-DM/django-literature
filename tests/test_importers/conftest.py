@@ -25,7 +25,7 @@ def make_echo_format(entries, *, on_yield=None, format_name="echo"):
     recognised CSL type, or a ``custom`` block built to collide with
     itself) is passed through unchanged, so ``from_csl_json`` is what
     rejects it — exercising "lets a ValidationError out"
-    (``specs/003-import-contract/contracts/importers.md``).
+    (FS-003 US-2, scenario 5).
 
     ``on_yield``, when given, is called with each raw entry immediately
     before it is yielded — a hook for observing how the runner consumes

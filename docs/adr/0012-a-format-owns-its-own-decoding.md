@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, in part superseded by ADR 0026
 - **Partly superseded by:** [ADR 0026](0026-a-format-accepts-a-text-or-a-binary-handle.md): decoding still belongs to the format, but a format no longer names one mode and refuses the other. The title's second clause no longer holds.
-- **Context date:** spec 005 (FR-034, Edge Cases), `literature/importers/ris.py` (`RISParser.parse`), `literature/importers/base.py`, issue #23
+- **Context date:** FS-005 (US-4 scenario 6), `literature/importers/ris.py` (`RISParser.parse`), `literature/importers/base.py`, issue #23
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""The catalogue as a table (FS-009, #87)."""
+"""The catalogue as a table (FS-008 US-1, #87)."""
 
 import django_tables2 as tables
 from django.db.models import F

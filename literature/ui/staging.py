@@ -19,8 +19,9 @@ class StagedUpload:
     configuring remote storage gets staging on it for free. Every staged
     file lives under :attr:`directory`, named by a random token that carries
     no relationship to the file's own name or contents — the token is only
-    ever useful to whoever was handed it (FS-011, #103). Which reader staged which
-    file is the session's concern, held by the calling view, never the token's.
+    ever useful to whoever was handed it (FS-014 US-11, #103). Which reader
+    staged which file is the session's concern, held by the calling view,
+    never the token's.
 
     Args:
         storage: The Django storage to stage on. Defaults to ``default_storage``.

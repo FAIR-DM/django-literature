@@ -74,7 +74,7 @@ class BibFormat(abc.ABC):
     :meth:`to_csl_json`, and optionally :meth:`handle_for`. Every other method
     drives the workflow those stages plug into and may be overridden; the base
     class does not police what a subclass does with them. The full contract is
-    ``specs/003-import-contract/contracts/importers.md``.
+    FS-003, ``specs/003-importing-a-bibliography-file/spec.md``.
     """
 
     #: The name a caller runs an import under, and the key the ``LITERATURE``

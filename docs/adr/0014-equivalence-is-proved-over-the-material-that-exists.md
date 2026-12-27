@@ -1,7 +1,8 @@
 # ADR-0014 — Cross-producer equivalence is proved over the material that exists, and labelled where it does not
 
 - **Status:** Accepted
-- **Context date:** spec 005 (SC-005, FR-029, FR-030, *Verification corpus*, Refinements 2026-08-05), `tests/data/ris/`, issue #23
+- **Context date:** FS-005 (US-5, *What the import is proved against*; decisions.md, "2026-08-05 —
+  the verification corpus is not one matched reference set"), `tests/data/ris/`, issue #23
 
 ## Context
 

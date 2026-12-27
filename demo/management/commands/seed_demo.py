@@ -1,4 +1,7 @@
-"""``python manage.py seed_demo`` — reload the demo catalogue from its seed file (FS-007)."""
+"""``python manage.py seed_demo`` — reload the demo catalogue from its seed file.
+
+Specified in FS-018.
+"""
 
 import json
 import os
@@ -91,7 +94,7 @@ class Command(BaseCommand):
         # the delete and leaves the previous catalogue in place.
         with transaction.atomic():
             # Name is not reachable from Item's cascade; deleting Item alone would leave
-            # every loaded contributor behind (FS-007).
+            # every loaded contributor behind (FS-018 US-3).
             Item.objects.all().delete()
             Name.objects.all().delete()
 
@@ -104,7 +107,8 @@ class Command(BaseCommand):
             loaded = from_csl_json_list(entries)
 
             if len(loaded) != len(entries):
-                # from_csl_json_list skips invalid entries rather than raising (FS-007).
+                # from_csl_json_list skips invalid entries rather than raising
+                # (FS-018 US-3).
                 loaded_keys = {item.citation_key for item in loaded}
                 missing = [
                     key_of(entry) or "<unidentified entry>"

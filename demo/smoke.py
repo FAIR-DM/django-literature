@@ -1,4 +1,7 @@
-"""The demo guard's assertion script, speaking real HTTP to a running demo server (FS-007, FS-008, FS-009, FS-011, FS-012)."""
+"""The demo guard's assertion script, speaking real HTTP to a running demo server.
+
+Specified in FS-018 US-6, US-7.
+"""
 
 # Standard library only and run directly against a live server, not under pytest.
 # It knows one address, the catalogue list, and follows links from there: a script
@@ -16,11 +19,12 @@ import uuid
 from html.parser import HTMLParser
 from pathlib import Path
 
-# Beside the seed data: the walk speaks HTTP only, so it cannot ask the app registry (FS-011).
+# Beside the seed data: the walk speaks HTTP only, so it cannot ask the app registry
+# (FS-018 US-7).
 IMPORT_FIXTURE_PATH = Path(__file__).resolve().parent / "seed" / "import-sample.bib"
 
 # DEBUG is on in the demo: an unbounded body would put Django's technical-500 page
-# into a public CI log (FS-007).
+# into a public CI log (FS-018 US-6).
 BODY_EXCERPT_LIMIT = 500
 
 ITEM_LINK_RE = re.compile(r'href="(?P<path>/catalogue/\d+/)"[^>]*>(?P<text>[^<]+)<')
@@ -46,12 +50,12 @@ def filter_control_re(name: str) -> re.Pattern[str]:
 
 
 # Matches the second-page link, which joins other parameters with `&amp;`. The captured
-# group is raw HTML: unescape it before building a URL (FS-010).
+# group is raw HTML: unescape it before building a URL (FS-018 US-6).
 SECOND_PAGE_LINK_RE = re.compile(
     r'href="(?P<query>\?(?:[^"]*&(?:amp;)?)?page=2(?:&(?:amp;)?[^"]*)?)"'
 )
 
-# The Add, Edit, Delete and Import actions (FS-008, FS-011). They capture the address
+# The Add, Edit, Delete and Import actions (FS-012, FS-014). They capture the address
 # only: the button's text sits behind an icon element, not right after the href.
 CREATE_LINK_RE = re.compile(r'href="(?P<path>/catalogue/add/)"')
 EDIT_LINK_RE = re.compile(r'href="(?P<path>/catalogue/\d+/update/)"')
@@ -69,7 +73,7 @@ EDITOR_USERNAME = "editor.user"
 EDITOR_PASSWORD = "password"  # noqa: S105 — the demo's published login, not a secret
 
 # Unlike the patterns above, these match a <form>'s action: confirming and restarting
-# an import are POSTs, never links (FS-011).
+# an import are POSTs, never links (FS-018 US-7).
 CONFIRM_IMPORT_RE = re.compile(
     r'<form[^>]+action="(?P<path>/catalogue/import/confirm/)"'
 )
@@ -80,7 +84,7 @@ RESTART_IMPORT_RE = re.compile(
 
 
 class FormFieldParser(HTMLParser):
-    """Collect field name to current value for the first ``<form>`` on a page (FS-008).
+    """Collect field name to current value for the first ``<form>`` on a page (FS-018).
 
     The shell's sign-out form, posted to ``SIGN_OUT_PATH``, is not the page's form and
     is skipped.
@@ -184,7 +188,9 @@ class FormFieldParser(HTMLParser):
 
 
 def form_fields(body: str) -> dict[str, str]:
-    """Return the name to value pairs the first ``<form>`` in ``body`` would post (FS-008).
+    """Return the name to value pairs the first ``<form>`` in ``body`` would post.
+
+    Specified in FS-018.
 
     Args:
         body: The page's HTML.
@@ -239,7 +245,9 @@ def editor_post(body: str, state: dict) -> dict[str, str]:
 def encode_multipart(
     fields: dict[str, str], files: dict[str, tuple[str, bytes, str]]
 ) -> tuple[bytes, str]:
-    """Build a ``multipart/form-data`` body and its ``Content-Type`` header value (FS-011).
+    """Build a ``multipart/form-data`` body and its ``Content-Type`` header value.
+
+    Specified in FS-018.
 
     A second encoder beside ``post``'s urlencoding, as a file cannot ride in a
     urlencoded body and only the import form carries one.
@@ -272,14 +280,17 @@ def encode_multipart(
 
 
 class SmokeCheckFailed(Exception):
-    """Report a failed check with its URL, status and a bounded body excerpt (FS-007)."""
+    """Report a failed check with its URL, status and a bounded body excerpt.
+
+    Specified in FS-018.
+    """
 
 
 class DemoWalk:
-    """Walk the demo from its catalogue list, following links only (FS-007).
+    """Walk the demo from its catalogue list, following links only (FS-018 US-6).
 
     One cookie-carrying opener serves every request, as a form's CSRF cookie set on
-    GET must travel with the POST back (FS-008).
+    GET must travel with the POST back (FS-018 US-7).
 
     Args:
         base_url: The running demo's address.
@@ -320,12 +331,12 @@ class DemoWalk:
 
         self.walk_write_pass(list_url, list_body)
         self.walk_related_rows(list_url, list_body)
-        # Last (FS-011): it leaves references behind, which would break
+        # Last (FS-018 US-7): it leaves references behind, which would break
         # walk_narrowed_catalogue's membership assertions on a second run.
         self.walk_import(list_url, list_body)
 
     def walk_narrowed_catalogue(self, list_url, list_body):
-        """Check a search, a filter and a page move over a narrowed result (FS-010).
+        """Check a search, a filter and a page move over a narrowed result (FS-018).
 
         Each step submits one query parameter alone, as a browser does when the other
         controls are untouched. Assertions are on the references present and absent,
@@ -383,7 +394,8 @@ class DemoWalk:
                 filter_body,
             )
 
-        # The seed's dominant language clears the page size, so page 2 of it is real (FS-010).
+        # The seed's dominant language clears the page size, so page 2 of it is real
+        # (FS-018 US-6).
         narrowed_url = f"{list_url}?{urllib.parse.urlencode({'language': 'en'})}"
         narrowed_body = self.get(narrowed_url)
         if "Cien años de soledad" in narrowed_body:
@@ -438,7 +450,9 @@ class DemoWalk:
             )
 
     def walk_to_contributor(self, item_links):
-        """Follow the list's reference links in order until one has a contributor (FS-007).
+        """Follow the list's reference links in order until one has a contributor.
+
+        Specified in FS-018.
 
         Args:
             item_links: ``(path, title)`` pairs from the catalogue list.
@@ -481,7 +495,7 @@ class DemoWalk:
         )
 
     def walk_write_pass(self, list_url, list_body):
-        """Create, correct and remove a reference over HTTP (FS-008).
+        """Create, correct and remove a reference over HTTP (FS-018 US-7).
 
         Every POST carries the whole reference the page opened with back, with only the
         part the step changes: a bare state would blank the rest, which is the defect
@@ -600,7 +614,9 @@ class DemoWalk:
             )
 
     def walk_related_rows(self, list_url, list_body):
-        """Credit a contributor, date and identify a reference through its edit form (FS-012).
+        """Credit a contributor, date and identify a reference through its edit form.
+
+        Specified in FS-018.
 
         Creates and removes its own reference, so a persistent demo database is left
         as found. Each addition is its own POST, so a broken flow is named on its own
@@ -738,7 +754,9 @@ class DemoWalk:
         self.post(delete_url, delete_url, delete_fields)
 
     def walk_import(self, list_url, list_body):
-        """Preview the fixture file, confirm it, and check the catalogue and its message (FS-011).
+        """Preview the fixture file, confirm it, and check the catalogue and message.
+
+        Specified in FS-018.
 
         Asserts that the preview lands on its own address, reports the two entries that
         convert and the one that does not with an actionable reason
@@ -900,7 +918,7 @@ class DemoWalk:
                 )
 
     def _check_import_report(self, url, body, what):
-        """Check the three assertions a preview and a real report both satisfy (FS-011).
+        """Check the three assertions a preview and a real report both satisfy (FS-018).
 
         Args:
             url: The address the body was fetched from.
@@ -955,7 +973,9 @@ class DemoWalk:
             self.fail(login_url, 200, f"{EDITOR_USERNAME} could not sign in", body)
 
     def get(self, url):
-        """GET a URL, following redirects, and fail if any lands on a login page (FS-007).
+        """GET a URL, following redirects, and fail if any lands on a login page.
+
+        Specified in FS-018.
 
         Args:
             url: The address to fetch.
@@ -967,7 +987,7 @@ class DemoWalk:
         return body
 
     def post(self, url, referer, fields):
-        """POST fields to a URL through the walk's shared opener (FS-008).
+        """POST fields to a URL through the walk's shared opener (FS-018 US-7).
 
         Args:
             url: The address to post to.
@@ -983,7 +1003,9 @@ class DemoWalk:
         return self.fetch(request, url)
 
     def fetch(self, request, display_url):
-        """Send a request through the shared opener, failing on an error or a login page (FS-007).
+        """Send a request through the shared opener, failing on an error or login page.
+
+        Specified in FS-018.
 
         Args:
             request: A URL string or a ``urllib.request.Request``.
@@ -1002,7 +1024,8 @@ class DemoWalk:
         except urllib.error.URLError as exc:
             self.fail(display_url, None, f"could not connect: {exc.reason}")
 
-        # Every page the walk reaches is open to it, so a login redirect is a failure (FS-007).
+        # Every page the walk reaches is open to it, so a login redirect is a failure
+        # (FS-018 US-6).
         if "login" in urllib.parse.urlparse(final_url).path.lower():
             self.fail(
                 display_url,

@@ -68,7 +68,7 @@ def _isbn10_valid(digits: str) -> bool | None:
         ``True`` if *digits* is a valid ISBN-10, ``False`` if it has ISBN-10's
         shape but the wrong check digit, ``None`` if it does not have ISBN-10's
         shape at all. The three-way return lets :func:`validate_isbn` tell
-        "malformed" from "one mistyped digit" apart (FS-012).
+        "malformed" from "one mistyped digit" apart (FS-001 US-5).
     """
     if not re.match(r"^\d{9}[\dX]$", digits, re.IGNORECASE):
         return None
@@ -98,8 +98,8 @@ def validate_isbn(value: str) -> None:
     """Validate an ISBN-10 or ISBN-13 value (hyphens and spaces ignored).
 
     A value that matches neither shape at all and a value that matches one
-    shape but carries the wrong check digit are reported apart (FS-012): the
-    latter is the commonest real error — a single mistyped character — and
+    shape but carries the wrong check digit are reported apart (FS-001 US-5):
+    the latter is the commonest real error — a single mistyped character — and
     the case a well-formed example helps least with.
 
     Args:

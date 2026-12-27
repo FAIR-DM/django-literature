@@ -1,7 +1,7 @@
 # ADR-0015 — A reference page is addressed by its primary key
 
 - **Status:** Accepted
-- **Context date:** spec 006 (D2), `literature/ui/urls.py`, issue #45
+- **Context date:** FS-009 (decisions.md, 006's D2), `literature/ui/urls.py`, issue #45
 
 ## Context
 

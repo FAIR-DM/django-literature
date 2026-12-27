@@ -1,7 +1,7 @@
 # ADR-0011 — The RIS parser is hand-rolled, and takes no parsing library
 
 - **Status:** Accepted
-- **Context date:** spec 005 (FR-006 through FR-010, FR-018), `literature/importers/ris.py`, issue #23
+- **Context date:** FS-005 (US-3, US-4, US-6), `literature/importers/ris.py`, issue #23
 
 ## Context
 

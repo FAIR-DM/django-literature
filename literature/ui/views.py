@@ -183,7 +183,7 @@ class CatalogueListMixin:
 
 
 class ItemListView(CatalogueListMixin, MVPListView):
-    """The catalogue list (FS-006, #55)."""
+    """The catalogue list (FS-008 US-6, #55)."""
 
     filterset_class = ItemFilterSet
     # The search and filters are the toolbar the filter form's layout draws.
@@ -204,7 +204,7 @@ class ItemListView(CatalogueListMixin, MVPListView):
 
 
 class ItemTableView(MVPTableView):
-    """The catalogue as a table (FS-009, #87).
+    """The catalogue as a table (FS-008 US-1, #87).
 
     ``urls.py`` points the ``item-list`` route at it by default
     (docs/adr/0033-the-catalogue-view-is-chosen-by-a-setting.md).
@@ -399,7 +399,7 @@ class EditorMixin:
 
 
 class ItemCreateView(PermissionRequiredMixin, EditorMixin, MVPFormView):
-    """Enter a reference by hand (FS-008, #74).
+    """Enter a reference by hand (FS-012 US-2, #74).
 
     ``?type=<value>`` starts the page with that type chosen and one empty author row;
     without it the page starts with the tiles for choosing a type.
@@ -458,7 +458,7 @@ EXPORT_HELP = [
 
 
 class ItemImportView(PermissionRequiredMixin, MVPFormView):
-    """Choose a format and a file (FS-011, #103).
+    """Choose a format and a file (FS-014 US-1, #103).
 
     ``model = Item`` although the form is not a ``ModelForm``: ``MVPFormView``
     raises ``ImproperlyConfigured`` with no model, and the breadcrumb belongs
@@ -543,7 +543,7 @@ class ItemImportView(PermissionRequiredMixin, MVPFormView):
 
 
 class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
-    """Rebuild the preview from the staged file on every GET (FS-011, #103, #221).
+    """Rebuild the preview from the staged file on every GET (FS-014 US-2, #103, #221).
 
     A dry run, not a stored result: reloading re-reads the staged file and
     changes nothing. Each entry is shown as the reference it describes, and one the
@@ -592,7 +592,7 @@ class ItemImportPreviewView(PermissionRequiredMixin, MVPFormView):
 
 
 class ItemImportRestartView(PermissionRequiredMixin, View):
-    """Discard the staged file and return to an empty import form (FS-011, #103)."""
+    """Discard the staged file and return to an empty import form (FS-014, #103)."""
 
     permission_required = ADD_PERMISSION
 
@@ -609,9 +609,10 @@ class ItemImportRestartView(PermissionRequiredMixin, View):
 class ItemImportConfirmView(PermissionRequiredMixin, View):
     """Carry out the import a preview described, then return to the catalogue.
 
-    FS-011, #103. The staged file's token and format come from the reader's own
-    session, never from the page. Every outcome, including one with nothing to
-    confirm, returns to the catalogue through the messages framework.
+    FS-014 US-5 and US-8, #103. The staged file's token and format come from
+    the reader's own session, never from the page. Every outcome, including one
+    with nothing to confirm, returns to the catalogue through the messages
+    framework.
     """
 
     permission_required = ADD_PERMISSION
@@ -687,7 +688,7 @@ class ItemImportConfirmView(PermissionRequiredMixin, View):
 
 
 class ItemUpdateView(PermissionRequiredMixin, EditorMixin, MVPDetailView):
-    """Correct a reference that is wrong (FS-008, #74)."""
+    """Correct a reference that is wrong (FS-012 US-5, #74)."""
 
     model = Item
     permission_required = CHANGE_PERMISSION
@@ -727,7 +728,7 @@ class ItemUpdateView(PermissionRequiredMixin, EditorMixin, MVPDetailView):
 
 
 class ItemDetailView(MVPDetailView):
-    """The reference page (FS-006, #55)."""
+    """The reference page (FS-009 US-1, #55)."""
 
     model = Item
     template_name = "literature/ui/item_detail.html"
@@ -1218,7 +1219,7 @@ class CitationStyleView(View):
 
 
 class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
-    """Remove a reference that does not belong (FS-008, #74)."""
+    """Remove a reference that does not belong (FS-012 US-16, #74)."""
 
     model = Item
 
@@ -1255,7 +1256,7 @@ class ItemDeleteView(PermissionRequiredMixin, MVPDeleteView):
 
 
 class ContributorDetailView(CatalogueListMixin, MVPListView):
-    """The contributor page (FS-006, #55; redesigned in #219).
+    """The contributor page (FS-010 US-1, #55; redesigned in #219).
 
     A contributor's page is the catalogue narrowed to what one name record is
     credited on, with the same search and filters as every list of references and a

@@ -1,4 +1,4 @@
-"""Finding the references the catalogue already holds (FS-011, #221).
+"""Finding the references the catalogue already holds (FS-003 US-7, #221).
 
 An entry is held already when a stored reference has the same DOI, ISBN or PubMed id,
 or the same title written the same way. Nothing is merged: a caller shows the stored

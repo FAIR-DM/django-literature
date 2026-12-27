@@ -1,7 +1,7 @@
 # ADR-0006 — An imported entry is stored whole or not at all, by default
 
 - **Status:** Accepted, amended 2026-08-04 for the maintainer's Phase 7 rework
-- **Context date:** spec 003 (FR-006, SC-008), `literature/importers/base.py`, issue #21
+- **Context date:** FS-003 (US-2 scenario 1), `literature/importers/base.py`, issue #21
 
 ## Context
 
@@ -42,11 +42,12 @@ entries where the second violates the `(item, type)` unique constraint on `ItemI
 entries one and three storing normally and entry two leaving nothing.
 
 **Amendment, 2026-08-04.** The workflow that used to live in a module-level runner now lives on
-`BibFormat` as ordinary, overridable methods (spec.md Refinements #2), and the maintainer's ruling
-was explicit that nothing should try to stop a subclass from replacing any of them. `import_entry`
-is one of those methods. This ADR's decision was originally written as something the contract
-enforced on every format without exception; that is no longer literally true, and restating it as
-what the base class does *by default* is this amendment's whole purpose.
+`BibFormat` as ordinary, overridable methods (FS-003 decisions.md, the 2026-08-04 maintainer review,
+change 2), and the maintainer's ruling was explicit that nothing should try to stop a subclass from
+replacing any of them. `import_entry` is one of those methods. This ADR's decision was originally
+written as something the contract enforced on every format without exception; that is no longer
+literally true, and restating it as what the base class does *by default* is this amendment's whole
+purpose.
 
 ## Consequences
 

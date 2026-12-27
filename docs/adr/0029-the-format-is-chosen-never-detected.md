@@ -1,7 +1,7 @@
 # ADR-0029 — The format is chosen, never detected
 
 - **Status:** Superseded by [ADR 0039](0039-the-import-page-suggests-the-format-from-the-files-name.md)
-- **Context date:** spec 011 (FR-005, FR-007), `literature/ui/forms.py`, issue #50
+- **Context date:** FS-014 (US-1), `literature/ui/forms.py`, issue #50
 
 ## Context
 
@@ -24,8 +24,8 @@ so a project that adds a format gets it in the list without this page being revi
   is a set of entries reported as created and quietly wrong. Choosing wrongly, by contrast, is
   reported: the format itself says "No BibTeX entries found. Is this a BibTeX file?" on every entry,
   through the ordinary report rather than as an error, so the reader is told rather than misled.
-- This is the same argument that settled reading BibLaTeX as classic BibTeX (spec 004): a refusal a
-  reader can act on beats a silent misreading.
+- This is the same argument that settled reading BibLaTeX as classic BibTeX (FS-004 decisions.md
+  D2): a refusal a reader can act on beats a silent misreading.
 - A reader who does not know what their file is has to find out. That cost is real and is accepted:
   it falls on the one person in the exchange who can actually resolve it.
 - Nothing in the package may inspect an uploaded file's content to make a routing decision, which

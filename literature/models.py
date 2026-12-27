@@ -710,7 +710,10 @@ class ItemDate(models.Model):
         return self.date_type
 
     def clean(self) -> None:
-        """Require a ``begin`` for any ``end``, and an ``end`` no earlier than it (FS-012)."""
+        """Require a ``begin`` for any ``end``, and an ``end`` no earlier than it.
+
+        Specified in FS-001.
+        """
         # begin and end may still be a raw string here (a blank form field, or a
         # caller that skipped full_clean()), so normalize before comparing.
         to_partial_date = PartialDateField().to_python

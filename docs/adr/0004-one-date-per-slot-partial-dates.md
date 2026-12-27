@@ -1,7 +1,8 @@
 # ADR-0004 — One date per CSL slot, stored as partial dates
 
 - **Status:** Accepted (confirmed by Sam 2026-07-23)
-- **Context date:** observed in `literature/models.py` (`ItemDate`), `literature/choices.py` (`DateType`), spec 001
+- **Context date:** observed in `literature/models.py` (`ItemDate`), `literature/choices.py`
+  (`DateType`), FS-001 (US-3)
 
 ## Context
 

@@ -46,12 +46,12 @@ class TestAssignmentCeiling:
     def test_article_journal_uses_fewer_than_half_the_forms_fields(self):
         groups = FieldGroups.groups_for(ItemType.ARTICLE_JOURNAL)
         assigned_field_count = sum(len(FieldGroups.GROUPS[group]) for group in groups)
-        # Half of the 60 fields the groups held when this ceiling was set
-        # (specs/008-add-edit-remove-references/tasks.md T002), wide enough for
-        # a legitimately broad type while still failing a mapping that assigns
-        # everything to everything. Five of the 60 were never on the form and
-        # left the model under ADR 0035, which changed no type's assignment, so
-        # the bound stays at that count rather than moving with them.
+        # Half of the 60 fields the groups held when this ceiling was set (T002 in
+        # https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/008-add-edit-remove-references/tasks.md),
+        # wide enough for a legitimately broad type while still failing a mapping
+        # that assigns everything to everything. Five of the 60 were never on the
+        # form and left the model under ADR 0035, which changed no type's
+        # assignment, so the bound stays at that count rather than moving with them.
         assert assigned_field_count < 30
 
 

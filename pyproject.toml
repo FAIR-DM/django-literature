@@ -108,7 +108,7 @@ extend_exclude = ["tasks.py", "tests/", "demo/", "docs/"]
 # django-filter has the same problem in the other direction: uninstalled,
 # deptry's guess replaces "-" with "_" and gets `django_filter` (singular) —
 # the real module `literature/ui/filters.py` imports is `django_filters`
-# (plural). Confirmed against deptry.dependency.Dependency directly (T001):
+# (plural). Confirmed against deptry.dependency.Dependency directly (FS-008):
 # without this entry it warns and assumes the wrong name.
 [tool.deptry.package_module_name_map]
 django-mvp = "mvp"
@@ -179,14 +179,16 @@ Repository = "https://github.com/FAIR-DM/django-literature"
 # literature/ui/templates/ directly — its subject is not a Python module, so
 # there is no literature/ui/templates.py to mirror (Article X's declared
 # exception). Each entry is declared with the commit that creates its file, so
-# the conformance gate stays green between stories; T025 (Phase 5) checks the
-# final list rather than assembling it. test_architecture.py takes the package
-# boundary as its subject, test_packaging.py takes pyproject.toml, and
+# the conformance gate stays green between stories; task T025 of
+# https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/006-browse-reference-catalogue/tasks.md
+# checks the final list rather than assembling it. test_architecture.py takes the
+# package boundary as its subject, test_packaging.py takes pyproject.toml, and
 # test_boot.py takes the core booting with the UI app absent — none of the four
 # mirrors a Python module.
 # tests/test_demo/ is declared once, as a directory prefix: its subject is the
 # demo project, which lives outside the literature/ source tree the mirror
-# rule is defined against (plan.md D-9).
+# rule is defined against (D-9 of
+# https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/007-runnable-demo-project/plan.md).
 non-mirror-paths = [
     "tests/test_ui/test_architecture.py",
     "tests/test_ui/test_boot.py",

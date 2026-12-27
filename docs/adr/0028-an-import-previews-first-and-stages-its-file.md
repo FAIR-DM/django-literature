@@ -1,7 +1,7 @@
 # ADR-0028 — An import previews first, and stages its file against the session
 
 - **Status:** Accepted
-- **Context date:** spec 011 (FR-030 reversed, FR-031 amended, FR-038 through FR-044),
+- **Context date:** FS-014 (US-2, US-5, US-6, US-8, US-11),
   `literature/ui/staging.py`, `literature/ui/views.py`, issue #108
 
 ## Context

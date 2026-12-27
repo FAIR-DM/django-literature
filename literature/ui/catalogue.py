@@ -10,7 +10,7 @@ DEFAULT_CATALOGUE_VIEW = "literature.ui.views.ItemTableView"
 
 
 def catalogue_view_class():
-    """Return the view class the catalogue route serves (FS-009, #87).
+    """Return the view class the catalogue route serves (FS-008 US-8, #87).
 
     The route is ``literature:item-list`` and serves the table by default. A
     project names ``ItemListView`` or a subclass of either view as a dotted

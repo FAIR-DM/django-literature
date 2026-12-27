@@ -36,9 +36,10 @@ Both files hold bibliographic metadata only, which is factual, and nothing perso
 
 ## The equivalence pair
 
-`equivalence_classic.bib` and `equivalence_biblatex.bib` are SC-005's evidence: the same three
-references, once in each dialect, asserted to produce equivalent catalogue records (item type,
-contributors and their order, dates and their precision, and identifiers).
+`equivalence_classic.bib` and `equivalence_biblatex.bib` are the evidence for FS-004 US-6,
+scenario 8: the same three references, once in each dialect, asserted to produce equivalent
+catalogue records (item type, contributors and their order, dates and their precision, and
+identifiers).
 
 `equivalence_classic.bib` is not constructed. It is three entries (`LeCun_2015`, `Akiba_2019`,
 `Lamport_1978`) copied verbatim, byte for byte, out of `real_crossref_classic.bib` — the same

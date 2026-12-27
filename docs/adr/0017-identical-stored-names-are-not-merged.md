@@ -1,7 +1,8 @@
 # ADR-0017 — Identical stored names are not merged
 
 - **Status:** Accepted
-- **Context date:** spec 006 (D7), `literature/ui/views.py` (`ContributorDetailView`), issue #45
+- **Context date:** FS-010 (decisions.md, 006's D7), `literature/ui/views.py`
+  (`ContributorDetailView`), issue #45
 
 ## Context
 

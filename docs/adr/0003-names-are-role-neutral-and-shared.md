@@ -1,7 +1,7 @@
 # ADR-0003 — Names are role-neutral and shared; role and order live on ItemName
 
 - **Status:** Accepted (confirmed by Sam 2026-07-23)
-- **Context date:** observed in `literature/models.py` (`Name`, `ItemName`), spec 001
+- **Context date:** observed in `literature/models.py` (`Name`, `ItemName`), FS-001 (US-2)
 
 ## Context
 

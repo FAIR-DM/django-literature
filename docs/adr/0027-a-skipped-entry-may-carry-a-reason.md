@@ -1,8 +1,8 @@
 # ADR-0027 — A skipped entry may carry a reason
 
 - **Status:** Accepted
-- **Context date:** spec 011 (FR-018, amended FR-028), `literature/importers/results.py`, issue #107,
-  issue #109
+- **Context date:** FS-003 (US-4; decisions.md, 011's D18), FS-014 (US-2),
+  `literature/importers/results.py`, issue #107, issue #109
 
 ## Context
 
@@ -35,10 +35,10 @@ formats use, and `BibFormat.import_entries`, for a format that raises while the 
 read. Whoever reads the report should not be able to tell which of the two recognised the element,
 only what was skipped and why.
 
-This changes the import contract, which FR-028 forbade changing outside a recorded decision. FR-028
-is amended rather than worked around: the change is additive (a reason on a skipped entry is a field
-that was previously always absent), and the invariant that a created entry carries none is
-untouched.
+This changes the import contract, which 011's FR-028 (FS-003 decisions.md, 011's D18) forbade
+changing outside a recorded decision. FR-028 is amended rather than worked around: the change is
+additive (a reason on a skipped entry is a field that was previously always absent), and the
+invariant that a created entry carries none is untouched.
 
 The alternative — the front end inventing its own words for a skipped row — was rejected outright.
 It would mean the interface stating an explanation the importer never gave, which is worse than
