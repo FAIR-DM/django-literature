@@ -6,7 +6,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 
 ## User stories
 
-### US-1 — A developer imports a `.bib` file by naming the BibTeX format
+### US-1 — A developer imports a `.bib` file by naming the BibTeX format — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -21,7 +23,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 9. **Given** an entry with a DOI, an ISBN, an ISSN and a web address, in field names of any case (`doi`, `DOI`), **When** it is imported, **Then** each is stored as an identifier of its own type.
 10. **Given** a file of 500 entries, **When** it is imported, **Then** every entry is stored and reported, numbered in file order.
 
-### US-2 — A developer finds each imported entry by the cite key the file gave it
+### US-2 — A developer finds each imported entry by the cite key the file gave it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -30,7 +34,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 3. **Given** two entries in one file under one cite key, **When** they are imported, **Then** both are created, both are reported under that key, and both items carry it.
 4. **Given** an entry whose cite key is longer than the citation key column, **When** it is imported, **Then** that entry alone fails, with a reason naming the limit.
 
-### US-3 — A developer imports a file whose entries draw on `@string` macros and `crossref` parents
+### US-3 — A developer imports a file whose entries draw on `@string` macros and `crossref` parents — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -42,7 +48,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 6. **Given** an entry whose `crossref` names an entry the file does not contain, **When** it is imported, **Then** the entry is created, and its `crossref` is kept under `custom["bibtex"]`.
 7. **Given** an entry that writes the same field twice, **When** it is imported, **Then** the first value is used.
 
-### US-4 — A developer imports a messy export without losing a reference
+### US-4 — A developer imports a messy export without losing a reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -55,7 +63,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 7. **Given** a language written as a name, such as `english`, `ngerman` or `british`, **When** it is imported, **Then** the item's language is its tag (`en`, `de`, `en-GB`). **Given** a value already written as a tag, **Then** it is kept. **Given** a name the format does not know, **Then** the entry is created and the value is kept under `custom["bibtex"]`, never cut short.
 8. **Given** every file in the committed corpus, **When** each is imported, **Then** no entry is refused for something normalising would have resolved, and no stored value keeps a LaTeX escape the decoder recognises.
 
-### US-5 — A developer is told what was skipped or refused in a BibTeX file, and why
+### US-5 — A developer is told what was skipped or refused in a BibTeX file, and why — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -68,7 +78,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 7. **Given** an empty file, or one holding only `@string` macros, **When** it is imported, **Then** the import succeeds with an empty result. **Given** a file holding only comments, **Then** nothing is created and the comment is reported as skipped.
 8. **Given** values built to stress the reader, such as long runs of `&`, an enormous character reference, braces nested thousands deep or a very long value, **When** they are imported, **Then** the import finishes, and no file in the corpus makes it raise.
 
-### US-6 — A developer imports a BibLaTeX export the same way, without naming the dialect
+### US-6 — A developer imports a BibLaTeX export the same way, without naming the dialect — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -81,7 +93,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 7. **Given** an entry with a `date` and a `year` that disagree, or a `journaltitle` and a `journal` that disagree, **When** it is imported, **Then** the BibLaTeX field gives the stored value, whatever order the fields are written in, and the classic value is kept under `custom["bibtex"]`.
 8. **Given** the same three references written once in each dialect, **When** both files are imported, **Then** the two sets of items have the same types, contributors in the same order, the same dates at the same precision, the same identifiers and the same container titles.
 
-### US-7 — A developer reads back every field an entry carried that the catalogue has no field for
+### US-7 — A developer reads back every field an entry carried that the catalogue has no field for — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -93,7 +107,9 @@ Researchers keep their libraries in BibTeX, the format nearly every reference ma
 6. **Given** an entry whose `crossref` resolved, **When** it is imported, **Then** its `crossref` is kept the same way as one that did not.
 7. **Given** every file in the committed corpus, **When** each is imported, **Then** every field of every entry is either mapped or readable under `custom["bibtex"]`.
 
-### US-8 — A developer looks up what each BibTeX entry type and field becomes
+### US-8 — A developer looks up what each BibTeX entry type and field becomes — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

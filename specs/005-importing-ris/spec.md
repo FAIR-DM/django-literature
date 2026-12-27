@@ -6,7 +6,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 
 ## User stories
 
-### US-1 — A developer imports a `.ris` file by naming the RIS format
+### US-1 — A developer imports a `.ris` file by naming the RIS format — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -21,7 +23,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 9. **Given** an entry with a DOI and a web address, **When** it is imported, **Then** each is stored as an identifier of its own type.
 10. **Given** a large file, **When** the developer reads one entry from the format's parser, **Then** the rest of the file has not been turned into entries yet.
 
-### US-2 — A developer gets a citation key for every entry, stated by the file or minted from it
+### US-2 — A developer gets a citation key for every entry, stated by the file or minted from it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -34,7 +38,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 7. **Given** an entry whose stated or minted key is longer than the citation key column, **When** it is imported, **Then** that entry alone fails with a reason naming the limit. **Given** a key exactly as long as the column, **Then** it is stored.
 8. **Given** a file already imported once, **When** it is imported again with `import_file`, **Then** every entry is stored a second time, under the same key as the first time, because the import never compares an entry with what the catalogue holds.
 
-### US-3 — A developer imports a messy export without losing a reference
+### US-3 — A developer imports a messy export without losing a reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -48,7 +54,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 8. **Given** a value containing a vertical tab, a form feed, NEL or a Unicode line or paragraph separator, **When** it is imported, **Then** the character stays inside the value. Only CR, LF and CRLF end a line.
 9. **Given** a file of several hundred entries mixing clean and malformed ones, **When** it is imported, **Then** every entry is accounted for once, and none is refused for something normalising would have resolved.
 
-### US-4 — A developer is told what was skipped or refused in an RIS file, and why
+### US-4 — A developer is told what was skipped or refused in an RIS file, and why — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -61,7 +69,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 7. **Given** an empty file, **When** it is imported, **Then** the import succeeds with an empty result.
 8. **Given** values shaped like SQL, HTML or script payloads, format-string gadgets, path traversal or control characters, **When** they are imported, **Then** they are stored as inert text, no file is opened and no network connection is made, and no file in the corpus makes the import raise.
 
-### US-5 — A developer imports a Web of Science, Scopus or other producer's export the same way, without naming the producer
+### US-5 — A developer imports a Web of Science, Scopus or other producer's export the same way, without naming the producer — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -75,7 +85,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 8. **Given** a Scopus book chapter exported as `TY - JOUR` with the book's editors in `A2`, **When** it is imported, **Then** it is stored as a journal article, as the file states, with those editors.
 9. **Given** a file from a producer this package does not name, written with the tags EndNote, Web of Science and Scopus use (such as `AU`, `TI`, `T2`, `Y1`, `SN`, `DO`), **When** it is imported, **Then** those tags are read, the tags the format does not map are kept, and the entry is created.
 
-### US-6 — A developer reads back every tag an entry carried that the catalogue has no field for
+### US-6 — A developer reads back every tag an entry carried that the catalogue has no field for — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -86,7 +98,9 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 5. **Given** a kept value longer than 500 characters, **When** it is imported, **Then** the entry is created, the whole value is readable, and no identifier row is made for it.
 6. **Given** every genuine export in the corpus, **When** it is imported, **Then** every tag of every entry is either mapped or readable under `custom["ris"]`.
 
-### US-7 — A developer looks up what each RIS tag and reference type becomes
+### US-7 — A developer looks up what each RIS tag and reference type becomes — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -94,6 +108,8 @@ RIS is what Scopus and Web of Science hand back when a set of search results is 
 2. **Given** the page, **When** a developer reads it, **Then** it states how contributor roles depend on the reference type, which date tag wins, how `SN` is resolved, and how a citation key is minted.
 
 ### US-8 — A developer finds an entry's keywords, journal abbreviation and database on the item's own fields
+
+Issue: https://github.com/FAIR-DM/django-literature/issues/250
 
 Tags whose CSL variable the catalogue stores are mapped to it, as the BibTeX format maps `keywords`.
 
@@ -105,6 +121,8 @@ Tags whose CSL variable the catalogue stores are mapped to it, as the BibTeX for
 4. **Given** the mapping page, **When** it is read, **Then** it lists these rows.
 
 ### US-9 — A developer imports a file written with the original RIS specification's tags
+
+Issue: https://github.com/FAIR-DM/django-literature/issues/250
 
 The original specification's authors, title, journal and abstract tags, which RefWorks, Ovid and CINAHL still write, are read like their 2011 counterparts.
 

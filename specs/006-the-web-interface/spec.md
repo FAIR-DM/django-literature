@@ -6,7 +6,9 @@
 
 ## User stories
 
-### US-1 — A developer installs the store alone and gets no web interface
+### US-1 — A developer installs the store alone and gets no web interface — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -14,7 +16,9 @@
 2. **Given** a project with `literature` in `INSTALLED_APPS` and neither `literature.ui` nor any of its dependencies installed, **When** it starts, **Then** every core module imports and Django's system checks pass.
 3. **Given** any module of the core, **When** its imports are read, **Then** it imports nothing from `literature.ui` or from a front-end package.
 
-### US-2 — A developer adds the web interface to their project
+### US-2 — A developer adds the web interface to their project — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -24,7 +28,9 @@
 4. **Given** a project that builds its stylesheet with django-mvp's `mvp_tailwind build`, **When** it builds, **Then** the classes the interface's templates write are picked up without being listed by hand.
 5. **Given** a project with `literature.ui` installed whose URLs do not include `literature.ui.urls`, **When** it runs, **Then** none of the interface's pages is mounted.
 
-### US-3 — A developer mounts the catalogue as a django-mvp app with its own menu
+### US-3 — A developer mounts the catalogue as a django-mvp app with its own menu — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -32,7 +38,9 @@
 2. **Given** the mounted app, **When** its menu is drawn, **Then** it lists Publications, Add a reference, Import references, Journals and Publishers.
 3. **Given** a visitor who is not signed in, or a signed-in user without `literature.add_item`, **When** the menu is drawn, **Then** Add a reference and Import references are left out of it.
 
-### US-4 — A reader browses the catalogue without signing in
+### US-4 — A reader browses the catalogue without signing in — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -40,7 +48,9 @@
 2. **Given** that visitor on a reference's page, **When** they copy its citation or download it (FS-011), **Then** both work as they do for a signed-in reader.
 3. **Given** that visitor, **When** a form carrying the reference picker searches (FS-015), **Then** the search answers.
 
-### US-5 — An editor changes the catalogue only with the permission for what they do
+### US-5 — An editor changes the catalogue only with the permission for what they do — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -49,7 +59,9 @@
 3. **Given** a signed-in user without the permission a page asks for, **When** they open or post to it, **Then** the answer is 403. A refused delete leaves the reference in place.
 4. **Given** a signed-in user holding the add or the change permission, **When** the editor asks for name suggestions or for the citation of the reference it holds unsaved (FS-012), **Then** it is answered. **Given** a visitor who is not signed in, **Then** they are sent to sign in; **given** a user holding neither, **Then** they are refused.
 
-### US-6 — A reader is offered only the actions they may take
+### US-6 — A reader is offered only the actions they may take — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

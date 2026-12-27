@@ -6,7 +6,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 
 ## User stories
 
-### US-1 — A reader browses the catalogue as a table
+### US-1 — A reader browses the catalogue as a table — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -24,7 +26,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 12. **Given** an empty catalogue, **When** it is opened, **Then** it says the catalogue holds nothing yet, rather than showing an empty table.
 13. **Given** a page of references, **When** it is drawn, **Then** the number of database queries does not grow with the number of rows.
 
-### US-2 — A reader sorts the catalogue by a column
+### US-2 — A reader sorts the catalogue by a column — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -35,7 +39,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 5. **Given** two references with the same value in the sorted column, **When** the reader pages through, **Then** each appears on exactly one page.
 6. **Given** a sort, **When** the reader moves to the next page, **Then** the sort still applies.
 
-### US-3 — A reader finds a reference by searching for what they remember of it
+### US-3 — A reader finds a reference by searching for what they remember of it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -52,7 +58,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 11. **Given** a search in force, **When** the box is cleared, **Then** the whole catalogue returns.
 12. **Given** a search over many references, **When** a page of results is drawn, **Then** the number of queries does not grow with the number of results.
 
-### US-4 — A reader narrows the catalogue by type, year and language
+### US-4 — A reader narrows the catalogue by type, year and language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -68,7 +76,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 10. **Given** a blank type in the address (`?type=`), **When** the page is opened, **Then** no type filter is in force.
 11. **Given** a reference crediting the same contributor in two roles, **When** a filter or search matches it, **Then** it appears once.
 
-### US-5 — A reader keeps the search, filters and sort while paging, and can come back to them
+### US-5 — A reader keeps the search, filters and sort while paging, and can come back to them — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -77,7 +87,9 @@ The catalogue is the web interface's list of every stored reference, at the `lit
 3. **Given** a sort in force, **When** the reader changes a filter, **Then** the sort survives, and it is not counted or shown as a filter.
 4. **Given** a catalogue narrowed by a search, filters and a sort, **When** its address is bookmarked and opened again, **Then** the same references come back in the same order.
 
-### US-6 — A reader browses a catalogue shown as cards
+### US-6 — A reader browses a catalogue shown as cards — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 On a site that chose the card list (US-8).
 
@@ -90,7 +102,9 @@ On a site that chose the card list (US-8).
 5. **Given** a sort in the address and no filter, **When** the cards are opened, **Then** no filter is shown as applied.
 6. **Given** more references than fit on a page, a page number past the end, or an empty catalogue, **When** the cards are opened, **Then** they page, answer not-found or say the catalogue holds nothing, as the table does.
 
-### US-7 — A reader searches the names, journals or publishers listed beside a page
+### US-7 — A reader searches the names, journals or publishers listed beside a page — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 The sidebars of a contributor's, a journal's and a publisher's page (FS-010) search this list as the reader types.
 
@@ -103,7 +117,9 @@ The sidebars of a contributor's, a journal's and a publisher's page (FS-010) sea
 5. **Given** more than eight rows, **When** the list is asked for, **Then** it answers eight, the total count and the address of the next eight.
 6. **Given** a request naming nothing it can list or no scope it knows, a contributor that does not exist or a contributor key that is not a number, **When** it is made, **Then** the answer is a not-found.
 
-### US-8 — A developer chooses whether the catalogue is a table or cards
+### US-8 — A developer chooses whether the catalogue is a table or cards — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -115,7 +131,9 @@ The sidebars of a contributor's, a journal's and a publisher's page (FS-010) sea
 6. **Given** either presentation, **When** the developer looks for the card view, **Then** `ItemListView` is importable from `literature.ui.views` and routable on its own; the contributor, journal and publisher pages list cards whichever is chosen.
 7. **Given** a user who does not hold `literature.add_item`, **When** they open either presentation, **Then** neither Add nor Import is shown.
 
-### US-9 — A developer changes what the catalogue is searched and filtered by
+### US-9 — A developer changes what the catalogue is searched and filtered by — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

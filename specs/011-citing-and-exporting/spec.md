@@ -6,7 +6,9 @@ A reader on a reference's page wants to cite it and to get it into their own ref
 
 ## User stories
 
-### US-1 — A reader copies a reference's citation in the style they need
+### US-1 — A reader copies a reference's citation in the style they need — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -30,7 +32,9 @@ A reader on a reference's page wants to cite it and to get it into their own ref
 18. **Given** a long reference page, **When** the reader scrolls, **Then** the bar stays at the foot of the window, and the end of the page's content is not hidden behind it.
 19. **Given** a browser without JavaScript, **When** a reference page opens, **Then** the citation and the in-text form are shown in the reader's style.
 
-### US-2 — A reader downloads a reference for their reference manager
+### US-2 — A reader downloads a reference for their reference manager — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -42,7 +46,9 @@ A reader on a reference's page wants to cite it and to get it into their own ref
 6. **Given** a reader who is not signed in, or a browser without JavaScript, **When** they use the Export list, **Then** every download works.
 7. **Given** an address asking for any other kind of file, or for a reference that does not exist, **When** it is requested, **Then** the answer is a not-found.
 
-### US-3 — A developer shows the citation bar on a page of their own
+### US-3 — A developer shows the citation bar on a page of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -52,7 +58,9 @@ A reader on a reference's page wants to cite it and to get it into their own ref
 4. **Given** `literature:citation-style` posted a `style`, **When** the user is signed in and the style is one of the seven, **Then** it is stored with their preferences and the answer is a 204. **Given** a user who is not signed in, **Then** nothing is stored. **Given** another style, **Then** the answer is a 400; a post without a CSRF token is refused, and only a post is answered.
 5. **Given** `<c-literature.preview-card>` with the same attributes and `rail`, **When** it is rendered, **Then** it draws the same preview as a card for a side column.
 
-### US-4 — A developer formats a reference in one of the seven styles from code
+### US-4 — A developer formats a reference in one of the seven styles from code — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

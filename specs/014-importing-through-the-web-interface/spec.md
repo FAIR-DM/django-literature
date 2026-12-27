@@ -6,7 +6,9 @@ An editor with a file exported from their reference manager brings it into the c
 
 ## User stories
 
-### US-1 — An editor chooses a file and the format to read it as
+### US-1 — An editor chooses a file and the format to read it as — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -18,7 +20,9 @@ An editor with a file exported from their reference manager brings it into the c
 6. **Given** a file and a format chosen, **When** the editor submits, **Then** the server reads the file as the format chosen, whatever the file's name or contents suggest.
 7. **Given** the page before a file and a format are chosen, **When** its two submit buttons are read, **Then** both are disabled.
 
-### US-2 — An editor reviews what a file would do before anything is saved
+### US-2 — An editor reviews what a file would do before anything is saved — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -36,7 +40,9 @@ An editor with a file exported from their reference manager brings it into the c
 12. **Given** the preview address, **When** something is posted to it, **Then** it is refused as a method the address does not allow, not answered with a server error.
 13. **Given** any of the import pages, **When** its breadcrumb is read, **Then** the step back is a link to the catalogue titled "Publications".
 
-### US-3 — An editor narrows the review to one kind of entry
+### US-3 — An editor narrows the review to one kind of entry — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -44,7 +50,9 @@ An editor with a file exported from their reference manager brings it into the c
 2. **Given** a narrowed list, **When** the editor presses the same count again or **Show all**, **Then** every entry returns.
 3. **Given** a narrowed list, **When** the counts are read, **Then** they still describe the whole file.
 
-### US-4 — An editor leaves out entries the catalogue already holds
+### US-4 — An editor leaves out entries the catalogue already holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -58,7 +66,9 @@ An editor with a file exported from their reference manager brings it into the c
 8. **Given** an unticked flagged entry, **When** the import is confirmed, **Then** a new reference is added and the stored one is unchanged: nothing is merged.
 9. **Given** a confirmation carrying a position the file does not hold, or a value that is not a position, **When** it is carried out, **Then** that value leaves nothing out and the entries ticked are still left out.
 
-### US-5 — An editor adds the reviewed references, or starts again
+### US-5 — An editor adds the reviewed references, or starts again — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -70,7 +80,9 @@ An editor with a file exported from their reference manager brings it into the c
 6. **Given** a file in which an entry fails after others were added, **When** the import is confirmed, **Then** the entries added stay added.
 7. **Given** the preview, **When** the editor chooses **Choose another file**, **Then** the staged file is discarded and an empty import page opens.
 
-### US-6 — An editor imports a file in one step, without a preview
+### US-6 — An editor imports a file in one step, without a preview — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -80,7 +92,9 @@ An editor with a file exported from their reference manager brings it into the c
 4. **Given** an editor who previewed one file and then imports another in one step, **When** they confirm the earlier preview, **Then** nothing is imported and the message says there was nothing to confirm.
 5. **Given** a plain submission of the import page, **When** neither button chose otherwise, **Then** the file is previewed, never imported in one step.
 
-### US-7 — An editor is told when the file cannot be used
+### US-7 — An editor is told when the file cannot be used — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -89,7 +103,9 @@ An editor with a file exported from their reference manager brings it into the c
 3. **Given** an empty file, a file the chosen format cannot read, or a file whose bytes cannot be decoded, **When** it is submitted, **Then** a page reports it with a reason and no server error is raised.
 4. **Given** a file the chosen format could not read, **When** the catalogue is opened afterwards, **Then** nothing was added to it.
 
-### US-8 — An editor's preview can be confirmed only from their own session, once
+### US-8 — An editor's preview can be confirmed only from their own session, once — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -100,7 +116,9 @@ An editor with a file exported from their reference manager brings it into the c
 5. **Given** a preview whose staged file has been swept, **When** it is confirmed, **Then** nothing is imported and the message says the staged file is no longer available.
 6. **Given** the confirmation address, **When** it is opened rather than posted to, **Then** the browser is sent to the import page.
 
-### US-9 — A developer offers the import from their own navigation
+### US-9 — A developer offers the import from their own navigation — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -108,7 +126,9 @@ An editor with a file exported from their reference manager brings it into the c
 2. **Given** a project serving the catalogue as cards (`CATALOGUE_VIEW`, FS-008), **When** the card list is drawn, **Then** it carries no Import button, and the developer links to `literature:item-import` from their own navigation; a project that mounts `LiteratureApp` gets **Import references** in its menu (FS-006).
 3. **Given** a contributor's page, **When** it is drawn, **Then** it carries no Import button.
 
-### US-10 — A developer gets a suggestion for a format they configured
+### US-10 — A developer gets a suggestion for a format they configured — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -117,7 +137,9 @@ An editor with a file exported from their reference manager brings it into the c
 3. **Given** a file-name ending mapped to a format the installation has not configured, **When** the page is drawn, **Then** it carries no suggestion for it.
 4. **Given** a file name and the configured format names, **When** the developer calls `suggest_format(filename, available)`, **Then** it returns the format the name's ending suggests, ignoring case, or `None` when the ending suggests nothing or names a format not configured.
 
-### US-11 — A developer decides where staged files are kept and for how long
+### US-11 — A developer decides where staged files are kept and for how long — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -126,7 +148,9 @@ An editor with a file exported from their reference manager brings it into the c
 3. **Given** two sweeps or a sweep and a confirmation at once, **When** a file is removed while the sweep walks the listing, **Then** the sweep completes without error.
 4. **Given** `StagedUpload(storage)`, **When** the developer saves, opens, discards and sweeps through it, **Then** `open` returns a binary file or `None` for a token naming nothing staged, and `discard` of a token already gone does not raise.
 
-### US-12 — A developer shows an import's entries on a page of their own
+### US-12 — A developer shows an import's entries on a page of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

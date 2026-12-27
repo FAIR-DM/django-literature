@@ -6,7 +6,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 
 ## User stories
 
-### US-1 — A developer imports a file and learns what became of every entry
+### US-1 — A developer imports a file and learns what became of every entry — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -20,7 +22,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 8. **Given** a format that yields its entries one at a time, **When** a file is imported, **Then** each entry is stored before the next is asked for.
 9. **Given** a file imported once, **When** the same file is imported again from code, **Then** every entry is stored a second time: the import does not compare an entry with what the catalogue holds.
 
-### US-2 — A developer imports a messy file, and nothing in it escapes the result
+### US-2 — A developer imports a messy file, and nothing in it escapes the result — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -34,7 +38,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 8. **Given** a refusal from validation, **When** it becomes a reason, **Then** it reads as the validation message, not as a list of messages in brackets. **Given** an error raised with no message, **Then** the reason still names the kind of error.
 9. **Given** a project whose database router writes literature models to another database, **When** a file is imported, **Then** every entry's transaction runs on that database.
 
-### US-3 — A developer rehearses an import without changing the catalogue
+### US-3 — A developer rehearses an import without changing the catalogue — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -45,7 +51,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 5. **Given** a rehearsal, **When** a created entry is read, **Then** it carries no item, since nothing it describes was kept.
 6. **Given** a project whose database router writes literature models to another database, **When** a file is rehearsed, **Then** nothing is stored on that database, and a real run still stores there.
 
-### US-4 — A developer is told why an entry was skipped
+### US-4 — A developer is told why an entry was skipped — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -56,7 +64,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 5. **Given** a BibTeX `@comment` or `@preamble` block, or RIS header material or an entry carrying only its type, **When** the file is imported, **Then** the skipped entry's reason names what it was (FS-004, FS-005).
 6. **Given** a reason written as a lazy translation, **When** the entry result is built, **Then** it holds the reason as text in the language active at that moment.
 
-### US-5 — A developer chooses which formats the installation reads
+### US-5 — A developer chooses which formats the installation reads — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -68,7 +78,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 6. **Given** `LITERATURE` written as a list, or `BIB_FORMATS` written as one string, **When** the formats are first read, **Then** `ImproperlyConfigured` is raised, naming the type and the value. **Given** a tuple of paths, **Then** it is accepted.
 7. **Given** the formats read once, **When** they are read again, **Then** nothing is imported a second time, and the caller cannot change the mapping. **Given** the setting changed, as `override_settings` does, **Then** the next read reflects it.
 
-### US-6 — A developer adds a format by writing two stages
+### US-6 — A developer adds a format by writing two stages — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -80,7 +92,9 @@ Every bibliography format the package reads does the same job: take a file, turn
 6. **Given** an open file handle, text or binary, **When** it is passed to `import_file`, **Then** it reaches the format's `parse` unchanged: the contract never opens or decodes a file.
 7. **Given** a format whose `label` is a lazy translation, **When** the format is defined and listed, **Then** the label is accepted as it is.
 
-### US-7 — A developer finds which entries the catalogue already holds
+### US-7 — A developer finds which entries the catalogue already holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

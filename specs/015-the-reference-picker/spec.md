@@ -6,7 +6,9 @@ A project whose own models point at `Item` needs a way to choose a reference in 
 
 ## User stories
 
-### US-1 — A developer adds a picker for one reference to their own form
+### US-1 — A developer adds a picker for one reference to their own form — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ A project whose own models point at `Item` needs a way to choose a reference in 
 4. **Given** a submitted primary key, **When** the form is cleaned, **Then** `cleaned_data` holds that `Item`; **given** a reference deleted before the form was submitted, **Then** the form refuses it with `invalid_choice` and nothing is saved.
 5. **Given** the browser not running its scripts, **When** the form is submitted, **Then** the chosen reference is still carried and validated the same way.
 
-### US-2 — A developer adds a picker for several references
+### US-2 — A developer adds a picker for several references — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -25,7 +29,9 @@ A project whose own models point at `Item` needs a way to choose a reference in 
 3. **Given** a reference already chosen, **When** the person chooses it again, **Then** it is not added twice; **given** one removed and the form saved, **Then** only the rest are linked.
 4. **Given** a many-to-many field with `blank=True`, **When** the field is built, **Then** it is optional; without it, required. **Given** a submission naming a deleted reference, **Then** it is refused with `invalid_choice`.
 
-### US-3 — A developer restricts which references a picker offers
+### US-3 — A developer restricts which references a picker offers — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -35,14 +41,18 @@ A project whose own models point at `Item` needs a way to choose a reference in 
 4. **Given** a condition that takes its value from another field of the same form, **When** the person changes that field, **Then** the search narrows; the form does not check it on submit.
 5. **Given** a saved record whose chosen reference is outside its picker's restriction, **When** it is opened for editing, **Then** that reference is shown as chosen, and saving it unchanged is refused with `invalid_choice`.
 
-### US-4 — A developer changes the picker's control settings
+### US-4 — A developer changes the picker's control settings — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
 1. **Given** a `TomSelectConfig`, or a dict of its settings, passed as `config`, **When** the field is built, **Then** it is merged over the default, so the search route and the fields the control reads stay unless the developer names others, and any django-tomselect setting (a placeholder, a most-items limit, a plugin) applies.
 2. **Given** a config naming another search route, **When** the field is rendered, **Then** the control asks that route.
 
-### US-5 — A person filling in a project's form finds the reference they mean by typing part of it
+### US-5 — A person filling in a project's form finds the reference they mean by typing part of it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

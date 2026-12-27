@@ -6,7 +6,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 
 ## User stories
 
-### US-1 — A reader opens a reference's page and sees what it is at a glance
+### US-1 — A reader opens a reference's page and sees what it is at a glance — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -21,7 +23,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 9. **Given** an address naming no stored reference, **When** it is requested, **Then** the answer is a not-found.
 10. **Given** a reference of any of the catalogue's types, or one with no contributors, no dates and no identifiers, **When** its page is opened, **Then** it renders, leaving out the parts it holds nothing for.
 
-### US-2 — A reader reads everything else the catalogue holds about a reference
+### US-2 — A reader reads everything else the catalogue holds about a reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -32,7 +36,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 5. **Given** a field the reference does not hold, **When** its page is opened, **Then** neither the field nor its label appears, and a group with nothing in it is left out.
 6. **Given** any reference, **When** its page is opened, **Then** it ends by saying when the reference was added and when it was last changed.
 
-### US-3 — A reader finds where to read a reference and copies what identifies it
+### US-3 — A reader finds where to read a reference and copies what identifies it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -43,7 +49,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 5. **Given** any reference, **When** the reader presses "Copy link", **Then** the page's address is copied and confirmed.
 6. **Given** a wide screen, **When** the page is opened, **Then** the sidebar starts level with the title and stays in view as the page scrolls, with "Read online" as Find it's main button and Edit, Copy link and Delete as a row of small buttons at its foot. **Given** a phone, **Then** Read online, Edit, Copy link and Delete are a row of buttons under the title, followed by the prompt to complete the record, the abstract, the keywords, Find it and Export, and then the rest.
 
-### US-4 — A reader finds more by the same authors and more from the same journal
+### US-4 — A reader finds more by the same authors and more from the same journal — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -53,7 +61,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 4. **Given** a reference with no container, or nothing related, **When** its page is opened, **Then** that list is not drawn.
 5. **Given** a reference with more than a thousand authors, **When** its page is opened, **Then** it opens.
 
-### US-5 — An editor sees what a record lacks and opens the editor on it
+### US-5 — An editor sees what a record lacks and opens the editor on it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -62,7 +72,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 3. **Given** someone holding `literature.change_item` and a reference with no abstract, **When** they open its page, **Then** "No abstract yet" is shown with a link that opens the editor on the abstract.
 4. **Given** a reader without `literature.change_item`, **When** they open the page, **Then** none of these is shown (FS-006).
 
-### US-6 — A developer uses the reference page's pieces on a page of their own
+### US-6 — A developer uses the reference page's pieces on a page of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -71,7 +83,9 @@ A reference's page holds everything the catalogue stores about one reference, an
 3. **Given** `<c-literature.complete-record>` with `prompts`, `edit_url` and `type_label`, **When** it is rendered, **Then** each prompt is a button to the editor's address with the prompt's anchor.
 4. **Given** `<c-literature.abstract-fold>` with `body` and `long`, **When** it is rendered, **Then** the abstract is drawn, folded with its controls when `long` is set.
 
-### US-7 — A developer works out what a reference's page shows in a view of their own
+### US-7 — A developer works out what a reference's page shows in a view of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

@@ -6,7 +6,9 @@ CSL JSON 1.0.2 is the package's interchange format. A developer exports a stored
 
 ## User stories
 
-### US-1 — A developer exports a stored reference as CSL JSON
+### US-1 — A developer exports a stored reference as CSL JSON — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -18,7 +20,9 @@ CSL JSON 1.0.2 is the package's interchange format. A developer exports a stored
 6. **Given** an item whose date could not be read when it was imported and was kept as its date parts, **When** it is exported, **Then** those date parts are written back as they were.
 7. **Given** an item with `categories` or `custom`, **When** it is exported, **Then** both are written as stored.
 
-### US-2 — A developer creates a reference from a CSL JSON record
+### US-2 — A developer creates a reference from a CSL JSON record — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -35,7 +39,9 @@ CSL JSON 1.0.2 is the package's interchange format. A developer exports a stored
 11. **Given** a primary key passed as `pk=`, **When** the record is imported, **Then** the item is given that primary key.
 12. **Given** a record with a value longer than the item field that holds it, such as a citation key over 255 characters, **When** it is imported, **Then** it is refused with a `ValidationError` naming the field, and nothing is stored.
 
-### US-3 — A developer imports a list of CSL JSON records, skipping the ones that cannot be stored
+### US-3 — A developer imports a list of CSL JSON records, skipping the ones that cannot be stored — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -43,7 +49,9 @@ CSL JSON 1.0.2 is the package's interchange format. A developer exports a stored
 2. **Given** a list in which some records are refused with a `ValidationError`, **When** it is imported, **Then** the others are stored and returned, and a warning naming each refusal is logged.
 3. **Given** a record that raises anything other than a `ValidationError`, **When** the list is imported, **Then** that error is raised to the caller rather than skipped.
 
-### US-4 — A developer round-trips a reference through CSL JSON without losing what describes it
+### US-4 — A developer round-trips a reference through CSL JSON without losing what describes it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -54,6 +62,8 @@ CSL JSON 1.0.2 is the package's interchange format. A developer exports a stored
 
 ### US-5 — A developer round-trips a date the package could not read, without losing it
 
+Issue: https://github.com/FAIR-DM/django-literature/issues/249
+
 A date that arrived as the source's own text, or whose end could not be read, is part of what describes the reference, and the store keeps it. Its export should give it back.
 
 **Acceptance scenarios**
@@ -62,7 +72,9 @@ A date that arrived as the source's own text, or whose end could not be read, is
 2. **Given** a record whose date-parts span has a readable start and an end that is not numbers, **When** it is imported and exported again, **Then** the end is not lost: the original date parts come back as they were given.
 3. **Given** a date with a readable start and `raw` text as well, **When** it is exported, **Then** both are written.
 
-### US-6 — A developer converts one CSL date or one DOI with the package's helpers
+### US-6 — A developer converts one CSL date or one DOI with the package's helpers — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

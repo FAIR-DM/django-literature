@@ -6,7 +6,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 
 ## User stories
 
-### US-1 — An editor finds a reference by pasting the identifier they hold
+### US-1 — An editor finds a reference by pasting the identifier they hold — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -22,7 +24,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 10. **Given** an identifier anyone looked up in the past day, **When** an editor looks it up again, **Then** the answer comes from the site's cache and no outside service is asked.
 11. **Given** one of the examples under the box (a DOI, an ISBN, an arXiv id and a PubMed id), **When** the editor chooses it, **Then** it fills the box and is found.
 
-### US-2 — An editor adds what was found in one action, or every result at once
+### US-2 — An editor adds what was found in one action, or every result at once — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -31,13 +35,17 @@ Most people adding a reference already hold an identifier for it, and the regist
 3. **Given** more than one found result, **When** the editor chooses Add all, **Then** the results not flagged as already held are added one after another, each saying it was added, and flagged results stay for the editor to decide one by one. **Given** a result in that run that the catalogue refuses, **Then** adding stops there and that result opens in the editor.
 4. **Given** a result in the list, found or failed, **When** the editor removes it, **Then** it leaves the list and nothing is stored.
 
-### US-3 — An editor opens a found reference in the editor to check it first
+### US-3 — An editor opens a found reference in the editor to check it first — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
 1. **Given** a found result, **When** the editor chooses Check and edit first, **Then** the editor opens filled in with everything the result holds and a note over the form naming where it came from, and nothing is stored until they save.
 
-### US-4 — An editor is warned when the catalogue may already hold a found reference
+### US-4 — An editor is warned when the catalogue may already hold a found reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -45,7 +53,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 2. **Given** a flagged result, **When** the editor chooses Add anyway, **Then** it is added as any result is.
 3. **Given** a title shorter than nine characters, **When** a result holds it, **Then** it raises no warning by its title.
 
-### US-5 — An editor is told why a line found nothing
+### US-5 — An editor is told why a line found nothing — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -56,7 +66,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 5. **Given** a BibTeX or RIS entry pasted on a site whose configured formats leave that format out, **When** it is looked up, **Then** the line says the site does not read that format.
 6. **Given** a line of BibTeX among lines of DOIs, **When** the paste is found, **Then** that line says it is not something the page can look up.
 
-### US-6 — An editor checks a stored reference against its DOI
+### US-6 — An editor checks a stored reference against its DOI — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -69,7 +81,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 7. **Given** a DOI the registry does not know, a registry that does not answer, or an editor at the lookup limit, **When** the editor checks, **Then** they are told why in a sentence and the form is unchanged.
 8. **Given** the dialog, **When** it opens and closes, **Then** focus moves into it and back to the button, Escape closes it, and the window stays where it was.
 
-### US-7 — An editor looks up only with the permission the page needs
+### US-7 — An editor looks up only with the permission the page needs — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -77,7 +91,9 @@ Most people adding a reference already hold an identifier for it, and the regist
 2. **Given** a signed-in user without the add permission, **When** they ask for a lookup from the add page, **Then** they are refused; one holding only the add permission is answered.
 3. **Given** a signed-in user holding the change permission and not the add permission, **When** they check a reference against its DOI, **Then** the check runs; one holding only the add permission is refused.
 
-### US-8 — A developer sets the address a lookup gives and how often an editor may look up
+### US-8 — A developer sets the address a lookup gives and how often an editor may look up — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -85,14 +101,18 @@ Most people adding a reference already hold an identifier for it, and the regist
 2. **Given** `LITERATURE["LOOKUP_LIMIT"]` and `LITERATURE["LOOKUP_LIMIT_PERIOD"]` set, **When** an editor makes lookups that need an outside service, **Then** they are refused once they pass the limit within the period, a cached answer counting as a lookup, and each editor has their own count; unset, the limit is 60 an hour.
 3. **Given** a changed setting, **When** the next lookup runs, **Then** it reads the new value.
 
-### US-9 — A developer is told when a lookup setting is missing or wrong
+### US-9 — A developer is told when a lookup setting is missing or wrong — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
 1. **Given** the web interface installed and no contact address set, or an empty one, **When** the site starts, **Then** the system check warns `literature_ui.W001`, naming `LOOKUP_CONTACT`, and lookups still work.
 2. **Given** a contact address that is not a string or holds a character a request header cannot carry, a limit or period that is not an integer above zero (a bool, zero, a negative number, a float or a string), or a `LITERATURE` setting that is not a dict, **When** the site starts, **Then** it refuses to start with an error naming the key: `literature_ui.E001` for the contact address, `E002` for the limit and `E003` for the period.
 
-### US-10 — A developer puts the find box or the DOI check on a page of their own
+### US-10 — A developer puts the find box or the DOI check on a page of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

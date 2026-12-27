@@ -6,7 +6,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 
 ## User stories
 
-### US-1 — A reader follows a contributor's name to everything they are credited on
+### US-1 — A reader follows a contributor's name to everything they are credited on — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -20,7 +22,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 8. **Given** an address naming no stored contributor, **When** it is requested, **Then** the answer is a not-found.
 9. **Given** a contributor's page, **When** its breadcrumb is read, **Then** it links to the catalogue and then names the contributor.
 
-### US-2 — A reader learns who a contributor is in the catalogue
+### US-2 — A reader learns who a contributor is in the catalogue — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -30,7 +34,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 4. **Given** a contributor whose references appeared in journals, **When** the reader searches "Published in", **Then** the list shows those journals, most first, each with its count and linking to its journal page.
 5. **Given** a contributor with no co-contributors or no journal, **When** the sidebar is drawn, **Then** that list is left out.
 
-### US-3 — A reader sees the records spelled like a contributor's and can include their references
+### US-3 — A reader sees the records spelled like a contributor's and can include their references — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -39,7 +45,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 3. **Given** two records holding the same name, **When** either page is opened without including the other, **Then** it lists only its own record's references. Neither record is merged into the other, and each keeps its own page.
 4. **Given** a name holding only a given name, or no part at all, **When** records spelled alike are looked for, **Then** it is not counted as spelled like every other such name.
 
-### US-4 — A reader narrows the references on a contributor's, journal's or publisher's page
+### US-4 — A reader narrows the references on a contributor's, journal's or publisher's page — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -48,7 +56,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 3. **Given** a search or a filter, **When** it is applied, **Then** only this page's references that match are listed.
 4. **Given** a journal's or publisher's page, **When** the toolbar is submitted, **Then** the page stays on that journal or publisher. **Given** a contributor's page widened to the records spelled alike, **Then** it stays widened.
 
-### US-5 — A reader follows a journal or a publisher to everything it holds
+### US-5 — A reader follows a journal or a publisher to everything it holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -59,7 +69,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 5. **Given** a page asked for with no name, or for text no reference holds, **When** it is requested, **Then** the answer is a not-found.
 6. **Given** a journal or publisher holding many references, **When** its page is drawn, **Then** the number of database queries does not grow with how many it holds.
 
-### US-6 — A reader learns about a journal or a publisher from its sidebar
+### US-6 — A reader learns about a journal or a publisher from its sidebar — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -67,7 +79,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 2. **Given** a journal's or publisher's page, **When** its sidebar is read, **Then** "Reference types" shows the types it holds as bars, and "Contributors" is a searchable list of the names credited on its references, the most credited first.
 3. **Given** a journal whose references name a publisher, **When** its sidebar is read, **Then** "Publishers" is a searchable list of them, most first, and a publisher's page lists its journals the same way. **Given** none, **Then** that list is left out.
 
-### US-7 — A reader browses every journal or every publisher
+### US-7 — A reader browses every journal or every publisher — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -79,7 +93,9 @@ A reader who recognises a name, a journal or a publisher on a reference follows 
 6. **Given** an empty catalogue or a search matching nothing, **When** an index is opened, **Then** it renders and says nothing matches.
 7. **Given** a project that mounts the catalogue as a django-mvp app (FS-006), **When** its menu is read, **Then** Journals and Publishers are entries.
 
-### US-8 — A developer works out what a page about a contributor, journal or publisher says
+### US-8 — A developer works out what a page about a contributor, journal or publisher says — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

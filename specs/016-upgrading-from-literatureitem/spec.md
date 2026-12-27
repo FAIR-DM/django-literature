@@ -6,7 +6,9 @@ Before its current models, `literature` stored each reference as one `Literature
 
 ## User stories
 
-### US-1 — A developer moves a database off the `LiteratureItem` schema with one command
+### US-1 — A developer moves a database off the `LiteratureItem` schema with one command — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -20,7 +22,9 @@ Before its current models, `literature` stored each reference as one `Literature
 8. **Given** the command finishes, **When** its output is read, **Then** it reports how many references it upgraded and names each of the project's fields it pointed at the current reference table.
 9. **Given** the literature tables live in a database other than `default`, **When** the command runs with `--database <alias>`, **Then** it upgrades that database.
 
-### US-2 — A developer's own records keep citing the same references
+### US-2 — A developer's own records keep citing the same references — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -28,7 +32,9 @@ Before its current models, `literature` stored each reference as one `Literature
 2. **Given** that foreign key, **When** the command has run, **Then** its database constraint names `literature_item`, not the old table.
 3. **Given** a project table and column whose names together pass 31 characters, so that PostgreSQL shortens the old and the new constraint names to the same 63 characters, **When** the command runs, **Then** the constraint is moved without a clash, because the old constraint is dropped before the new one is created.
 
-### US-3 — A developer is stopped before anything is lost or left half done
+### US-3 — A developer is stopped before anything is lost or left half done — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -37,7 +43,9 @@ Before its current models, `literature` stored each reference as one `Literature
 3. **Given** a reference whose stored JSON cannot be converted, such as an ISSN failing its check digit or one field holding several ISSNs, **When** the command runs, **Then** it stops naming every such reference with its reason, and no current table is left behind.
 4. **Given** a reference whose stored JSON holds a malformed value, such as a date written as a bare string, **When** the command runs, **Then** it stops naming that reference rather than failing with an unexplained error.
 
-### US-4 — A developer follows the upgrade guide from their own code to a tidy database
+### US-4 — A developer follows the upgrade guide from their own code to a tidy database — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

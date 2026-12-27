@@ -6,7 +6,9 @@ The repository carries what someone evaluating the package needs to see it worki
 
 ## User stories
 
-### US-1 — A person evaluating the package starts the demo from a fresh clone and browses its catalogue
+### US-1 — A person evaluating the package starts the demo from a fresh clone and browses its catalogue — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -18,7 +20,9 @@ The repository carries what someone evaluating the package needs to see it worki
 6. **Given** the `ui` extra not installed, **When** any management command runs with the demo's settings, **Then** it stops with one line naming the extra to install, rather than a traceback.
 7. **Given** the demo's settings and its documentation, **When** they are read, **Then** they mark it as not a production configuration: `DEBUG` is on, the database is a local SQLite file built from source, and the secret key is committed.
 
-### US-2 — A person evaluating the package signs in to the demo and writes to its catalogue
+### US-2 — A person evaluating the package signs in to the demo and writes to its catalogue — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -28,7 +32,9 @@ The repository carries what someone evaluating the package needs to see it worki
 4. **Given** the signed-in editor, **When** they import `demo/seed/batch-import-sample.bib`, **Then** the preview flags the entries the demo catalogue already holds.
 5. **Given** a seeded demo, **When** someone signs in as `regular.user`, **Then** they see the catalogue as a reader does, with no way to write; `staff.user` and `super.user` sign in with the same password.
 
-### US-3 — A contributor returns the demo to its seeded state with one command
+### US-3 — A contributor returns the demo to its seeded state with one command — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -38,7 +44,9 @@ The repository carries what someone evaluating the package needs to see it worki
 4. **Given** a seeded demo, **When** `seed_demo` runs again, **Then** `editor.user` still holds the add, change and delete permissions and can sign in, and the other accounts are reset to the known password with no permissions of their own.
 5. **Given** `DEMO_DB_PATH` and `DEMO_SEED_PATH`, **When** a test or the workflow runs the demo's commands, **Then** they use those files instead of `demo/db.sqlite3` and `demo/seed/catalogue.json`.
 
-### US-4 — A person evaluating the package browses a seed catalogue that shows what the pages can do
+### US-4 — A person evaluating the package browses a seed catalogue that shows what the pages can do — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -50,7 +58,9 @@ The repository carries what someone evaluating the package needs to see it worki
 6. **Given** the seed, **When** it is read, **Then** one abstract is long enough for the card to cut and some references carry none.
 7. **Given** the seed, **When** its languages are read, **Then** they span several languages, and filtering to the most common one still leaves more than one page.
 
-### US-5 — A contributor's pull request starts the demo the way the documentation does
+### US-5 — A contributor's pull request starts the demo the way the documentation does — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -59,7 +69,9 @@ The repository carries what someone evaluating the package needs to see it worki
 3. **Given** the demo's settings and URLs, **When** the workflow starts it, **Then** it uses `demo.settings` and `demo.urls`, never the test suite's settings, URLs or fixtures.
 4. **Given** the workflow, **When** it finishes, passed or failed, **Then** it stops the server it started.
 
-### US-6 — A contributor's pull request fails when a browsing page breaks or shows nothing of the seed
+### US-6 — A contributor's pull request fails when a browsing page breaks or shows nothing of the seed — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -71,7 +83,9 @@ The repository carries what someone evaluating the package needs to see it worki
 6. **Given** a page that redirects to a sign-in page, or answers with an error, **When** the walk reaches it, **Then** it fails.
 7. **Given** a failing check, **When** the walk ends, **Then** it prints the address, the status and the first 500 characters of the page, and exits 1; a walk that passes prints what it walked and exits 0.
 
-### US-7 — A contributor's pull request fails when writing through the demo breaks
+### US-7 — A contributor's pull request fails when writing through the demo breaks — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -83,14 +97,18 @@ The repository carries what someone evaluating the package needs to see it worki
 6. **Given** the import page, **When** the walk previews `demo/seed/import-sample.bib`, **Then** it fails unless the preview has its own address, names the created entries and the failing entry `ImportFixtureGamma2022` with its own reason, offers to confirm and to restart, and the catalogue does not yet list the entries.
 7. **Given** that preview, **When** the walk restarts and previews again, then confirms, **Then** it fails unless restarting lands on an empty form, and confirming lands on the catalogue with a message stating the counts and lists the imported references.
 
-### US-8 — A project installing the package gets nothing of the demo
+### US-8 — A project installing the package gets nothing of the demo — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
 1. **Given** the package's build declaration, **When** it is read, **Then** the wheel packages only `literature`, and the source distribution holds only `literature/`, `README.md` and `LICENSE`, so neither carries `demo/` or its seed.
 2. **Given** a project installing the package, **When** its dependencies resolve, **Then** django-mvp arrives only through the `ui` extra, and nothing the demo alone needs (its live-reload tools) is resolved.
 
-### US-9 — A contributor builds test records from the shared factories and fixtures
+### US-9 — A contributor builds test records from the shared factories and fixtures — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -99,7 +117,9 @@ The repository carries what someone evaluating the package needs to see it worki
 3. **Given** `tests/conftest.py`, **When** a test asks for `client`, **Then** it is signed in as an editor holding the add, change and delete permissions; `reader_client` is signed in with none and `anonymous_client` is not signed in.
 4. **Given** any test, **When** it runs, **Then** uploaded and staged files go to a temporary directory, never into the repository.
 
-### US-10 — A contributor tests an import against fixture files whose source is recorded
+### US-10 — A contributor tests an import against fixture files whose source is recorded — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -108,7 +128,9 @@ The repository carries what someone evaluating the package needs to see it worki
 3. **Given** a case for which no genuine file may be used, because none exists or its licence is copyleft, **When** it is tested, **Then** it rests on a constructed fixture recorded as a substitute, never presented as genuine.
 4. **Given** the genuine and constructed corpora, **When** the BibTeX and RIS acceptance tests run over them, **Then** they pass without the network (FS-004, FS-005).
 
-### US-11 — A translator starts from the shipped English catalogue
+### US-11 — A translator starts from the shipped English catalogue — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -116,6 +138,8 @@ The repository carries what someone evaluating the package needs to see it worki
 2. **Given** `docs/contributing/translations.md`, **When** a translator reads it, **Then** it says where the English catalogue is and how to add a translation.
 
 ### US-12 — A contributor's change is checked to keep the translation catalogue buildable
+
+Issue: https://github.com/FAIR-DM/django-literature/issues/253
 
 **Acceptance scenarios**
 

@@ -6,7 +6,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 
 ## User stories
 
-### US-1 — An editor starts a new reference by choosing its type
+### US-1 — An editor starts a new reference by choosing its type — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 4. **Given** the add page opened with `?type=` naming a type the package knows, **When** it is shown, **Then** the form opens directly with that type chosen and one empty contributor row in that type's first role. **Given** `?type=` naming anything else, **Then** the start screen is shown.
 5. **Given** the form with a type chosen, **When** the editor presses Start over, **Then** they return to the start screen, after being asked first when anything was typed.
 
-### US-2 — An editor enters a reference by hand and saves it
+### US-2 — An editor enters a reference by hand and saves it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -27,7 +31,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 5. **Given** a contributor row or an identifier row left empty, **When** the form is saved, **Then** the row is left out rather than refused.
 6. **Given** a value longer than its field can store, **When** the form is saved, **Then** nothing is stored and the field says what its limit is, and the field's box takes no more characters than the column holds.
 
-### US-3 — An editor leaves the citation key to be made for them
+### US-3 — An editor leaves the citation key to be made for them — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -36,7 +42,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 3. **Given** a key the editor types, **When** the reference is saved, **Then** that key is stored exactly as typed and no longer follows the author and year, until the editor chooses "make automatic".
 4. **Given** a made key, **When** it would be longer than the citation key's column, **Then** the name part is cut short so the key fits with its year.
 
-### US-4 — An editor is offered the fields a reference's type has, and can reach every other
+### US-4 — An editor is offered the fields a reference's type has, and can reach every other — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -47,7 +55,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 5. **Given** any type, **When** the form is saved, **Then** every field remains storable: which fields are offered first never restricts what can be stored.
 6. **Given** the page's wording, **When** it names the reference's type, **Then** it says "type", never "kind".
 
-### US-5 — An editor corrects a reference that is wrong
+### US-5 — An editor corrects a reference that is wrong — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -57,7 +67,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 4. **Given** a reference holding content in `categories` or `custom`, **When** it is saved through the form, **Then** that content is unchanged; neither appears on the form.
 5. **Given** the form, **When** the editor chooses Cancel, **Then** they return to the reference's page and nothing is saved.
 
-### US-6 — An editor works on the whole reference on one page
+### US-6 — An editor works on the whole reference on one page — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -68,7 +80,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 5. **Given** the form, **When** the editor presses Ctrl+S (Cmd+S on a Mac), **Then** the reference is saved as if Save had been pressed.
 6. **Given** a browser without JavaScript, **When** the page is opened, **Then** it says that the page needs JavaScript to add or change a reference.
 
-### US-7 — An editor sees how the reference will be cited as they type
+### US-7 — An editor sees how the reference will be cited as they type — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -77,7 +91,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 3. **Given** the start screen, **When** it is shown, **Then** the citation bar is hidden until the form is.
 4. **Given** the live citation, **When** it is drawn, **Then** nothing is saved by it.
 
-### US-8 — An editor credits the people behind a reference, in their roles and order
+### US-8 — An editor credits the people behind a reference, in their roles and order — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -93,11 +109,15 @@ An editor (someone holding the add, change or delete permission) enters a refere
 
 ### US-9 — An editor adds another contributor in a role the reference already credits
 
+Issue: https://github.com/FAIR-DM/django-literature/issues/251
+
 **Acceptance scenarios**
 
 1. **Given** a reference crediting someone in a role its type does not usually credit, **When** the contributors section is shown, **Then** a button for that role is offered beside the type's own, and adds a row in that role.
 
-### US-10 — An editor pastes an author list and gets a row for each name
+### US-10 — An editor pastes an author list and gets a row for each name — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -105,7 +125,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 2. **Given** "Paste a list of names", **When** the editor pastes into its dialog, **Then** the names are shown as they will be read before they are added, and an empty row does not stay above them.
 3. **Given** one name written as "Family, Given" or "Given Family" pasted into an empty row, **When** it is pasted, **Then** it fills the family and given names, with a particle ("van", "de la") and a suffix ("Jr.") set apart, and a name such as a university, institute or consortium is read as an organisation.
 
-### US-11 — An editor is offered spellings of names the catalogue holds, never its records
+### US-11 — An editor is offered spellings of names the catalogue holds, never its records — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -116,7 +138,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 5. **Given** a credited name corrected on this reference, **When** another reference also credits that name record, **Then** this row gets a name record of its own and the other reference is unchanged; **When** nothing else credits it, **Then** the record is corrected in place.
 6. **Given** a row left as it was, **When** the form is saved, **Then** it keeps its name record, with every part the page does not offer.
 
-### US-12 — An editor gives a reference its dates at the precision they have
+### US-12 — An editor gives a reference its dates at the precision they have — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -130,7 +154,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 8. **Given** a date cleared, **When** the form is saved, **Then** the reference holds no date in that slot, and every other slot is unchanged.
 9. **Given** the accessed date, **When** the editor chooses "today", **Then** today's date is filled in.
 
-### US-13 — An editor gives a reference its identifiers, and is told plainly when one is wrong
+### US-13 — An editor gives a reference its identifiers, and is told plainly when one is wrong — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -145,7 +171,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 9. **Given** an identifier removed, **When** the form is saved, **Then** the reference no longer holds it.
 10. **Given** a stored identifier the server accepts, **When** the form is saved unchanged, **Then** the page's own check never blocks the save.
 
-### US-14 — An editor enters keywords as tags
+### US-14 — An editor enters keywords as tags — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -153,7 +181,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 2. **Given** an empty keywords box, **When** the editor presses Backspace, **Then** the last tag is removed.
 3. **Given** tags, **When** the form is saved, **Then** they are stored as the one keyword string CSL JSON keeps, and a stored keyword string left alone is stored unchanged.
 
-### US-15 — An editor arrives at the field a link on the reference page names
+### US-15 — An editor arrives at the field a link on the reference page names — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -161,7 +191,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 2. **Given** `#contributors-<role>`, **When** the page opens, **Then** a row is added in that role and its family name box is focused.
 3. **Given** a fragment naming nothing the page holds, **When** the page opens, **Then** nothing is added.
 
-### US-16 — An editor deletes a reference that does not belong
+### US-16 — An editor deletes a reference that does not belong — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -173,7 +205,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 6. **Given** a reference that does not exist, **When** its delete page is asked for, **Then** the answer is not found.
 7. **Given** the catalogue, **When** the editor looks for a way to delete several references at once, **Then** there is none: one reference is deleted per confirmation.
 
-### US-17 — A developer turns off the help text and moves the live citation
+### US-17 — A developer turns off the help text and moves the live citation — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -181,7 +215,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 2. **Given** `preview_position = "rail"`, **When** the page is shown, **Then** the live citation sits in the rail beside the form instead of the bar along the foot of the window.
 3. **Given** the subclass mounted at the `item-create` or `item-update` route name, **When** the catalogue and the reference page link to adding or editing, **Then** they reach it.
 
-### US-18 — A developer saves a reference by posting it whole as one JSON value
+### US-18 — A developer saves a reference by posting it whole as one JSON value — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -192,7 +228,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 5. **Given** a JSON post carrying `"quick": true`, **When** it is accepted, **Then** no success message is left for the next page.
 6. **Given** a post that leaves a column out, **When** it is saved, **Then** that column is saved as empty: the state is the whole reference.
 
-### US-19 — A developer reads, checks and writes a reference with the editor state in their own code
+### US-19 — A developer reads, checks and writes a reference with the editor state in their own code — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -201,7 +239,9 @@ An editor (someone holding the add, change or delete permission) enters a refere
 3. **Given** a state `validate` accepted, **When** `EditorState.save(state)` or `EditorState.save(state, item)` is called, **Then** it creates or updates the reference in one transaction and returns it; a part the model refuses writes nothing.
 4. **Given** a CSL JSON record, **When** `EditorState.from_csl(record)` or `literature.ui.editor.csl_state(record)` is called, **Then** it returns a state with an automatic citation key and no row pointing at a stored name record, and stores nothing.
 
-### US-20 — A developer replaces a piece of the editor
+### US-20 — A developer replaces a piece of the editor — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

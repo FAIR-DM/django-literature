@@ -6,7 +6,9 @@ The web interface shows a reference in two ways that any page can use. The refer
 
 ## User stories
 
-### US-1 — A developer shows a stored reference on a page of their own
+### US-1 — A developer shows a stored reference on a page of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ The web interface shows a reference in two ways that any page can use. The refer
 4. **Given** a reference with more than ten authors, **When** it is rendered, **Then** the first ten are named and the rest are shortened to "et al.".
 5. **Given** a reference holding only a title, **When** it is rendered, **Then** only the title is shown, with no empty labels or separators. **Given** a reference with no title, **Then** its citation key stands in.
 
-### US-2 — A developer fits the component to their page
+### US-2 — A developer fits the component to their page — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -26,14 +30,18 @@ The web interface shows a reference in two ways that any page can use. The refer
 4. **Given** `:abstract="True"`, **When** it is rendered, **Then** the first thirty words of the abstract are shown under the reference. Without it, no abstract is shown.
 5. **Given** content between the opening and closing tags, **When** it is rendered, **Then** that content is shown under the reference.
 
-### US-3 — A developer lists many references without a query per reference
+### US-3 — A developer lists many references without a query per reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
 1. **Given** references loaded with their credits and names, dates and identifiers prefetched, as `ReferencePage.with_credits` does and `docs/ui/displaying.md` shows, **When** each is rendered with the component, **Then** the rendering makes no database query.
 2. **Given** references loaded without the prefetch, **When** they are rendered, **Then** the component still renders each.
 
-### US-4 — A reader recognises a reference from its card in any list
+### US-4 — A reader recognises a reference from its card in any list — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -43,7 +51,9 @@ The web interface shows a reference in two ways that any page can use. The refer
 4. **Given** a card, **When** the reader follows it anywhere outside its links, **Then** the reference's page opens. Each name opens that contributor's page, and the DOI button opens the DOI.
 5. **Given** a long abstract, **When** the card is drawn, **Then** only a snippet of it is shown.
 
-### US-5 — A developer draws the card in a list of their own, marking a contributor
+### US-5 — A developer draws the card in a list of their own, marking a contributor — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -52,7 +62,9 @@ The web interface shows a reference in two ways that any page can use. The refer
 3. **Given** `roles`, **When** it is rendered, **Then** each label is shown as a badge.
 4. **Given** `:abstract="False"`, **When** it is rendered, **Then** the abstract is left out.
 
-### US-6 — A reader tells kinds of reference apart at a glance
+### US-6 — A reader tells kinds of reference apart at a glance — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -60,7 +72,9 @@ The web interface shows a reference in two ways that any page can use. The refer
 2. **Given** each of the types the catalogue stores, **When** its family is asked for, **Then** it belongs to one of the seven, and no two families share a colour or an icon.
 3. **Given** a type the families do not list, **When** its badge is drawn, **Then** it takes the reports and theses family's colour and icon.
 
-### US-7 — A developer changes the catalogue's card
+### US-7 — A developer changes the catalogue's card — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 

@@ -6,7 +6,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 
 ## User stories
 
-### US-1 — A developer stores a reference of any CSL JSON item type
+### US-1 — A developer stores a reference of any CSL JSON item type — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -17,7 +19,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 5. **Given** an item with `categories` (a list of strings) and `custom` (any key-value object), **When** it is read back, **Then** both are as they were written.
 6. **Given** several items, **When** they are read with no ordering stated, **Then** the most recently created comes first, and each carries when it was created and last changed.
 
-### US-2 — A developer credits a reference's contributors in a role and an order
+### US-2 — A developer credits a reference's contributors in a role and an order — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -28,7 +32,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 5. **Given** a name with every CSL name part (family, given, both particles, suffix, literal and the three processor flags), **When** it is read back, **Then** every part is as written.
 6. **Given** a name credited on several items, **When** one item is deleted, **Then** its credits go with it and the name stays, credited on the others.
 
-### US-3 — A developer stores a reference's dates at the precision the source gives
+### US-3 — A developer stores a reference's dates at the precision the source gives — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -38,7 +44,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 4. **Given** an item that already holds a date in one slot, **When** a second date is stored in the same slot, **Then** it is refused. A date in another slot is stored beside it.
 5. **Given** a date the source gave only as text, a season, an approximate flag or date parts that could not be read, **When** it is stored, **Then** `literal`, `raw`, `season`, `circa` and `raw_date_parts` keep it as given.
 
-### US-4 — A developer stores a reference's identifiers, of any type
+### US-4 — A developer stores a reference's identifiers, of any type — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -47,7 +55,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 3. **Given** an item that already holds an identifier of one type, **When** a second of the same type is stored, **Then** it is refused: an item holds at most one identifier per type.
 4. **Given** a type written in a different case from a known one, such as `doi`, **When** it is stored, **Then** it is treated as a type the package does not know, and its value is not checked.
 
-### US-5 — A developer is refused a malformed identifier when it is saved
+### US-5 — A developer is refused a malformed identifier when it is saved — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -58,7 +68,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 5. **Given** a stored identifier, **When** its value is changed to a malformed one and saved, **Then** the change is refused.
 6. **Given** identifiers written with `bulk_create()`, **When** they are saved, **Then** no format check runs, as with every Django model's `bulk_create()`.
 
-### US-6 — A developer stores a citation key exactly as it is given
+### US-6 — A developer stores a citation key exactly as it is given — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -66,7 +78,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 2. **Given** a citation key, **When** items are looked up by it, **Then** the lookup is indexed and may return more than one item.
 3. **Given** a citation key longer than 255 characters, **When** the item is validated, **Then** it is refused.
 
-### US-7 — A developer finds references by type, contributor, identifier or date
+### US-7 — A developer finds references by type, contributor, identifier or date — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -75,7 +89,9 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 3. **Given** items with identifiers, **When** `ItemIdentifier` is looked up by type and value, **Then** the item holding it is reached.
 4. **Given** items with dates, **When** they are filtered through `item_dates` by slot and by a bound on `begin`, **Then** only items with a date in that slot within the bound are returned.
 
-### US-8 — A developer reads the values a page usually shows about a reference
+### US-8 — A developer reads the values a page usually shows about a reference — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -86,6 +102,8 @@ A reference is an `Item`, a relational form of one CSL JSON 1.0.2 item. Each sca
 5. **Given** a project that mounts the web interface's URLs, **When** `get_absolute_url()` is called, **Then** it is the reference's own page, addressed by primary key. Without those URLs it raises `NoReverseMatch`.
 
 ### US-9 — A developer is refused a contributor who has no name
+
+Issue: https://github.com/FAIR-DM/django-literature/issues/248
 
 **Acceptance scenarios**
 

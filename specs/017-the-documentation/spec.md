@@ -6,7 +6,9 @@ The package is documented in two places that agree: in the code, where every mod
 
 ## User stories
 
-### US-1 — A developer reads, in the code's own documentation, which part of CSL JSON each model and function holds
+### US-1 — A developer reads, in the code's own documentation, which part of CSL JSON each model and function holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -15,7 +17,9 @@ The package is documented in two places that agree: in the code, where every mod
 3. **Given** the conversion functions, **When** their docstrings are read, **Then** they describe what they take, what they return and the cases they refuse or recover from.
 4. **Given** the modules `literature.models`, `literature.converters`, `literature.choices`, `literature.utils` and `literature.importers`, **When** the test suite runs, **Then** it fails if any public class, function or method defined in them has no docstring.
 
-### US-2 — A developer looks up a module's Python API on the reference pages
+### US-2 — A developer looks up a module's Python API on the reference pages — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -23,7 +27,9 @@ The package is documented in two places that agree: in the code, where every mod
 2. **Given** an API page, **When** it is read, **Then** it carries the documentation Sphinx generates from the module's docstrings, written in Google style, with inherited classes shown and names from Python and Django linked to their own documentation.
 3. **Given** the `literature.ui` page, **When** it is read, **Then** a section for each module explains what it is for before its generated members, and the lookup modules, which are not a public interface, are described in prose only.
 
-### US-3 — A reader finds what they need from the homepage and the site's sections
+### US-3 — A reader finds what they need from the homepage and the site's sections — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -34,7 +40,9 @@ The package is documented in two places that agree: in the code, where every mod
 5. **Given** the Reference section, **When** it is opened, **Then** it lists the data model, the settings, the format mapping pages for BibTeX and RIS, and the Python API.
 6. **Given** a change reaching `main` that touches `docs/`, `literature/` or `README.md`, **When** it lands, **Then** the site is rebuilt and published.
 
-### US-4 — A contributor builds the site locally the way it is published
+### US-4 — A contributor builds the site locally the way it is published — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-literature/pull/268
 
 **Acceptance scenarios**
 
@@ -43,6 +51,8 @@ The package is documented in two places that agree: in the code, where every mod
 3. **Given** the build, **When** it imports the package for the API pages, **Then** Django is set up with the test settings, which install every app the package's modules import, and `docs/agents/` is left out of the site.
 
 ### US-5 — A contributor's pull request fails when the documentation does not build
+
+Issue: https://github.com/FAIR-DM/django-literature/issues/252
 
 **Acceptance scenarios**
 
