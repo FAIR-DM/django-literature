@@ -1,4 +1,7 @@
-"""Search and filter definitions for the catalogue, shared by both presentations (FS-008, #96)."""
+"""Search and filter definitions for the catalogue, shared by both presentations.
+
+Specified in FS-008 (#96).
+"""
 
 import django_filters
 from crispy_forms.helper import FormHelper

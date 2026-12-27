@@ -87,7 +87,8 @@ else:
 # form render (FS-012). Shared with tests/settings.py.
 CRISPY_TEMPLATE_PACK = "daisyui"
 
-# The {% crispy %} tag checks the pack against this allowlist at template-compile time (FS-012).
+# The {% crispy %} tag checks the pack against this allowlist at template-compile time
+# (FS-012).
 CRISPY_ALLOWED_TEMPLATE_PACKS = ["daisyui"]
 
 MIDDLEWARE = [

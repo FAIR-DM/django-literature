@@ -1,4 +1,7 @@
-"""The demo guard's assertion script, speaking real HTTP to a running demo server (FS-018 US-6, US-7)."""
+"""The demo guard's assertion script, speaking real HTTP to a running demo server.
+
+Specified in FS-018 US-6, US-7.
+"""
 
 # Standard library only and run directly against a live server, not under pytest.
 # It knows one address, the catalogue list, and follows links from there: a script
@@ -185,7 +188,9 @@ class FormFieldParser(HTMLParser):
 
 
 def form_fields(body: str) -> dict[str, str]:
-    """Return the name to value pairs the first ``<form>`` in ``body`` would post (FS-018).
+    """Return the name to value pairs the first ``<form>`` in ``body`` would post.
+
+    Specified in FS-018.
 
     Args:
         body: The page's HTML.
@@ -240,7 +245,9 @@ def editor_post(body: str, state: dict) -> dict[str, str]:
 def encode_multipart(
     fields: dict[str, str], files: dict[str, tuple[str, bytes, str]]
 ) -> tuple[bytes, str]:
-    """Build a ``multipart/form-data`` body and its ``Content-Type`` header value (FS-018).
+    """Build a ``multipart/form-data`` body and its ``Content-Type`` header value.
+
+    Specified in FS-018.
 
     A second encoder beside ``post``'s urlencoding, as a file cannot ride in a
     urlencoded body and only the import form carries one.
@@ -273,7 +280,10 @@ def encode_multipart(
 
 
 class SmokeCheckFailed(Exception):
-    """Report a failed check with its URL, status and a bounded body excerpt (FS-018)."""
+    """Report a failed check with its URL, status and a bounded body excerpt.
+
+    Specified in FS-018.
+    """
 
 
 class DemoWalk:
@@ -440,7 +450,9 @@ class DemoWalk:
             )
 
     def walk_to_contributor(self, item_links):
-        """Follow the list's reference links in order until one has a contributor (FS-018).
+        """Follow the list's reference links in order until one has a contributor.
+
+        Specified in FS-018.
 
         Args:
             item_links: ``(path, title)`` pairs from the catalogue list.
@@ -602,7 +614,9 @@ class DemoWalk:
             )
 
     def walk_related_rows(self, list_url, list_body):
-        """Credit a contributor, date and identify a reference through its edit form (FS-018).
+        """Credit a contributor, date and identify a reference through its edit form.
+
+        Specified in FS-018.
 
         Creates and removes its own reference, so a persistent demo database is left
         as found. Each addition is its own POST, so a broken flow is named on its own
@@ -740,7 +754,9 @@ class DemoWalk:
         self.post(delete_url, delete_url, delete_fields)
 
     def walk_import(self, list_url, list_body):
-        """Preview the fixture file, confirm it, and check the catalogue and its message (FS-018).
+        """Preview the fixture file, confirm it, and check the catalogue and message.
+
+        Specified in FS-018.
 
         Asserts that the preview lands on its own address, reports the two entries that
         convert and the one that does not with an actionable reason
@@ -957,7 +973,9 @@ class DemoWalk:
             self.fail(login_url, 200, f"{EDITOR_USERNAME} could not sign in", body)
 
     def get(self, url):
-        """GET a URL, following redirects, and fail if any lands on a login page (FS-018).
+        """GET a URL, following redirects, and fail if any lands on a login page.
+
+        Specified in FS-018.
 
         Args:
             url: The address to fetch.
@@ -985,7 +1003,9 @@ class DemoWalk:
         return self.fetch(request, url)
 
     def fetch(self, request, display_url):
-        """Send a request through the shared opener, failing on an error or a login page (FS-018).
+        """Send a request through the shared opener, failing on an error or login page.
+
+        Specified in FS-018.
 
         Args:
             request: A URL string or a ``urllib.request.Request``.

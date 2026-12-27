@@ -1,4 +1,7 @@
-"""The import report: turning one ``ImportResult`` into what a page renders (FS-014, #103)."""
+"""The import report: turning one ``ImportResult`` into what a page renders.
+
+Specified in FS-014 (#103).
+"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

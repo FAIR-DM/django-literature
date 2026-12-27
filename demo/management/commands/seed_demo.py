@@ -1,4 +1,7 @@
-"""``python manage.py seed_demo`` — reload the demo catalogue from its seed file (FS-018)."""
+"""``python manage.py seed_demo`` — reload the demo catalogue from its seed file.
+
+Specified in FS-018.
+"""
 
 import json
 import os
