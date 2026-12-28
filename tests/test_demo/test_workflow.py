@@ -1,8 +1,8 @@
 """Tests that the Demo workflow runs the commands the documentation lists.
 
-The workflow skips ``npm install`` and ``mvp_tailwind build`` and serves with ``--noreload`` on
-purpose: the walk reads no stylesheet. Every other command is the documented one, in the
-documented order (FS-018 US-5 scenario 1, US-1 scenario 1).
+The workflow skips ``npm install`` and ``mvp_tailwind build`` and serves with
+``--noreload`` on purpose: the walk reads no stylesheet. Every other command is the
+documented one, in the documented order (FS-018 US-5 scenario 1, US-1 scenario 1).
 """
 
 import re

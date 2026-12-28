@@ -459,7 +459,7 @@ class DemoWalk:
             )
 
     def walk_reference_page(self, item_links):
-        """Check the first reference page carries the citation bar and every export link.
+        """Check the first reference page has the citation bar and every export link.
 
         Specified in FS-018 US-1.
 

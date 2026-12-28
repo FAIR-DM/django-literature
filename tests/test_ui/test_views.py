@@ -2553,7 +2553,7 @@ def clear_filters_href(content):
 
 
 def tag_text(content, marker, end):
-    """Return the text between the ``marker`` and the next ``end`` marker, tags removed."""
+    """Return the text between ``marker`` and the next ``end``, tags removed."""
     start = content.index(marker) + len(marker)
     stop = content.index(end, start)
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", content[start:stop])).split())
@@ -2676,7 +2676,7 @@ class TestCatalogueQueryCountUnderSearchAndFilter:
 
 
 class StatusFilterSet(ItemFilterSet):
-    """A project's own filter set: the catalogue's plus a status filter in the toolbar."""
+    """A project's own filter set: the catalogue's plus a status filter."""
 
     status = django_filters.CharFilter(field_name="status")
 
@@ -2721,7 +2721,7 @@ class TestAProjectsOwnFilterSet:
 
 
 def catalogue_pks_in(response):
-    """Return the primary keys a catalogue response lists, whichever presentation it is."""
+    """Return the primary keys a catalogue response lists, in either presentation."""
     if "table" in response.context:
         return {row.record.pk for row in response.context["table"].page.object_list}
     return {obj.pk for obj in response.context["object_list"]}
@@ -2729,7 +2729,7 @@ def catalogue_pks_in(response):
 
 @pytest.fixture
 def project_card(tmp_path, settings):
-    """Put a ``literature/ui/item_list_item.html`` of the project's own first on the path."""
+    """Put the project's own ``literature/ui/item_list_item.html`` first on the path."""
     directory = tmp_path / "project_templates"
     (directory / "literature" / "ui").mkdir(parents=True)
     (directory / "literature" / "ui" / "item_list_item.html").write_text(
@@ -2860,7 +2860,7 @@ class TestTheContributorSidebarLeavesOutEmptyLists:
 
 
 def writers(item, count, role=NameRole.AUTHOR):
-    """Credit ``count`` authors named Writer00, Writer01 ... on ``item``; return them."""
+    """Credit ``count`` authors (Writer00, Writer01 ...) on ``item``; return them."""
     names = [NameFactory(family=f"Writer{n:02}", given="") for n in range(count)]
     for order, name in enumerate(names):
         ItemNameFactory(item=item, name=name, role=role, order=order)
@@ -2927,7 +2927,8 @@ class TestTheReferencePageAbstract:
         item = ItemFactory(abstract=abstract)
         content = client.get(item.get_absolute_url()).content.decode()
         return re.search(
-            r'x-data="\{ open: false, long: (true|false) \}"\s+data-literature-abstract',
+            r'x-data="\{ open: false, long: (true|false) \}"'
+            r"\s+data-literature-abstract",
             content,
         ).group(1)
 

@@ -47,10 +47,13 @@ INTERNAL_MODULES = [
     "literature.ui.apps",  # AppConfig, configured by adding the app to INSTALLED_APPS
     "literature.ui.catalogue",  # a setting's reader, documented with the setting
     "literature.ui.checks",  # system checks, run by Django
-    "literature.ui.contributors",  # grouping behind the reference page; named in prose in ui.md
-    "literature.ui.fieldgroups",  # the write form's field mapping, not a public interface
+    # grouping behind the reference page; named in prose in ui.md
+    "literature.ui.contributors",
+    # the write form's field mapping, not a public interface
+    "literature.ui.fieldgroups",
     "literature.ui.lookup",  # the registry lookup, configured through settings
-    "literature.ui.refill",  # states in its own docstring that it is not a public interface
+    # states in its own docstring that it is not a public interface
+    "literature.ui.refill",
     "literature.ui.templatetags",  # used from templates, documented as template tags
     "literature.ui.urls",  # the URLconf the host includes
     "literature.ui.venues",  # the journal and publisher pages, documented under scopes

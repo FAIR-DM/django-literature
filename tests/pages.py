@@ -68,8 +68,9 @@ class RowForm(forms.Form):
 
 RowFormSet = forms.formset_factory(RowForm, extra=1)
 
-#: Adds a row the way a project's own script does: clone the empty form with the next
-#: index and put it in the list, leaving it to django-tomselect to pick the new control up.
+#: Adds a row the way a project's own script does: clone the empty form with the
+#: next index and put it in the list, leaving it to django-tomselect to pick the new
+#: control up.
 ADD_ROW_SCRIPT = """<script>
 document.querySelector("[data-add-row]").addEventListener("click", () => {
   const total = document.querySelector("[name=form-TOTAL_FORMS]");

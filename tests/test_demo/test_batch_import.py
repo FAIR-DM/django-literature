@@ -1,4 +1,4 @@
-"""Tests that the longer import sample the documentation offers is previewed as it promises.
+"""Tests that the documentation's longer import sample previews as it promises.
 
 Specified in FS-018 US-2 scenario 4.
 """

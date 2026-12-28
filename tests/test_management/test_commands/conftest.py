@@ -69,7 +69,7 @@ def restore_current_schema(connection=connection):
 
 
 class SecondaryCatalogueRouter:
-    """Keep every ``literature`` model on the ``secondary`` alias, as a host project might."""
+    """Keep every ``literature`` model on the ``secondary`` alias, as a host might."""
 
     def db_for_read(self, model, **hints):
         return "secondary" if model._meta.app_label == "literature" else None
@@ -93,7 +93,7 @@ def legacy_database(transactional_db):
 
 @pytest.fixture
 def legacy_secondary_database(settings):
-    """The ``LiteratureItem`` schema on the ``secondary`` alias only, with the catalogue routed there.
+    """The ``LiteratureItem`` schema on ``secondary`` only, the catalogue routed there.
 
     The default database keeps the current schema, so a command that strayed onto it
     would find nothing to upgrade or write rows in the wrong place.
