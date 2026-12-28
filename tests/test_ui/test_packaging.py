@@ -7,6 +7,8 @@ import tomllib
 import zipfile
 from pathlib import Path
 
+import pytest
+
 PYPROJECT_PATH = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 
@@ -61,6 +63,7 @@ class TestOnlyLiteratureIsPackaged:
         wheel = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]
         assert wheel["packages"] == ["literature"]
 
+    @pytest.mark.slow
     def test_the_source_distribution_holds_the_package_and_leaves_the_demo_out(
         self, tmp_path
     ):
