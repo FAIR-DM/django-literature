@@ -1,9 +1,7 @@
 """Tests for ``literature/ui/editor.py``."""
 
+import copy
 import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -24,7 +22,7 @@ from tests.factories import (
     ItemNameFactory,
     NameFactory,
 )
-from tests.test_ui.conftest import EXCLUDED_FROM_FORM, scalar_field_names
+from tests.test_ui.conftest import EXCLUDED_FROM_FORM, in_browser, scalar_field_names
 
 
 def contributor(family="Doe", role="author", **parts):
@@ -799,55 +797,9 @@ class TestEditorStateFromValue:
         }
 
 
-# Playwright's sync API runs an event loop in the test's thread, and Django refuses the
-# ORM there unless told otherwise. Set before the test database is made, so at import.
-os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
-
-
-def in_browser(cls):
-    """Mark a test class as needing a browser and a live server."""
-    marks = (
-        pytest.mark.e2e,
-        pytest.mark.django_db(transaction=True),
-        pytest.mark.usefixtures("chromium_installed"),
-    )
-    for mark in marks:
-        cls = mark(cls)
-    return cls
-
-
 ADD = "literature:item-create"
 ROW = "[data-editor-contributor]"
 FAMILY = "[data-editor-family]"
-
-
-@pytest.fixture(scope="session")
-def chromium_installed():
-    """Install Chromium where the job has none: the browser tests never skip."""
-    if os.environ.get("CI"):
-        subprocess.run(
-            [sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"],
-            check=True,
-        )
-
-
-@pytest.fixture
-def signed_in(page, live_server, client):
-    """Return the browser page, signed in as the editor, with the outside world cut
-    off."""
-    session = client.cookies["sessionid"].value
-    page.context.add_cookies(
-        [{"name": "sessionid", "value": session, "url": live_server.url}]
-    )
-    page.route(
-        "**/*",
-        lambda route: (
-            route.continue_()
-            if route.request.url.startswith(live_server.url)
-            else route.abort()
-        ),
-    )
-    return page
 
 
 @pytest.fixture
@@ -1712,6 +1664,55 @@ class TestBrowserFindBox:
             .inner_text()
             .endswith("Check it over, then save.")
         )
+
+    def answer_alpha_with(self, page, **changes):
+        """Answer the lookup of the first recorded DOI with its record changed."""
+        answer = copy.deepcopy(FIND_ANSWERS["lookups"]["10.1000/alpha"])
+        answer["results"][0].update(changes)
+        page.route(
+            f"**{reverse('literature:item-lookup')}",
+            lambda route: route.fulfill(json=answer),
+        )
+        return answer["results"][0]
+
+    def test_a_result_the_catalogue_may_hold_is_added_by_its_own_button(self, add_page):
+        routes = FindRoutes(add_page, "alpha")
+        held = ItemFactory(title="Alpha waves")
+        result = self.answer_alpha_with(
+            add_page,
+            duplicates=[{"title": held.title, "year": "2019", "url": "/held/"}],
+        )
+        posts = []
+        add_page.on(
+            "request",
+            lambda request: (
+                posts.append(request.post_data_json)
+                if request.method == "POST" and request.url.endswith(reverse(ADD))
+                else None
+            ),
+        )
+        find(add_page, "10.1000/alpha")
+        expect(add_page.locator("[data-find-duplicate]")).to_be_visible()
+        add_page.click("[data-find-quick-add]")
+        expect(add_page.locator(f"{RESULT}[data-status=added]")).to_have_count(1)
+        assert routes.added == ["Alpha waves"]
+        assert len(posts) == 1
+        assert posts[0]["quick"] is True
+        assert posts[0]["state"] == result["state"]
+        assert Item.objects.filter(title="Alpha waves").count() == 2
+
+    def test_a_found_result_shows_its_source_and_type_as_text(self, add_page):
+        FindRoutes(add_page, "alpha")
+        self.answer_alpha_with(
+            add_page, source="<i>Cross</i>ref", type_label="<u>Journal</u> article"
+        )
+        find(add_page, "10.1000/alpha")
+        card = add_page.locator(f"{RESULT}[data-status=found]")
+        expect(card.locator(".badge")).to_have_text("<u>Journal</u> article")
+        expect(card).to_contain_text("<i>Cross</i>ref")
+        assert card.locator("u").count() == 0
+        source = card.locator("span", has_text="<i>Cross</i>ref").last
+        assert source.locator("*").count() == 0
 
 
 REFILL_ANSWERS = json.loads(

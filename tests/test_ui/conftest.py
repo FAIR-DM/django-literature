@@ -1,5 +1,8 @@
 """Shared fixtures for the opt-in front end's tests."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -124,6 +127,52 @@ def scalar_field_names():
         for field in Item._meta.get_fields()
         if hasattr(field, "attname") and not field.primary_key
     }
+
+
+# Playwright's sync API runs an event loop in the test's thread, and Django refuses the
+# ORM there unless told otherwise. Set before the test database is made, so at import.
+os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
+
+
+def in_browser(cls):
+    """Mark a test class as needing a browser and a live server."""
+    marks = (
+        pytest.mark.e2e,
+        pytest.mark.django_db(transaction=True),
+        pytest.mark.usefixtures("chromium_installed"),
+    )
+    for mark in marks:
+        cls = mark(cls)
+    return cls
+
+
+@pytest.fixture(scope="session")
+def chromium_installed():
+    """Install Chromium where the job has none: the browser tests never skip."""
+    if os.environ.get("CI"):
+        subprocess.run(
+            [sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"],
+            check=True,
+        )
+
+
+@pytest.fixture
+def signed_in(page, live_server, client):
+    """Return the browser page, signed in as the editor, with the outside world cut
+    off."""
+    session = client.cookies["sessionid"].value
+    page.context.add_cookies(
+        [{"name": "sessionid", "value": session, "url": live_server.url}]
+    )
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith(live_server.url)
+            else route.abort()
+        ),
+    )
+    return page
 
 
 # The registry fixtures the lookup tests use, shared with the view tests.
