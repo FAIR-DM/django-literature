@@ -12,8 +12,10 @@ from django_cotton import render_component
 from partial_dates import PartialDate
 
 from literature.choices import DateType, IdentifierType, NameRole
+from literature.converters import to_csl_json
 from literature.importers.results import Outcome
 from literature.models import Item
+from literature.ui.citations import STYLES, CitationFormatter
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -1530,6 +1532,79 @@ class TestReferenceCardComponent:
     def test_the_abstract_can_be_left_out(self):
         item = ItemFactory(abstract="Sediment cores record the drainage history.")
         assert "Sediment" not in render_card(item, abstract=False)
+
+
+def render_preview_card(item, style="apa", **attrs):
+    """Render ``<c-literature.preview-card>`` for a stored ``item`` with ``attrs``.
+
+    It is given what the reference page gives it: the citation, the style, the styles on
+    offer and the two addresses.
+    """
+    return render_component(
+        RequestFactory().get("/"),
+        "literature.preview-card",
+        citation=CitationFormatter().format(to_csl_json(item), style, "en-US"),
+        style=style,
+        styles=STYLES,
+        citation_url=reverse("literature:item-citation", args=[item.pk]),
+        style_url=reverse("literature:citation-style"),
+        **attrs,
+    )
+
+
+@pytest.mark.django_db
+class TestPreviewCardComponent:
+    @pytest.fixture
+    def stored(self):
+        item = ItemFactory(type="book", title="Deep Time")
+        ItemNameFactory(
+            item=item, name=NameFactory(family="Rowe"), role=NameRole.AUTHOR
+        )
+        ItemDateFactory(item=item, date_type=DateType.ISSUED, begin="2020")
+        return item
+
+    def test_given_rail_it_draws_the_card_and_no_bar(self, stored):
+        html = render_preview_card(stored, rail=True)
+
+        assert 'class="literature-preview-card"' in html
+        assert "literature-preview-bar " not in html
+
+    def test_without_rail_it_draws_the_bar_and_no_card(self, stored):
+        html = render_preview_card(stored)
+
+        assert 'class="literature-preview-bar ' in html
+        assert "literature-preview-card" not in html
+
+    def test_the_card_carries_the_entry_in_the_readers_style(self, stored):
+        citation = CitationFormatter().format(to_csl_json(stored), "apa", "en-US")
+
+        html = render_preview_card(stored, rail=True)
+
+        assert citation.html in html
+        assert 'data-style="apa"' in html
+
+    def test_the_card_carries_the_copy_buttons_and_the_in_text_form(self, stored):
+        citation = CitationFormatter().format(to_csl_json(stored), "apa", "en-US")
+
+        html = render_preview_card(stored, rail=True)
+
+        assert "data-literature-copy-entry" in html
+        assert "data-literature-copy-in-text" in html
+        assert citation.in_text_html in html
+
+    def test_the_card_offers_every_style_with_the_chosen_one_selected(self, stored):
+        html = render_preview_card(stored, style="ieee", rail=True)
+
+        for value, _label in STYLES:
+            assert f'<option value="{value}"' in html
+        assert '<option value="ieee" selected' in html
+
+    def test_the_card_carries_the_addresses_the_script_asks(self, stored):
+        html = render_preview_card(stored, rail=True)
+
+        citation_url = reverse("literature:item-citation", args=[stored.pk])
+        assert f'data-citation-url="{citation_url}"' in html
+        assert f'data-style-url="{reverse("literature:citation-style")}"' in html
 
 
 class TestImportRowsComponent:

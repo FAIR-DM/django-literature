@@ -1,14 +1,18 @@
 """Tests for ``literature/ui/picker.py``."""
 
+import json
+
 import pytest
 from django import forms
+from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
-from django.db import models
+from django.db import connection, models
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
 from django_tomselect.app_settings import Const, PluginRemoveButton, TomSelectConfig
 from django_tomselect.middleware import TomSelectMiddleware
+from playwright.sync_api import expect
 
 from literature.choices import DateType, NameRole
 from literature.models import Item, ItemName
@@ -19,6 +23,7 @@ from tests.factories import (
     ItemNameFactory,
     NameFactory,
 )
+from tests.test_ui.conftest import in_browser
 
 
 def prefetched(*items):
@@ -267,6 +272,16 @@ class TestReferenceField:
         assert not outside.is_valid()
         assert outside.has_error("reference", code="invalid_choice")
 
+    def test_a_saved_choice_outside_the_restriction_is_drawn_when_the_record_is_opened(
+        self,
+    ):
+        article = ItemFactory(type="article", title="Saved Article")
+        form_class = restricted(filter_by=Const("book", "type"))
+
+        html = drawn(form_class(initial={"reference": article}))
+
+        assert item_label(Item.objects.get(pk=article.pk)) in html
+
     def test_a_constant_exclude_refuses_an_excluded_item_on_submit(self):
         book = ItemFactory(type="book")
         article = ItemFactory(type="article")
@@ -388,3 +403,231 @@ class TestReferenceMultipleField:
         )
 
         assert field.required is True
+
+
+@pytest.fixture
+def reading_list_form(transactional_db):
+    """Return a model form for a many-to-many field to references, and one saved record.
+
+    The model and its table exist for the length of the test only. A model left in the
+    registry would make every later deletion of a reference look for its table, and a
+    migration for it in ``tests.host`` would change what the upgrade command's tests
+    move through.
+
+    Returns:
+        The form class; its ``_meta.model`` is the model.
+    """
+
+    class ReadingList(models.Model):
+        references = models.ManyToManyField(
+            Item,
+            blank=True,
+            verbose_name="references",
+            help_text="The references on the list.",
+        )
+
+        class Meta:
+            app_label = "host"
+
+    class ReadingListForm(forms.ModelForm):
+        class Meta:
+            model = ReadingList
+            fields = ["references"]
+            field_classes = {"references": ReferenceMultipleField}
+
+    with connection.schema_editor() as editor:
+        editor.create_model(ReadingList)
+    yield ReadingListForm
+    with connection.schema_editor() as editor:
+        editor.delete_model(ReadingList)
+    for name in ("readinglist", "readinglist_references"):
+        apps.all_models["host"].pop(name, None)
+    apps.clear_cache()
+
+
+@pytest.fixture
+def reading_list(reading_list_form):
+    """Return a stored reading list."""
+    return reading_list_form._meta.model.objects.create()
+
+
+class TestReferenceMultipleFieldOnAModelForm:
+    @staticmethod
+    def save(form_class, instance, *items):
+        form = form_class(
+            data={"references": [str(item.pk) for item in items]}, instance=instance
+        )
+        assert form.is_valid()
+        form.save()
+
+    def test_a_reference_chosen_twice_is_linked_once(
+        self, reading_list_form, reading_list
+    ):
+        item = ItemFactory()
+
+        self.save(reading_list_form, reading_list, item, item)
+
+        assert list(reading_list.references.all()) == [item]
+
+    def test_leaving_one_reference_out_removes_only_that_link(
+        self, reading_list_form, reading_list
+    ):
+        first, second, third = ItemFactory(), ItemFactory(), ItemFactory()
+        self.save(reading_list_form, reading_list, first, second, third)
+
+        self.save(reading_list_form, reading_list, first, third)
+
+        assert set(reading_list.references.all()) == {first, third}
+
+
+@pytest.mark.django_db
+class TestRestrictedSearch:
+    """What the search route answers to a picker limited to one set.
+
+    django-tomselect puts a constant condition in the address as
+    ``f='__const__<lookup>=<value>'``; the browser tests check a control sends it.
+    """
+
+    @staticmethod
+    def search(client, text, restriction):
+        response = client.get(
+            reverse("literature:item-autocomplete"),
+            {"q": text, "f": f"'__const__{restriction}'"},
+        )
+        assert response.status_code == 200
+        return {result["id"] for result in response.json()["results"]}
+
+    @pytest.mark.parametrize("kind", ["book", "article"])
+    def test_a_search_for_a_title_two_types_share_answers_only_the_asked_type(
+        self, anonymous_client, kind
+    ):
+        book = ItemFactory(type="book", title="Shared Title")
+        article = ItemFactory(type="article", title="Shared Title")
+
+        found = self.search(anonymous_client, "shared", f"type={kind}")
+
+        assert found == {book.pk if kind == "book" else article.pk}
+
+    def test_a_search_with_no_restriction_answers_both(self, anonymous_client):
+        book = ItemFactory(type="book", title="Shared Title")
+        article = ItemFactory(type="article", title="Shared Title")
+
+        response = anonymous_client.get(
+            reverse("literature:item-autocomplete"), {"q": "shared"}
+        )
+
+        found = {result["id"] for result in response.json()["results"]}
+        assert found == {book.pk, article.pk}
+
+
+OPTION = ".ts-dropdown:visible .option"
+
+
+def control(field):
+    """Return the selector of the box a person types in for the picker named *field*."""
+    return f"#id_{field}-ts-control"
+
+
+def search(page, field, text):
+    """Type *text* into the picker named *field*."""
+    page.click(control(field))
+    page.fill(control(field), text)
+
+
+def offered(page):
+    """Return the primary keys the open dropdown offers, in order."""
+    return [
+        int(value)
+        for value in page.locator(OPTION).evaluate_all(
+            "options => options.map(option => option.dataset.value)"
+        )
+    ]
+
+
+def posted(page):
+    """Return what the page's post answered, once the browser shows it."""
+    page.wait_for_url("**/pickers/**", wait_until="load")
+    return json.loads(page.inner_text("body"))
+
+
+@in_browser
+class TestBrowserPicker:
+    @pytest.fixture
+    def references(self, db):
+        """Return a book and an article that share a title, and a second book."""
+        return {
+            "book": ItemFactory(type="book", title="Shared Title"),
+            "article": ItemFactory(type="article", title="Shared Title"),
+            "other_book": ItemFactory(type="book", title="Another Shared Book"),
+        }
+
+    def open(self, signed_in, live_server, name):
+        signed_in.goto(f"{live_server.url}{reverse(name)}")
+        signed_in.wait_for_selector(".ts-wrapper", state="visible")
+        return signed_in
+
+    def test_opening_the_picker_with_nothing_typed_offers_the_first_references_by_title(
+        self, signed_in, live_server
+    ):
+        zebra = ItemFactory(title="Zebra")
+        apple = ItemFactory(title="Apple")
+        mango = ItemFactory(title="Mango")
+        page = self.open(signed_in, live_server, "picker-open")
+
+        page.click(control("reference"))
+
+        expect(page.locator(OPTION).first).to_be_visible()
+        assert offered(page) == [apple.pk, mango.pk, zebra.pk]
+
+    def test_a_restricted_picker_offers_only_its_own_set(
+        self, signed_in, live_server, references
+    ):
+        page = self.open(signed_in, live_server, "picker-restricted")
+
+        with page.expect_request(
+            lambda request: "/autocomplete/" in request.url
+        ) as asked:
+            search(page, "book", "shared")
+
+        expect(page.locator(OPTION).first).to_be_visible()
+        assert (
+            "__const__type%3Dbook" in asked.value.url
+            or "__const__type=book" in asked.value.url
+        )
+        assert sorted(offered(page)) == sorted(
+            [references["book"].pk, references["other_book"].pk]
+        )
+
+    def test_two_pickers_on_one_page_each_offer_their_own_set(
+        self, signed_in, live_server, references
+    ):
+        page = self.open(signed_in, live_server, "picker-restricted")
+
+        search(page, "article", "shared")
+        expect(page.locator(OPTION).first).to_be_visible()
+        from_articles = offered(page)
+        page.keyboard.press("Escape")
+        search(page, "book", "shared")
+        expect(page.locator(OPTION).first).to_be_visible()
+        from_books = offered(page)
+
+        assert from_articles == [references["article"].pk]
+        assert references["article"].pk not in from_books
+        assert references["book"].pk in from_books
+
+    def test_each_row_of_a_formset_holds_its_own_choice_including_one_added_later(
+        self, signed_in, live_server
+    ):
+        first = ItemFactory(title="First Choice")
+        second = ItemFactory(title="Second Choice")
+        page = self.open(signed_in, live_server, "picker-formset")
+        search(page, "form-0-reference", "first")
+        page.locator(f"{OPTION}[data-value='{first.pk}']").click()
+
+        page.click("[data-add-row]")
+        page.wait_for_selector("#id_form-1-reference-ts-control", state="visible")
+        search(page, "form-1-reference", "second")
+        page.locator(f"{OPTION}[data-value='{second.pk}']").click()
+        page.click("[data-picker-submit]")
+
+        assert posted(page) == {"values": [first.pk, second.pk]}
