@@ -136,7 +136,7 @@ class TestReferencePagePatterns:
     def test_the_citation_bar_pattern_matches_the_bar_the_reference_page_renders(
         self, body
     ):
-        _item, content = body
+        content = body[1]
 
         assert CITATION_BAR_RE.search(content) is not None
 

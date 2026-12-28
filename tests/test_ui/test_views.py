@@ -3158,7 +3158,8 @@ class TestItemDeleteView:
     def test_deleting_one_of_several_references_leaves_no_empty_state(self, client, db):
         from literature.ui.views import ItemListView
 
-        item, _kept = ItemFactory(), ItemFactory()
+        item = ItemFactory()
+        ItemFactory()
         response = client.post(
             reverse("literature:item-delete", kwargs={"pk": item.pk}), follow=True
         )

@@ -1597,7 +1597,7 @@ class TestPreviewCardComponent:
     def test_the_card_offers_every_style_with_the_chosen_one_selected(self, stored):
         html = render_preview_card(stored, style="ieee", rail=True)
 
-        for value, _label in STYLES:
+        for value in dict(STYLES):
             assert f'<option value="{value}"' in html
         assert '<option value="ieee" selected' in html
 
