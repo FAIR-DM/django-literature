@@ -370,3 +370,37 @@ class TestIssuedOrdering:
         table = ItemTable(issued_annotated_queryset(), order_by="-issued")
         pks_in_row_order = [row.record.pk for row in table.rows]
         assert pks_in_row_order.index(newer.pk) < pks_in_row_order.index(older.pk)
+
+
+#: The columns in the order FS-008 US-1 gives: title, citation key, authors, published in,
+#: issued, type.
+SPEC_COLUMN_ORDER = (
+    "title",
+    "citation_key",
+    "contributors",
+    "container_title",
+    "issued",
+    "type",
+)
+
+
+@pytest.mark.django_db
+class TestTheCataloguesHeaderRow:
+    def test_the_header_cells_follow_the_columns_in_the_order_the_spec_gives(
+        self, client
+    ):
+        ItemFactory()
+        content = client.get(reverse("literature:item-list")).content.decode()
+        header = content[content.index("<thead") : content.index("</thead>")]
+        cells = re.findall(r"<th\b[^>]*>(.*?)</th>", header, re.S)
+        table = ItemTable([])
+        # A sortable column's header is the link that sorts by it, and the authors' is not.
+        expected = [
+            name if table.columns[name].orderable else None
+            for name in SPEC_COLUMN_ORDER
+        ]
+        drawn = [
+            found.group(1) if (found := re.search(r"\?sort=(\w+)", cell)) else None
+            for cell in cells
+        ]
+        assert drawn == expected

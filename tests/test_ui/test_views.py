@@ -3,12 +3,15 @@
 import html
 import json
 import re
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 from urllib.parse import urljoin
 
+import django_filters
 import pytest
+from crispy_forms.layout import Field
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -30,8 +33,15 @@ from literature.ui.contributors import name_text
 from literature.ui.editor import EditorState
 from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
+from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
 from literature.ui.staging import StagedUpload
-from literature.ui.views import SEARCH_LIMIT, ItemCreateView
+from literature.ui.views import (
+    SEARCH_LIMIT,
+    ContributorDetailView,
+    ItemCreateView,
+    ItemListView,
+    ItemTableView,
+)
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -2510,6 +2520,526 @@ class TestItemDetailView:
         content = client.get(item.get_absolute_url()).content.decode()
         assert 'href="https://doi.org/10.1000/xyz123"' in content
         assert "data-literature-read-online" in content
+
+
+#: The view each catalogue route serves, for what a test reads off the view itself.
+CATALOGUE_VIEWS = {
+    "literature:item-list": ItemTableView,
+    "item-list-cards": ItemListView,
+}
+
+
+def result_count_text(content):
+    """Return the words the toolbar's result count shows."""
+    match = re.search(r"data-result-count[^>]*>\s*([^<]*?)\s*<", content)
+    assert match, "no result count drawn"
+    return match.group(1)
+
+
+def clear_filters_href(content):
+    """Return the unescaped address of the toolbar's clear-filters link, or ``None``."""
+    match = re.search(r"<a\b[^>]*data-clear-filters[^>]*>", content)
+    if match is None:
+        return None
+    href = re.search(r'href="([^"]*)"', match.group(0))
+    assert href, "the clear-filters link has no address"
+    return html.unescape(href.group(1))
+
+
+def tag_text(content, marker, end):
+    """Return the text between the ``marker`` and the next ``end`` marker, tags removed."""
+    start = content.index(marker) + len(marker)
+    stop = content.index(end, start)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", content[start:stop])).split())
+
+
+class TestAnEmptyCatalogue:
+    @pytest.mark.parametrize("route_name", CATALOGUE_ROUTES)
+    def test_draws_the_views_own_empty_state(self, client, db, route_name):
+        view = CATALOGUE_VIEWS[route_name]
+        response = client.get(reverse(route_name))
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert "mvp-list-empty" in content
+        assert str(view.empty_state_heading) in content
+
+
+class TestASearchMatchingNothing:
+    @pytest.mark.parametrize("route_name", CATALOGUE_ROUTES)
+    def test_is_not_reported_as_an_empty_catalogue_and_keeps_the_toolbar(
+        self, client, db, route_name
+    ):
+        ItemFactory(title="Whale Migration")
+        view = CATALOGUE_VIEWS[route_name]
+        response = client.get(reverse(route_name), {"q": "zzzzqqqq"})
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert "mvp-list-empty" in content
+        assert str(view.empty_state_heading) not in content
+        assert 'name="q"' in content
+
+    @pytest.mark.parametrize("route_name", CATALOGUE_ROUTES)
+    def test_a_filter_matching_nothing_gets_the_same_state(
+        self, client, db, route_name
+    ):
+        ItemFactory(type=ItemType.BOOK)
+        view = CATALOGUE_VIEWS[route_name]
+        response = client.get(reverse(route_name), {"year_from": "1"})
+        content = response.content.decode()
+        assert "mvp-list-empty" in content
+        assert str(view.empty_state_heading) not in content
+
+
+@pytest.fixture
+def two_credited_references(db):
+    """Two references of different types, both credited to one contributor."""
+    contributor = NameFactory(family="Larsen")
+    for item_type in (ItemType.ARTICLE_JOURNAL, ItemType.REVIEW):
+        item = ItemFactory(type=item_type, container_title="Nature")
+        ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+    return contributor
+
+
+class TestTheToolbarCountAndClearLink:
+    @pytest.fixture
+    def pages(self, two_credited_references):
+        return {
+            "card list": reverse("item-list-cards"),
+            "contributor": reverse(
+                "literature:contributor-detail",
+                kwargs={"pk": two_credited_references.pk},
+            ),
+        }
+
+    @pytest.mark.parametrize("page", ["card list", "contributor"])
+    def test_states_how_many_references_match_and_offers_no_clear_link_unfiltered(
+        self, client, pages, page
+    ):
+        content = client.get(pages[page]).content.decode()
+        assert result_count_text(content) == "2 references"
+        assert clear_filters_href(content) is None
+
+    @pytest.mark.parametrize("page", ["card list", "contributor"])
+    def test_a_filter_in_force_narrows_the_count_and_offers_the_way_back(
+        self, client, pages, page
+    ):
+        response = client.get(pages[page], {"type": ItemType.REVIEW})
+        content = response.content.decode()
+        assert result_count_text(content) == "1 reference"
+        href = clear_filters_href(content)
+        assert href == response.context["clear_filters_url"]
+        assert client.get(href).context["result_count"] == 2
+
+
+class TestCatalogueDoiSearch:
+    @pytest.mark.parametrize("route_name", CATALOGUE_ROUTES)
+    @pytest.mark.parametrize(
+        "typed",
+        ["https://doi.org/10.5555/abc.123", "doi:10.5555/abc.123", "10.5555/ABC.123"],
+    )
+    def test_finds_the_reference_however_the_doi_is_typed(self, db, route_name, typed):
+        item = ItemFactory(title="Unrelated")
+        ItemIdentifierFactory(item=item, value="10.5555/abc.123")
+        ItemFactory()
+        assert catalogue_pks(route_name, {"q": typed}) == {item.pk}
+
+
+class TestCatalogueQueryCountUnderSearchAndFilter:
+    @pytest.mark.parametrize(
+        ("route_name", "params"),
+        [
+            ("item-list-cards", {"q": "whale"}),
+            ("item-list-cards", {"type": ItemType.ARTICLE_JOURNAL}),
+            ("literature:item-list", {"type": ItemType.ARTICLE_JOURNAL}),
+        ],
+        ids=["cards-search", "cards-filter", "table-filter"],
+    )
+    def test_does_not_grow_with_row_count(
+        self, client, add_items, django_assert_num_queries, route_name, params
+    ):
+        fields = {"title": "Whale Reference", "type": ItemType.ARTICLE_JOURNAL}
+        add_items(3, **fields)
+        url = reverse(route_name)
+        client.get(url, params)
+        with CaptureQueriesContext(connection) as few:
+            client.get(url, params)
+        add_items(12, **fields)
+        with django_assert_num_queries(len(few)):
+            response = client.get(url, params)
+        assert response.status_code == 200
+
+
+class StatusFilterSet(ItemFilterSet):
+    """A project's own filter set: the catalogue's plus a status filter in the toolbar."""
+
+    status = django_filters.CharFilter(field_name="status")
+
+    def toolbar(self):
+        helper = super().toolbar()
+        helper.layout.append(Field("status"))
+        return helper
+
+
+class StatusTableFilterSet(StatusFilterSet, ItemTableFilterSet):
+    pass
+
+
+class StatusCardView(ItemListView):
+    filterset_class = StatusFilterSet
+
+
+class StatusTableView(ItemTableView):
+    filterset_class = StatusTableFilterSet
+
+
+class TestAProjectsOwnFilterSet:
+    @pytest.mark.parametrize("view_class", [StatusCardView, StatusTableView])
+    def test_the_toolbar_and_the_narrowing_follow_it(
+        self, client, db, settings, view_class
+    ):
+        settings.LITERATURE = {
+            "CATALOGUE_VIEW": f"{view_class.__module__}.{view_class.__name__}"
+        }
+        wanted = ItemFactory(status="in press")
+        ItemFactory(status="")
+        url = reverse("literature:item-list")
+        response = client.get(url, {"status": "in press"})
+        assert 'name="status"' in response.content.decode()
+        assert catalogue_pks_in(response) == {wanted.pk}
+        assert 'name="status"' not in self.default_page(client, settings, url)
+
+    @staticmethod
+    def default_page(client, settings, url):
+        settings.LITERATURE = {}
+        return client.get(url).content.decode()
+
+
+def catalogue_pks_in(response):
+    """Return the primary keys a catalogue response lists, whichever presentation it is."""
+    if "table" in response.context:
+        return {row.record.pk for row in response.context["table"].page.object_list}
+    return {obj.pk for obj in response.context["object_list"]}
+
+
+@pytest.fixture
+def project_card(tmp_path, settings):
+    """Put a ``literature/ui/item_list_item.html`` of the project's own first on the path."""
+    directory = tmp_path / "project_templates"
+    (directory / "literature" / "ui").mkdir(parents=True)
+    (directory / "literature" / "ui" / "item_list_item.html").write_text(
+        '<div data-project-card="{{ object.pk }}"></div>'
+    )
+    engine = settings.TEMPLATES[0]
+    settings.TEMPLATES = [{**engine, "DIRS": [str(directory), *engine.get("DIRS", [])]}]
+
+
+class TestAProjectsOwnCard:
+    @pytest.fixture
+    def pages(self, db):
+        contributor = NameFactory(family="Larsen")
+        items = [
+            ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
+            for _ in range(2)
+        ]
+        for item in items:
+            ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+        return items, {
+            "card list": (reverse("item-list-cards"), {}),
+            "contributor": (
+                reverse("literature:contributor-detail", kwargs={"pk": contributor.pk}),
+                {},
+            ),
+            "journal": (reverse("literature:journal-detail"), {"name": "Nature"}),
+        }
+
+    @pytest.mark.parametrize("page", ["card list", "contributor", "journal"])
+    def test_replaces_the_catalogues_card(self, client, project_card, pages, page):
+        items, urls = pages
+        url, params = urls[page]
+        content = client.get(url, params).content.decode()
+        for item in items:
+            assert f'data-project-card="{item.pk}"' in content
+        assert "data-item-card" not in content
+
+
+class TestTheContributorPageIsOpenToAnyone:
+    def test_opens_for_a_visitor_who_is_not_signed_in(self, anonymous_client, db):
+        contributor = NameFactory(family="Larsen", given="")
+        ItemNameFactory(
+            item=ItemFactory(title="Open Work"), name=contributor, role=NameRole.AUTHOR
+        )
+        response = anonymous_client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk})
+        )
+        assert response.status_code == 200
+        assert "Open Work" in response.content.decode()
+
+
+@pytest.fixture
+def contributor_page(client):
+    """Return a function that opens a contributor's page."""
+
+    def open_page(contributor, **params):
+        return client.get(
+            reverse("literature:contributor-detail", kwargs={"pk": contributor.pk}),
+            params,
+        )
+
+    return open_page
+
+
+class TestAContributorCreditedOnNothing:
+    def test_shows_the_empty_state_of_the_view(self, contributor_page, db):
+        response = contributor_page(NameFactory())
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "mvp-list-empty" in content
+        assert str(ContributorDetailView.empty_state_heading) in content
+
+
+class TestTheContributorHeadingCountAndYears:
+    @staticmethod
+    def credit_issued(contributor, *years):
+        for year in years:
+            item = ItemFactory()
+            ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+            ItemDateFactory(item=item, date_type=DateType.ISSUED, begin=year)
+
+    def heading(self, response):
+        return tag_text(response.content.decode(), "data-contributor-head", "</header>")
+
+    def test_gives_the_count_and_the_first_and_last_year(self, contributor_page, db):
+        contributor = NameFactory()
+        self.credit_issued(contributor, "1998", "2021")
+        heading = self.heading(contributor_page(contributor))
+        assert "2 references" in heading
+        assert "1998\N{EN DASH}2021" in heading
+
+    def test_gives_a_single_year_once(self, contributor_page, db):
+        contributor = NameFactory()
+        self.credit_issued(contributor, "2005", "2005")
+        heading = self.heading(contributor_page(contributor))
+        assert heading.count("2005") == 1
+        assert "\N{EN DASH}" not in heading
+
+    def test_a_single_reference_is_counted_in_the_singular(self, contributor_page, db):
+        contributor = NameFactory()
+        self.credit_issued(contributor, "2005")
+        assert "1 reference" in self.heading(contributor_page(contributor))
+        assert "1 references" not in self.heading(contributor_page(contributor))
+
+
+class TestTheContributorSidebarLeavesOutEmptyLists:
+    def test_a_sole_name_outside_any_journal_has_no_co_contributors_or_journals(
+        self, contributor_page, db
+    ):
+        contributor = NameFactory()
+        item = ItemFactory(type=ItemType.BOOK, container_title="")
+        ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+        response = contributor_page(contributor)
+        content = response.content.decode()
+        assert response.context["has_co_contributors"] is False
+        assert response.context["has_journals"] is False
+        assert "data-contributor-together" not in content
+        assert "data-contributor-venues" not in content
+
+    def test_a_shared_reference_in_a_journal_draws_both(self, contributor_page, db):
+        contributor = NameFactory()
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL, container_title="Nature")
+        ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+        ItemNameFactory(item=item, name=NameFactory(), role=NameRole.AUTHOR)
+        content = contributor_page(contributor).content.decode()
+        assert "data-contributor-together" in content
+        assert "data-contributor-venues" in content
+
+
+def writers(item, count, role=NameRole.AUTHOR):
+    """Credit ``count`` authors named Writer00, Writer01 ... on ``item``; return them."""
+    names = [NameFactory(family=f"Writer{n:02}", given="") for n in range(count)]
+    for order, name in enumerate(names):
+        ItemNameFactory(item=item, name=name, role=role, order=order)
+    return names
+
+
+def section(content, marker):
+    """Return the ``<section>`` that carries ``marker`` as a hook."""
+    start = content.index(marker)
+    return content[start : content.index("</section>", start)]
+
+
+class TestTheReferencePageAuthors:
+    def test_hides_the_authors_past_the_eighth_behind_a_count_of_the_rest(
+        self, client, db
+    ):
+        item = ItemFactory()
+        writers(item, 10)
+        content = client.get(item.get_absolute_url()).content.decode()
+        button = re.search(
+            r"data-literature-more-authors[^>]*>\s*(.*?)\s*</button>", content, re.S
+        )
+        assert button.group(1) == "and 2 more"
+        for hidden in ("Writer08", "Writer09"):
+            assert re.search(
+                rf'<span x-show="all" x-cloak>\s*<a[^>]*>\s*{hidden}\s*</a>', content
+            )
+        assert not re.search(
+            r'<span x-show="all" x-cloak>\s*<a[^>]*>\s*Writer07\s*</a>', content
+        )
+
+    def test_a_short_list_has_no_control(self, client, db):
+        item = ItemFactory()
+        writers(item, 8)
+        content = client.get(item.get_absolute_url()).content.decode()
+        assert "data-literature-more-authors" not in content
+
+
+class TestTheReferencePageTitleBlock:
+    def test_the_citation_key_stands_in_for_a_missing_title(self, client, db):
+        item = ItemFactory(title="", citation_key="Untitled2026")
+        response = client.get(item.get_absolute_url())
+        content = response.content.decode()
+        heading = tag_text(content, "data-literature-title>", "</h1>")
+        assert heading == "Untitled2026"
+        assert response.context["view"].get_page_title() == "Untitled2026"
+        assert "Untitled2026" in re.search(
+            r"<title>(.*?)</title>", content, re.S
+        ).group(1)
+
+    def test_shows_the_status_and_the_language(self, client, db):
+        item = ItemFactory(status="in press", language="de")
+        content = client.get(item.get_absolute_url()).content.decode()
+        block = tag_text(
+            content, "data-literature-title-block", "data-literature-title>"
+        )
+        assert "in press" in block
+        assert re.search(r"(^|\s)de(\s|$)", block)
+
+
+class TestTheReferencePageAbstract:
+    @staticmethod
+    def folds(client, abstract):
+        item = ItemFactory(abstract=abstract)
+        content = client.get(item.get_absolute_url()).content.decode()
+        return re.search(
+            r'x-data="\{ open: false, long: (true|false) \}"\s+data-literature-abstract',
+            content,
+        ).group(1)
+
+    def test_a_long_abstract_starts_folded(self, client, db):
+        assert self.folds(client, "a" * 1000) == "true"
+
+    def test_a_short_abstract_is_not_folded(self, client, db):
+        assert self.folds(client, "A short abstract.") == "false"
+
+
+class TestTheReferencePageDatesAndNotes:
+    def test_the_line_gives_when_the_reference_was_added_and_last_changed(
+        self, client, db
+    ):
+        item = ItemFactory()
+        Item.objects.filter(pk=item.pk).update(
+            created=datetime(2019, 3, 4, 12, tzinfo=UTC),
+            modified=datetime(2020, 11, 9, 12, tzinfo=UTC),
+        )
+        content = client.get(item.get_absolute_url()).content.decode()
+        assert "4 Mar 2019" in content
+        assert "9 Nov 2020" in content
+
+    def test_a_note_and_an_annotation_are_drawn_among_the_details(self, client, db):
+        item = ItemFactory(note="Check the page proofs", annote="Worth a second read")
+        content = client.get(item.get_absolute_url()).content.decode()
+        details = section(content, "data-literature-details")
+        assert "Check the page proofs" in details
+        assert "Worth a second read" in details
+
+
+class TestTheReferencePageCopyButtons:
+    def test_each_identifier_and_the_key_can_be_copied_and_so_can_the_link(
+        self, client, db
+    ):
+        item = ItemFactory(citation_key="Larsen2021")
+        ItemIdentifierFactory(item=item, type=IdentifierType.DOI, value="10.5555/abc.1")
+        ItemIdentifierFactory(
+            item=item, type=IdentifierType.ISBN, value="9780306406157"
+        )
+        response = client.get(item.get_absolute_url())
+        content = response.content.decode()
+        identifiers = {
+            i["value"] if isinstance(i, dict) else i.value
+            for i in response.context["reference"].identifiers
+        }
+        copied = set(re.findall(r'data-copy-value="([^"]*)"', content))
+        assert len(identifiers) == 2
+        assert copied == identifiers | {"Larsen2021"}
+        assert "data-copy-address" in content
+
+
+class TestTheReferencePageRelatedLists:
+    @pytest.fixture
+    def related(self, db):
+        larsen = NameFactory(family="Larsen", given="")
+        smith = NameFactory(family="Smith", given="")
+        first = ItemFactory(title="First Paper", container_title="Journal J")
+        ItemNameFactory(item=first, name=larsen, role=NameRole.AUTHOR)
+        second = ItemFactory(title="Second Paper", container_title="Other Journal")
+        ItemNameFactory(item=second, name=larsen, role=NameRole.AUTHOR, order=0)
+        ItemNameFactory(item=second, name=smith, role=NameRole.AUTHOR, order=1)
+        third = ItemFactory(title="Third Paper", container_title="Journal J")
+        return first, second, third
+
+    def test_draws_both_sections_as_cards(self, client, related):
+        first, *_ = related
+        content = client.get(first.get_absolute_url()).content.decode()
+        authors = section(content, 'data-literature-related="authors"')
+        journal = section(content, 'data-literature-related="journal"')
+        assert "Second Paper" in authors
+        assert "data-item-card" in authors
+        assert "Third Paper" in journal
+        assert "data-item-card" in journal
+
+    def test_the_journal_heading_names_the_journal(self, client, related):
+        first, *_ = related
+        content = client.get(first.get_absolute_url()).content.decode()
+        journal = section(content, 'data-literature-related="journal"')
+        assert "Journal J" in tag_text(journal, "<h2", "</h2>")
+
+    def test_the_authors_of_this_reference_are_in_bold_and_the_others_are_not(
+        self, client, related
+    ):
+        first, *_ = related
+        content = client.get(first.get_absolute_url()).content.decode()
+        authors = section(content, 'data-literature-related="authors"')
+        larsen = re.search(r'data-highlighted="(\w+)"[^>]*>\s*Larsen', authors)
+        smith = re.search(r'data-highlighted="(\w+)"[^>]*>\s*Smith', authors)
+        assert larsen.group(1) == "yes"
+        assert smith.group(1) == "no"
+
+    def test_the_heading_follows_how_many_authors_the_reference_has(
+        self, client, related
+    ):
+        first, second, _ = related
+
+        def heading(item):
+            content = client.get(item.get_absolute_url()).content.decode()
+            related_authors = section(content, 'data-literature-related="authors"')
+            return tag_text(related_authors, "<h2", "</h2>")
+
+        assert heading(first) != heading(second)
+
+
+class TestTheNoAbstractPrompt:
+    def test_shows_to_someone_who_may_edit_with_a_link_to_the_field(self, client, db):
+        item = ItemFactory(abstract="")
+        content = client.get(item.get_absolute_url()).content.decode()
+        assert "data-literature-no-abstract" in content
+        assert "#field-abstract" in content
+
+    def test_is_left_out_for_a_reader(self, reader_client, db):
+        item = ItemFactory(abstract="")
+        response = reader_client.get(item.get_absolute_url())
+        assert response.status_code == 200
+        assert "data-literature-no-abstract" not in response.content.decode()
+        assert "#field-abstract" not in response.content.decode()
 
 
 class TestItemDeleteView:

@@ -4,6 +4,7 @@ import html
 import re
 from pathlib import Path
 
+import easy_icons
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory
@@ -14,6 +15,7 @@ from partial_dates import PartialDate
 from literature.choices import DateType, IdentifierType, NameRole
 from literature.importers.results import Outcome
 from literature.models import Item
+from literature.ui import kinds
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -1572,3 +1574,127 @@ class TestImportRowsComponent:
             "one.ris", "ris", content=IMPORT_RIS_FIXTURE, skip_preview="on"
         ).content.decode()
         assert content.count("data-row-badge") == 1
+
+
+def render_published(component, **attrs):
+    """Render the published component ``component`` as a project's own page would."""
+    return render_component(RequestFactory().get("/"), component, **attrs)
+
+
+class TestTypeBadgeComponent:
+    @pytest.mark.parametrize("item_type", ["dataset", "book"])
+    @pytest.mark.parametrize("prominent", [False, True], ids=["compact", "prominent"])
+    def test_carries_its_familys_colour_and_icon(self, item_type, prominent):
+        markup = render_published(
+            "literature.type-badge", type=item_type, label="Label", prominent=prominent
+        )
+        assert f"badge-{kinds.variant(item_type)}" in re.findall(
+            r"badge-[\w-]+", markup
+        )
+        icon_class = re.search(
+            r'class="([^"]+)"', easy_icons.icon(kinds.icon(item_type))
+        )
+        assert f'class="{icon_class.group(1)}"' in markup
+
+    def test_the_two_families_differ_in_colour_and_in_icon(self):
+        dataset = render_published("literature.type-badge", type="dataset", label="A")
+        book = render_published("literature.type-badge", type="book", label="A")
+        assert kinds.variant("dataset") != kinds.variant("book")
+        assert f"badge-{kinds.variant('book')}" not in dataset
+        assert f"badge-{kinds.variant('dataset')}" not in book
+
+
+class TestCopyButtonComponent:
+    def test_copies_the_value_it_is_given(self):
+        markup = render_published(
+            "literature.copy-button", value="10.5555/abc", label="Copy", copied="Done"
+        )
+        assert 'data-copy-value="10.5555/abc"' in markup
+        assert "data-copy-address" not in markup
+        assert 'data-copied="Done"' in markup
+        assert 'aria-label="Copy"' in markup
+
+    def test_with_no_value_it_copies_the_pages_own_address(self):
+        markup = render_published("literature.copy-button", label="Copy", copied="Done")
+        assert "data-copy-address" in markup
+        assert "data-copy-value" not in markup
+
+
+class TestDetailActionsComponent:
+    def test_with_no_addresses_it_draws_only_the_copy_link_button(self):
+        markup = render_published("literature.detail-actions")
+        assert "data-literature-copy-link" in markup
+        assert "data-copy-address" in markup
+        for left_out in (
+            "data-literature-read-online",
+            "data-literature-edit",
+            "data-literature-delete",
+        ):
+            assert left_out not in markup
+
+    def test_an_address_draws_its_button_pointing_there(self):
+        markup = render_published(
+            "literature.detail-actions",
+            read_url="https://example.org/read",
+            edit_url="/edit/",
+            delete_url="/delete/",
+        )
+        assert 'href="https://example.org/read"' in markup
+        assert 'href="/edit/"' in markup
+        assert 'href="/delete/"' in markup
+
+    def test_the_compact_row_leaves_read_online_to_the_find_it_card(self):
+        markup = render_published(
+            "literature.detail-actions",
+            read_url="https://example.org/read",
+            edit_url="/edit/",
+            compact=True,
+        )
+        assert "data-literature-read-online" not in markup
+        assert 'href="/edit/"' in markup
+        assert "data-literature-copy-link" in markup
+
+
+class TestCompleteRecordComponent:
+    def test_draws_one_button_per_prompt_opening_the_editor_on_its_field(self):
+        markup = render_published(
+            "literature.complete-record",
+            prompts=[
+                {"label": "DOI", "anchor": "field-doi"},
+                {"label": "Pages", "anchor": "field-page"},
+            ],
+            edit_url="/edit/",
+            type_label="Book",
+        )
+        assert "data-literature-complete-record" in markup
+        assert markup.count("data-literature-complete-item") == 2
+        assert 'href="/edit/#field-doi"' in markup
+        assert 'href="/edit/#field-page"' in markup
+
+    def test_names_the_type_in_lower_case(self):
+        markup = render_published(
+            "literature.complete-record",
+            prompts=[{"label": "DOI", "anchor": "field-doi"}],
+            edit_url="/edit/",
+            type_label="Journal Article",
+        )
+        assert "journal article" in markup
+
+
+class TestAbstractFoldComponent:
+    @pytest.mark.parametrize(("long", "state"), [(True, "true"), (False, "false")])
+    def test_starts_folded_only_when_told_the_abstract_is_long(self, long, state):
+        markup = render_published("literature.abstract-fold", body="Words.", long=long)
+        assert f"long: {state}" in markup
+        assert "data-literature-abstract" in markup
+
+    def test_sets_the_body_it_is_given(self):
+        markup = render_published("literature.abstract-fold", body="The whole text.")
+        assert "The whole text." in markup
+        assert "long: false" in markup
+
+    def test_escapes_the_body(self):
+        markup = render_published(
+            "literature.abstract-fold", body="<script>alert(1)</script>"
+        )
+        assert "<script>alert(1)</script>" not in markup
