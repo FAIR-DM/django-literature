@@ -1668,6 +1668,12 @@ class TestItemUpdateView:
         assert item.item_identifiers.get().value == identifier.value
         assert item.item_dates.get().pk == date.pk
 
+    def test_a_reference_that_does_not_exist_answers_not_found(self, db):
+        response = user_holding("change_item").get(
+            reverse("literature:item-update", kwargs={"pk": 999999})
+        )
+        assert response.status_code == 404
+
 
 class TestCSLRoundTrip:
     def test_an_item_entered_through_the_editor_round_trips_through_csl_json(
@@ -2596,6 +2602,38 @@ class TestItemDeleteView:
     def test_unknown_pk_is_a_404(self, client, db):
         response = client.get(reverse("literature:item-delete", kwargs={"pk": 999999}))
         assert response.status_code == 404
+
+    def test_deleting_adds_a_success_message(self, client, db):
+        item = ItemFactory()
+        response = client.post(
+            reverse("literature:item-delete", kwargs={"pk": item.pk}), follow=True
+        )
+        assert [m.level for m in get_messages(response.wsgi_request)] == [
+            messages.SUCCESS
+        ]
+
+    def test_deleting_the_last_reference_leaves_the_catalogues_empty_state(
+        self, client, db
+    ):
+        from literature.ui.views import ItemListView
+
+        item = ItemFactory()
+        response = client.post(
+            reverse("literature:item-delete", kwargs={"pk": item.pk}), follow=True
+        )
+        assert response.redirect_chain[-1][0] == reverse("literature:item-list")
+        assert str(ItemListView.empty_state_heading) in response.content.decode()
+
+    def test_deleting_one_of_several_references_leaves_no_empty_state(
+        self, client, db
+    ):
+        from literature.ui.views import ItemListView
+
+        item, _kept = ItemFactory(), ItemFactory()
+        response = client.post(
+            reverse("literature:item-delete", kwargs={"pk": item.pk}), follow=True
+        )
+        assert str(ItemListView.empty_state_heading) not in response.content.decode()
 
 
 class TestReferencePageVenueLinks:
@@ -4118,6 +4156,37 @@ class TestEditorPageSwitches:
         monkeypatch.setattr(ItemCreateView, "preview_position", "rail")
         response = client.get(reverse("literature:item-create") + "?type=book")
         assert "data-editor-preview-rail" in response.content.decode()
+
+    def test_the_rail_page_holds_the_phone_fold_for_the_citation(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr(ItemCreateView, "preview_position", "rail")
+        response = client.get(reverse("literature:item-create") + "?type=book")
+        assert "data-editor-preview-phone" in response.content.decode()
+
+    def test_the_footer_page_holds_no_phone_fold(self, editor_edit_page):
+        assert "data-editor-preview-phone" not in editor_edit_page.content.decode()
+
+    def test_the_page_carries_a_notice_for_a_browser_without_javascript(
+        self, editor_add_page
+    ):
+        assert "<noscript>" in editor_add_page.content.decode()
+
+    def test_a_project_template_replaces_a_component_the_page_draws(
+        self, client, settings, tmp_path
+    ):
+        component = tmp_path / "cotton" / "literature" / "editor_rail.html"
+        component.parent.mkdir(parents=True)
+        component.write_text('<aside data-project-rail="yes"></aside>')
+        engine = settings.TEMPLATES[0]
+        settings.TEMPLATES = [
+            {**engine, "DIRS": [tmp_path, *engine.get("DIRS", [])]},
+        ]
+        content = client.get(
+            reverse("literature:item-create") + "?type=book"
+        ).content.decode()
+        assert 'data-project-rail="yes"' in content
+        assert "data-editor-rail" not in content
 
 
 class TestEditorPageDelete:

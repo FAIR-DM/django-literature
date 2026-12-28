@@ -371,6 +371,20 @@ class TestEditorStateSave:
         assert not Item.objects.exists()
         assert not Name.objects.exists()
 
+    def test_a_save_leaves_categories_and_custom_as_they_were(self):
+        item = ItemFactory(
+            title="Old", categories=["physics", "optics"], custom={"note": "kept"}
+        )
+        state = EditorState.from_item(item)
+        state["fields"]["title"] = "New"
+        EditorState.save(state, item)
+        item.refresh_from_db()
+        assert (item.title, item.categories, item.custom) == (
+            "New",
+            ["physics", "optics"],
+            {"note": "kept"},
+        )
+
     def test_updates_the_reference_it_is_given(self):
         item = ItemFactory(title="Old")
         state = EditorState.from_item(item)
