@@ -6,6 +6,7 @@ None. doi_url() is exercised for bare DOIs and for values that are not DOIs.
 """
 
 import pytest
+from django.core.exceptions import ValidationError
 
 from literature.utils import doi_url, parse_date_parts
 
@@ -39,6 +40,11 @@ class TestParseDateParts:
 
     def test_non_numeric_returns_none(self):
         assert parse_date_parts(["not-a-year"]) is None
+
+    @pytest.mark.parametrize("parts", [[2000, 13], [2000, 2, 30], [2000, 0]])
+    def test_numbers_that_name_no_date_raise_a_validation_error(self, parts):
+        with pytest.raises(ValidationError):
+            parse_date_parts(parts)
 
 
 class TestDoiUrl:

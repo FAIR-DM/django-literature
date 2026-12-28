@@ -85,6 +85,30 @@ class TestItemModel:
         assert result == "A" * 80 + "…"
         assert len(result) == 81  # 80 chars + 1 ellipsis char
 
+    def test_an_unknown_item_type_is_refused_by_full_clean(self):
+        item = Item(citation_key="Bad2024", type="not-a-csl-type")
+
+        with pytest.raises(ValidationError) as excinfo:
+            item.full_clean()
+
+        assert "type" in excinfo.value.error_dict
+
+    def test_items_are_read_newest_first(self):
+        oldest, middle, newest = ItemFactory.create_batch(3)
+        Item.objects.filter(pk=oldest.pk).update(created="2020-01-01T00:00:00Z")
+        Item.objects.filter(pk=middle.pk).update(created="2021-01-01T00:00:00Z")
+        Item.objects.filter(pk=newest.pk).update(created="2022-01-01T00:00:00Z")
+
+        assert list(Item.objects.all()) == [newest, middle, oldest]
+
+    def test_two_items_may_hold_the_same_citation_key(self):
+        first = Item.objects.create(citation_key="Shared2024", type=ItemType.BOOK)
+        second = Item.objects.create(citation_key="Shared2024", type=ItemType.BOOK)
+
+        found = Item.objects.filter(citation_key="Shared2024")
+
+        assert set(found) == {first, second}
+
     def test_auto_timestamps_set_on_creation(self):
         item = ItemFactory(citation_key="Auto2024", type=ItemType.REPORT)
         assert item.created is not None
@@ -213,6 +237,81 @@ class TestItemAddressAndCitationFacts:
 
         with django_assert_num_queries(0):
             assert len(prefetched.authors) == len(prefetched.editors) == 1
+
+
+@pytest.mark.django_db
+class TestDeletingAnItem:
+    def test_deleting_an_item_removes_its_credits_and_keeps_each_name(self):
+        author = NameFactory()
+        item = ItemFactory()
+        other = ItemFactory()
+        ItemNameFactory(item=item, name=author)
+        ItemNameFactory(item=other, name=author)
+
+        deleted_pk = item.pk
+
+        item.delete()
+
+        assert not ItemName.objects.filter(item_id=deleted_pk).exists()
+        assert Name.objects.filter(pk=author.pk).exists()
+        assert list(
+            ItemName.objects.filter(name=author).values_list("item", flat=True)
+        ) == [other.pk]
+
+
+@pytest.mark.django_db
+class TestFindingReferences:
+    def test_items_are_found_by_type(self):
+        book = ItemFactory(type=ItemType.BOOK)
+        ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+
+        assert list(Item.objects.filter(type=ItemType.BOOK)) == [book]
+
+    def test_items_are_found_by_contributor_family_name_and_role(self):
+        authored = ItemFactory()
+        edited = ItemFactory()
+        person = NameFactory(family="Jennings")
+        ItemNameFactory(item=authored, name=person, role=NameRole.AUTHOR)
+        ItemNameFactory(item=edited, name=person, role=NameRole.EDITOR)
+
+        found = Item.objects.filter(
+            item_names__name__family="Jennings", item_names__role=NameRole.AUTHOR
+        )
+
+        assert list(found) == [authored]
+
+    def test_an_item_is_found_from_its_identifier(self):
+        item = ItemFactory()
+        ItemFactory()
+        ItemIdentifierFactory(
+            item=item, type=IdentifierType.DOI, value="10.1093/gji/ggz376"
+        )
+
+        found = ItemIdentifier.objects.get(
+            type=IdentifierType.DOI, value="10.1093/gji/ggz376"
+        ).item
+
+        assert found == item
+
+    def test_items_are_found_by_date_type_and_earliest_begin(self):
+        recent = ItemFactory()
+        old = ItemFactory()
+        accessed = ItemFactory()
+        ItemDateFactory(
+            item=recent, date_type=DateType.ISSUED, begin=PartialDate(2020, 5, 1)
+        )
+        ItemDateFactory(
+            item=old, date_type=DateType.ISSUED, begin=PartialDate(2010, 5, 1)
+        )
+        ItemDateFactory(
+            item=accessed, date_type=DateType.ACCESSED, begin=PartialDate(2021, 1, 1)
+        )
+
+        found = Item.objects.filter(
+            item_dates__date_type=DateType.ISSUED, item_dates__begin__gte="2015-01-01"
+        )
+
+        assert list(found) == [recent]
 
 
 @pytest.mark.django_db
@@ -541,6 +640,19 @@ class TestItemIdentifierModel:
         retrieved = ItemIdentifier.objects.get(pk=ident.pk)
         assert retrieved.type == "arXiv"
         assert retrieved.value == "2103.12345"
+
+    def test_a_lower_case_known_type_is_stored_unchecked_as_the_current_contract(
+        self, item
+    ):
+        """Records current behaviour: the type is looked up case-sensitively, so
+        ``"doi"`` is not the known ``"DOI"`` and its value is not validated.
+        A deliberate change to this contract should update this test.
+        """
+        ident = ItemIdentifier(item=item, type="doi", value="garbage")
+
+        ident.save()
+
+        assert ItemIdentifier.objects.get(pk=ident.pk).value == "garbage"
 
     def test_unique_constraint(self, item):
         ItemIdentifierFactory(item=item, type=IdentifierType.DOI, value="10.1234/first")

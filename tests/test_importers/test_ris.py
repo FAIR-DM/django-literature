@@ -721,6 +721,24 @@ class TestTyOnlySkipped:
         assert csl["type"]
 
 
+@pytest.mark.django_db
+class TestImportingTheSameFileTwice:
+    def test_every_entry_is_stored_again_under_the_key_it_got_the_first_time(self):
+        with fixture("genuine/scopus.ris") as handle:
+            first = RISFormat().import_file(handle)
+        keys_after_first = sorted(Item.objects.values_list("citation_key", flat=True))
+        with fixture("genuine/scopus.ris") as handle:
+            second = RISFormat().import_file(handle)
+
+        created = len(first.created)
+        assert created > 0
+        assert len(second.created) == created
+        assert Item.objects.count() == 2 * created
+        assert sorted(Item.objects.values_list("citation_key", flat=True)) == sorted(
+            keys_after_first * 2
+        )
+
+
 class TestRegistration:
     def test_is_a_bibformat(self):
         assert issubclass(RISFormat, BibFormat)
