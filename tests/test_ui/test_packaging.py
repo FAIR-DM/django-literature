@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
@@ -59,6 +60,25 @@ class TestOnlyLiteratureIsPackaged:
         pyproject = load_pyproject()
         wheel = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]
         assert wheel["packages"] == ["literature"]
+
+    def test_the_source_distribution_holds_the_package_and_leaves_the_demo_out(
+        self, tmp_path
+    ):
+        subprocess.run(  # noqa: S603
+            [shutil.which("uv"), "build", "--sdist", "--out-dir", str(tmp_path)],
+            cwd=PYPROJECT_PATH.parent,
+            check=True,
+            capture_output=True,
+        )
+        (sdist,) = tmp_path.glob("*.tar.gz")
+        with tarfile.open(sdist) as archive:
+            # Each name starts with the archive's own directory.
+            names = [
+                name.split("/", 1)[1] for name in archive.getnames() if "/" in name
+            ]
+
+        assert any(name.startswith("literature/") for name in names)
+        assert not any(name.startswith("demo/") for name in names)
 
 
 STYLES_DIRECTORY = "literature/ui/static/literature/styles/"
