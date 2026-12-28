@@ -461,6 +461,26 @@ class TestCrossref:
 
         assert [e.outcome for e in result] == [Outcome.CREATED]
 
+    @pytest.mark.django_db
+    def test_a_chain_of_crossrefs_passes_fields_down_every_level(self):
+        source = (
+            "@inbook{chapter, author = {Chapter, Author}, title = {A Chapter},"
+            " crossref = {book}}\n"
+            "@book{book, title = {The Book}, booktitle = {The Book Title},"
+            " crossref = {collection}}\n"
+            "@collection{collection, title = {The Collection},"
+            " publisher = {University Press}, year = {1999}}\n"
+        )
+
+        result = BibTeXFormat().import_file(io.StringIO(source))
+
+        assert result.ok
+        chapter = Item.objects.get(citation_key="chapter")
+        assert chapter.publisher == "University Press"
+        assert chapter.item_dates.get(date_type="issued").begin.year == 1999
+        assert chapter.container_title == "The Book Title"
+        assert chapter.title == "A Chapter"
+
 
 class TestCleaning:
     def test_doi_as_a_resolver_url_normalizes_to_the_bare_identifier(self):
@@ -1260,8 +1280,42 @@ class TestWrongFileEntirely:
         assert [e.outcome for e in result] == [Outcome.FAILED]
         assert result.failed[0].reason
 
+    @pytest.mark.django_db
+    def test_a_file_holding_only_string_macros_imports_nothing_and_reports_nothing(
+        self,
+    ):
+        result = BibTeXFormat().import_file(io.StringIO("@string{foo = {Bar}}\n"))
+
+        assert list(result) == []
+        assert result.ok
+        assert not Item.objects.exists()
+
+    @pytest.mark.django_db
+    def test_a_file_holding_only_comments_creates_nothing_and_reports_one_skip(self):
+        with fixture("comments_only.bib") as handle:
+            result = BibTeXFormat().import_file(handle)
+
+        assert [e.outcome for e in result] == [Outcome.SKIPPED]
+        assert result.skipped[0].reason
+        assert not Item.objects.exists()
+
 
 class TestCiteKeyCollision:
+    @pytest.mark.django_db
+    def test_a_cite_key_longer_than_the_column_fails_that_entry_alone(self):
+        limit = Item._meta.get_field("citation_key").max_length
+        long_key = "k" * (limit + 45)
+        source = (
+            f"@misc{{{long_key}, title = {{Too long}}}}\n"
+            "@misc{fine, title = {Fine}}\n"
+        )
+
+        result = BibTeXFormat().import_file(io.StringIO(source))
+
+        assert [e.outcome for e in result] == [Outcome.FAILED, Outcome.CREATED]
+        assert str(limit) in result.failed[0].reason
+        assert list(Item.objects.values_list("citation_key", flat=True)) == ["fine"]
+
     @pytest.mark.django_db
     def test_both_entries_are_stored_and_both_keep_the_key_the_file_wrote(self):
         with fixture("duplicate_cite_keys.bib") as handle:

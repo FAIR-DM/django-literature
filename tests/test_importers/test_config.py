@@ -68,6 +68,11 @@ class TestAvailableFormats:
 
         assert available_formats()["configured"] is ConfiguredFormat
 
+    def test_setting_the_formats_replaces_the_shipped_ones(self, settings):
+        settings.LITERATURE = {"BIB_FORMATS": [CONFIGURED_PATH]}
+
+        assert dict(available_formats()) == {"configured": ConfiguredFormat}
+
     def test_an_unset_setting_yields_the_shipped_defaults(self):
         from literature.importers.bibtex import BibTeXFormat
         from literature.importers.ris import RISFormat

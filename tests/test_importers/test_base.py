@@ -195,6 +195,21 @@ class TestWorkflowMethodsAreIndividuallyCallable:
         assert len(result.created) == 1
         assert Item.objects.count() == 1
 
+    def test_importing_the_same_entries_twice_stores_every_entry_twice(self):
+        entries = [
+            {"id": "a", "type": "book"},
+            {"id": "b", "type": "book"},
+        ]
+        echo_format = make_echo_format(entries)
+
+        first = echo_format().import_file(io.StringIO())
+        second = echo_format().import_file(io.StringIO())
+
+        assert len(first.created) == len(entries)
+        assert len(second.created) == len(entries)
+        assert Item.objects.count() == 2 * len(entries)
+        assert Item.objects.filter(citation_key="a").count() == 2
+
 
 @pytest.mark.django_db
 class TestOverridingImportEntry:
