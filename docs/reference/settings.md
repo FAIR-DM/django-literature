@@ -81,7 +81,7 @@ migrates, so an error stops the site.
 | Identifier | Level | Raised when |
 |---|---|---|
 | `literature_ui.W001` | Warning | `LOOKUP_CONTACT` is unset or empty. |
-| `literature_ui.E001` | Error | `LOOKUP_CONTACT` is not a string. |
+| `literature_ui.E001` | Error | `LOOKUP_CONTACT` is not a string, or holds a character a request header cannot carry (outside Latin-1, or a control character). |
 | `literature_ui.E002` | Error | `LOOKUP_LIMIT` is not an integer above zero. |
 | `literature_ui.E003` | Error | `LOOKUP_LIMIT_PERIOD` is not an integer above zero. |
 

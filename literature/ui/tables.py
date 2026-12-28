@@ -42,9 +42,9 @@ class ContributorsColumn(tables.TemplateColumn):
 class IssuedColumn(tables.TemplateColumn):
     """The issued-date cell.
 
-    Picks the ``issued`` slot off the record's prefetched ``item_dates`` and hands
-    it to the ``plain_date`` filter, so the precision-and-range rule lives in
-    ``literature.ui.dates``.
+    Picks the ``issued`` slot off the record's prefetched ``item_dates``. The
+    ``table_issued.html`` template prints the stored date at its precision
+    (``2024``, ``2024-04``, ``2024-04-11``), a range joined by an en dash.
     """
 
     def get_context_data(self, record, **kwargs):

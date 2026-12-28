@@ -9,7 +9,7 @@ the fixture puts the current schema back, because the database outlives the test
 
 import pytest
 from django.apps import apps
-from django.db import connection
+from django.db import connection, connections
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.migrations.state import ProjectState
@@ -21,7 +21,7 @@ from tests.fixtures.legacy_schema import (
 )
 
 
-def drop_literature_and_host_tables():
+def drop_literature_and_host_tables(connection=connection):
     current_tables = [
         model._meta.db_table
         for app_label in ("literature", "host")
@@ -41,8 +41,8 @@ def drop_literature_and_host_tables():
     ).delete()
 
 
-def build_legacy_schema():
-    drop_literature_and_host_tables()
+def build_legacy_schema(connection=connection):
+    drop_literature_and_host_tables(connection)
     state = ProjectState()
     with connection.schema_editor() as editor:
         for app_label, operation in LEGACY_OPERATIONS:
@@ -57,8 +57,8 @@ def build_legacy_schema():
     return state.apps
 
 
-def restore_current_schema():
-    drop_literature_and_host_tables()
+def restore_current_schema(connection=connection):
+    drop_literature_and_host_tables(connection)
     executor = MigrationExecutor(connection)
     executor.migrate(
         [
@@ -68,6 +68,20 @@ def restore_current_schema():
     )
 
 
+class SecondaryCatalogueRouter:
+    """Keep every ``literature`` model on the ``secondary`` alias, as a host might."""
+
+    def db_for_read(self, model, **hints):
+        return "secondary" if model._meta.app_label == "literature" else None
+
+    db_for_write = db_for_read
+
+    def allow_migrate(self, db, app_label, **hints):
+        if app_label == "literature":
+            return db == "secondary"
+        return None
+
+
 @pytest.fixture
 def legacy_database(transactional_db):
     with connection.constraint_checks_disabled():
@@ -75,6 +89,22 @@ def legacy_database(transactional_db):
     yield legacy_apps
     with connection.constraint_checks_disabled():
         restore_current_schema()
+
+
+@pytest.fixture
+def legacy_secondary_database(settings):
+    """The ``LiteratureItem`` schema on ``secondary`` only, the catalogue routed there.
+
+    The default database keeps the current schema, so a command that strayed onto it
+    would find nothing to upgrade or write rows in the wrong place.
+    """
+    settings.DATABASE_ROUTERS = [SecondaryCatalogueRouter()]
+    secondary = connections["secondary"]
+    with secondary.constraint_checks_disabled():
+        legacy_apps = build_legacy_schema(secondary)
+    yield legacy_apps
+    with secondary.constraint_checks_disabled():
+        restore_current_schema(secondary)
 
 
 @pytest.fixture

@@ -1,11 +1,17 @@
 """Tests for ``literature/ui/apps.py`` and ``literature/ui/__init__.py``."""
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
 
-INIT_PATH = Path(__file__).resolve().parents[2] / "literature" / "ui" / "__init__.py"
+import pytest
+from django.apps import apps
+from django.urls import NoReverseMatch, reverse
+
+UI_DIR = Path(__file__).resolve().parents[2] / "literature" / "ui"
+INIT_PATH = UI_DIR / "__init__.py"
 
 # A host installs ``literature.ui`` alongside the core app. Run in a fresh
 # subprocess, never the pytest process itself: ``django.setup()`` only ever
@@ -55,3 +61,18 @@ class TestLiteratureUIInit:
         assert isinstance(statement, ast.Expr)
         assert isinstance(statement.value, ast.Constant)
         assert isinstance(statement.value.value, str)
+
+
+class TestTailwindBuild:
+    def test_the_app_names_the_stylesheet_the_project_build_reads(self):
+        config = apps.get_app_config("literature_ui")
+        stylesheet = UI_DIR / config.tailwind_css
+        assert stylesheet.is_file()
+        assert re.search(r"^@source\b", stylesheet.read_text(), re.M)
+
+
+class TestMountingTheInterface:
+    def test_installing_the_app_mounts_nothing_without_its_urls(self, settings):
+        settings.ROOT_URLCONF = "tests.urls_core"
+        with pytest.raises(NoReverseMatch):
+            reverse("literature:item-list")

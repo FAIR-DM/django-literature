@@ -9,7 +9,12 @@ from django.core.exceptions import ValidationError
 from partial_dates import PartialDate
 
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
-from literature.converters import from_csl_json, from_csl_json_list, to_csl_json
+from literature.converters import (
+    django_field_to_csl_key,
+    from_csl_json,
+    from_csl_json_list,
+    to_csl_json,
+)
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
 from tests.factories import (
     ItemDateFactory,
@@ -57,6 +62,46 @@ class TestToCslJson:
         assert result["id"] == "Test2024"
         assert "type" in result
         assert result["type"] == ItemType.BOOK
+
+    def test_export_writes_id_and_no_citation_key(self):
+        item = ItemFactory(citation_key="Key2024", type=ItemType.BOOK)
+
+        result = to_csl_json(item)
+
+        assert result["id"] == "Key2024"
+        assert "citation-key" not in result
+
+    def test_a_name_with_nothing_filled_is_left_out_of_the_export(self, item):
+        empty = NameFactory(family="", given="", literal="")
+        filled = NameFactory(family="Jennings", given="Sam")
+        ItemNameFactory(item=item, name=empty, role=NameRole.AUTHOR)
+        ItemNameFactory(item=item, name=filled, role=NameRole.AUTHOR)
+
+        result = to_csl_json(item)
+
+        assert result["author"] == [{"family": "Jennings", "given": "Sam"}]
+
+    def test_an_item_whose_only_name_is_empty_has_no_array_for_the_role(self, item):
+        ItemNameFactory(
+            item=item, name=NameFactory(family="", given="", literal=""), role="author"
+        )
+
+        assert "author" not in to_csl_json(item)
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "citation-label",
+            "citation-number",
+            "first-reference-note-number",
+            "locator",
+            "year-suffix",
+        ],
+    )
+    def test_processor_variables_are_never_written(self, key):
+        item = ItemFactory(title="Anything")
+
+        assert key not in to_csl_json(item)
 
     def test_omits_blank_fields(self):
         item = ItemFactory(citation_key="Minimal2024", type=ItemType.ARTICLE)
@@ -401,6 +446,63 @@ class TestFromCslJson:
         ident = ItemIdentifier.objects.get(item=item, type="arXiv")
         assert ident.value == "2104.00001"
 
+    def test_unknown_identifier_under_custom_is_logged_naming_type_and_item(
+        self, caplog
+    ):
+        with caplog.at_level(logging.WARNING, logger="literature.converters"):
+            from_csl_json(
+                {
+                    "type": "article-journal",
+                    "id": "LoggedKey",
+                    "custom": {"arXiv": "2104.00001"},
+                }
+            )
+
+        messages = [
+            record.getMessage()
+            for record in caplog.records
+            if record.levelno >= logging.WARNING
+        ]
+        assert any("arXiv" in m and "LoggedKey" in m for m in messages)
+
+    def test_a_number_is_stored_as_text(self):
+        item = from_csl_json({"type": "book", "id": "Numeric", "volume": 3})
+
+        assert Item.objects.get(pk=item.pk).volume == "3"
+
+    def test_a_date_whose_numbers_name_no_date_refuses_the_record(self):
+        data = {
+            "type": "book",
+            "id": "BadDate",
+            "issued": {"date-parts": [[2000, 13]]},
+        }
+
+        with pytest.raises(ValidationError):
+            from_csl_json(data)
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "citation-label",
+            "citation-number",
+            "first-reference-note-number",
+            "locator",
+            "year-suffix",
+            "not-a-csl-variable",
+        ],
+    )
+    def test_processor_variables_and_undefined_keys_are_dropped(self, key):
+        data = {"type": "book", "id": "Dropped", "title": "Kept", key: "value"}
+
+        item = from_csl_json(data)
+
+        assert "value" not in {
+            getattr(item, f.name)
+            for f in Item._meta.get_fields()
+            if hasattr(f, "attname") and f.name not in ("custom", "categories")
+        }
+        assert "value" not in to_csl_json(item).values()
+
     @pytest.mark.parametrize(
         "written",
         [
@@ -645,3 +747,17 @@ class TestFromCslJsonListStillWarns:
         (record,) = caplog.records
         assert record.levelno == logging.WARNING
         assert record.name == "literature.converters"
+
+
+class TestDjangoFieldToCslKey:
+    @pytest.mark.parametrize(
+        "field_name,csl_key",
+        [
+            ("journal_abbreviation", "journalAbbreviation"),
+            ("archive_location", "archive_location"),
+            ("citation_key", "citation-key"),
+            ("publisher_place", "publisher-place"),
+        ],
+    )
+    def test_a_field_name_maps_to_its_csl_key(self, field_name, csl_key):
+        assert django_field_to_csl_key(field_name) == csl_key

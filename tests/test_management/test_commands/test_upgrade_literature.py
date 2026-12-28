@@ -1,15 +1,22 @@
 import datetime
+import io
+import re
 
 import pytest
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.management import CommandError, call_command
-from django.db import connection
+from django.db import connection, connections
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 
 from literature.choices import DateType, IdentifierType, NameRole
 from literature.models import Item
 from tests.factories import CitationFactory, ItemFactory
-from tests.fixtures.legacy_schema import LEGACY_MIGRATIONS, LEGACY_TABLES
+from tests.fixtures.legacy_schema import (
+    LEGACY_MIGRATIONS,
+    LEGACY_TABLES,
+)
 from tests.host.models import Citation, ReadingListEntry
 
 PAPER = {
@@ -26,8 +33,26 @@ PAPER = {
 }
 
 
-def table_names():
-    return set(connection.introspection.table_names())
+def table_names(using=connection):
+    return set(using.introspection.table_names())
+
+
+def database_snapshot():
+    """Every table's columns and rows, to compare before and after a command."""
+    snapshot = {}
+    with connection.cursor() as cursor:
+        for table in sorted(connection.introspection.table_names(cursor)):
+            columns = [
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor, table
+                )
+            ]
+            cursor.execute(
+                f"SELECT * FROM {connection.ops.quote_name(table)}"  # noqa: S608
+            )
+            snapshot[table] = (columns, sorted(map(repr, cursor.fetchall())))
+    return snapshot
 
 
 class TestUpgradeLiterature:
@@ -200,3 +225,102 @@ class TestUpgradeLiterature:
 
         with pytest.raises(CommandError, match="odd-date"):
             call_command("upgrade_literature")
+
+
+class TestUpgradeReport:
+    def test_reports_how_many_references_it_upgraded(self, legacy_item):
+        legacy_item("a", type="book")
+        legacy_item("b", type="book")
+        legacy_item("c", type="book")
+        out = io.StringIO()
+
+        call_command("upgrade_literature", stdout=out)
+
+        assert re.search(r"\b3\b", out.getvalue().splitlines()[0])
+
+    def test_reports_each_host_field_it_pointed_at_the_current_table(self, legacy_item):
+        legacy_item(**PAPER)
+        out = io.StringIO()
+
+        call_command("upgrade_literature", stdout=out)
+
+        pointed = [
+            line for line in out.getvalue().splitlines()[1:] if "reference" in line
+        ]
+        assert len(pointed) == 2
+        assert any(Citation._meta.label in line for line in pointed)
+        assert any(ReadingListEntry._meta.label in line for line in pointed)
+
+    def test_reports_how_many_references_it_discarded_what_it_could_not_keep(
+        self, legacy_item, legacy_collection
+    ):
+        legacy_item("plain", type="book")
+        legacy_item("filed", type="book").collections.add(legacy_collection("Reviews"))
+        legacy_item("also-filed", type="book").collections.add(
+            legacy_collection("Others")
+        )
+        out = io.StringIO()
+
+        call_command("upgrade_literature", discard_unconverted=True, stdout=out)
+
+        lines = out.getvalue().splitlines()
+        assert re.search(r"\b3\b", lines[0])
+        assert re.search(r"\b2\b", lines[-1])
+
+    def test_reports_nothing_discarded_when_nothing_was_lost(self, legacy_item):
+        legacy_item(**PAPER)
+        out = io.StringIO()
+
+        call_command("upgrade_literature", discard_unconverted=True, stdout=out)
+
+        lines_with_a_count = [
+            line for line in out.getvalue().splitlines() if re.search(r"\d", line)
+        ]
+        assert len(lines_with_a_count) == 1
+
+
+class TestDiscardingKeepsFilesInStorage:
+    def test_a_file_attached_to_a_discarded_reference_is_still_in_storage(
+        self, legacy_item
+    ):
+        stored = default_storage.save("literature/paper.pdf", ContentFile(b"%PDF"))
+        old = legacy_item(**PAPER)
+        old.file = stored
+        old.save()
+        supplementary = default_storage.save(
+            "supplementary/table.csv", ContentFile(b"a")
+        )
+        old.supplementary.create(file=supplementary)
+
+        call_command("upgrade_literature", discard_unconverted=True)
+
+        assert Item.objects.filter(pk=old.pk).exists()
+        assert default_storage.exists(stored)
+        assert default_storage.exists(supplementary)
+
+
+@pytest.mark.django_db(databases=["default", "secondary"], transaction=True)
+class TestUpgradeDatabaseOption:
+    def test_every_read_and_write_goes_to_the_named_database(
+        self, legacy_secondary_database
+    ):
+        secondary = connections["secondary"]
+        LiteratureItem = legacy_secondary_database.get_model(
+            "literature", "LiteratureItem"
+        )
+        old = LiteratureItem.objects.using("secondary").create(
+            citation_key="pollack1993",
+            type="article-journal",
+            title=PAPER["title"],
+            item=PAPER,
+        )
+        before_default = database_snapshot()
+
+        call_command("upgrade_literature", database="secondary")
+
+        item = Item.objects.using("secondary").get(pk=old.pk)
+        assert item.citation_key == "pollack1993"
+        assert item.item_names.using("secondary").count() == 2
+        assert table_names(secondary).isdisjoint(LEGACY_TABLES)
+        assert not Item.objects.using("default").exists()
+        assert database_snapshot() == before_default

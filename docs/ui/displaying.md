@@ -1,7 +1,8 @@
 # Displaying references
 
 The `literature.item` component shows a reference on one of your project's own pages, such as the publications
-related to a dataset. It is the same component the catalogue's own card list uses. You pass it one
+related to a dataset. It shows a reference the way a reference list does. The catalogue's own lists
+draw the reference card instead, described [below](#show-a-reference-as-a-card). You pass it one
 `Item` and it shows:
 
 - the title,
@@ -102,11 +103,6 @@ The catalogue's card list draws each reference with `<c-literature.item-card>`, 
 `literature/ui/item_list_item.html`. To change it, for example to list every contributor role on the
 card, put a template with the same path in your project's template directory. Django finds yours
 first.
-
-The catalogue's card list wraps the component in a card, with the abstract and the citation key.
-That card is `literature/ui/item_list_item.html`. To change it, for example to list every
-contributor role on the card, put a template with the same path in your project's template
-directory. Django finds yours first.
 
 ## Put the find box on your own page
 

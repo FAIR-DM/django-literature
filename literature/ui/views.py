@@ -145,8 +145,8 @@ class HasPermission:
 class CatalogueListMixin:
     """The card-list configuration ``ItemListView`` and ``ContributorDetailView`` share.
 
-    Subclassing ``ItemListView`` directly would hand the contributor page a
-    search box and filters it must not have.
+    The catalogue's cards and the contributor, journal and publisher pages share
+    this configuration, and each chooses its own filter set.
     """
 
     model = Item
@@ -1385,10 +1385,10 @@ class ContributorDetailView(CatalogueListMixin, MVPListView):
 class ReferenceAutocompleteView(AutocompleteModelView):
     """Answer a reference picker's search with the references that match.
 
-    Matches the text against title, citation key, a contributor's family or
-    literal name and a DOI, ranking a title or citation key that starts with
-    the text first. Each result carries the reference's ``id`` and its
-    ``label``.
+    Searches with the catalogue's own search, where any word typed may match
+    (docs/adr/0025-one-definition-of-what-the-catalogue-narrows-by.md), and
+    ranks a title or citation key that starts with the whole text first. Each
+    result carries the reference's ``id`` and its ``label``.
 
     The route is open to everyone, as the catalogue list is
     (docs/adr/0022-the-front-ends-pages-are-open.md).

@@ -164,7 +164,7 @@ class FacetsView(View):
         raise Http404
 
     def rows(self, items, exclude):
-        """Return every ``(label."""
+        """Return every ``(label, url, count)`` row the request asks for."""
         of = self.request.GET.get("of")
         if of == "people":
             return [

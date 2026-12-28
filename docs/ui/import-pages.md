@@ -82,6 +82,9 @@ start page.
 - A session stages one file at a time. Staging a second replaces the first, so a tab left open on
   the earlier preview has nothing to confirm, and its Add says so.
 - Opening the preview with nothing staged says there is nothing to preview.
+- Staged files are saved through the project's default storage, under `literature-imports/`. Set
+  `MEDIA_ROOT` (or configure `STORAGES`) so they are not written to the process's working
+  directory; a project on remote storage stages there.
 
 ## Limits
 

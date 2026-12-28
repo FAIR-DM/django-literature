@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 REAL_CATALOGUE = REPO_ROOT / "demo" / "seed" / "catalogue.json"
 MANAGE_PY = REPO_ROOT / "manage.py"
@@ -271,7 +273,10 @@ class TestSeedDemo:
 
 
 class TestMissingUIExtra:
-    def test_fails_with_a_plain_message_when_the_ui_extra_is_missing(self, tmp_path):
+    @pytest.mark.parametrize("command", ["migrate", "seed_demo"])
+    def test_fails_with_a_plain_message_when_the_ui_extra_is_missing(
+        self, tmp_path, command
+    ):
         # django.setup() populates every INSTALLED_APPS entry before any management
         # command's handle() runs (django.core.management.ManagementUtility.execute()),
         # so a missing UI dependency can only be caught before that point — in
@@ -290,7 +295,7 @@ class TestMissingUIExtra:
         env["PYTHONPATH"] = str(stub_dir) + os.pathsep + env.get("PYTHONPATH", "")
 
         result = subprocess.run(  # noqa: S603 — fixed interpreter, literal args, no user input
-            [sys.executable, str(MANAGE_PY), "migrate"],
+            [sys.executable, str(MANAGE_PY), command],
             capture_output=True,
             text=True,
             check=False,

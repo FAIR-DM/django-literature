@@ -6,9 +6,11 @@ web interface's URLs are mounted, as described in [Installing the web interface]
 
 ## Choose the table or the cards
 
-By default the catalogue is a table: one row per reference, showing its citation key, item type,
-title, the journal or book it appeared in, its credited names and its issued date. Every column
-but the names can be sorted. A row's title opens the reference's page.
+By default the catalogue is a table: one row per reference, showing its title, citation key,
+authors, where it was published in (the journal or book it appeared in), its issued date and its
+type, in that order. Every column but the authors can be sorted. The type column sorts by the
+stored type value, not the label shown, so the order is the same in every language and is not the
+alphabetical order of the labels. A row's title opens the reference's page.
 
 A project building a public reading list rather than a tool for managing one can show the
 catalogue as cards instead, one reference per card:
@@ -34,8 +36,9 @@ button, then a dropdown for each filter, then how many references match and a li
 filters.
 
 The search box matches part of a word, in any case, against a reference's citation key, its title,
-short title and original title, the journal or book it appeared in, and every contributor's name.
-It does not search abstracts or keywords.
+short title and original title, the journal or book it appeared in, every contributor's name and
+the value of every identifier. A DOI typed with its `https://doi.org/` address or a `doi:` label
+in front finds the reference that stores the bare DOI. It does not search abstracts or keywords.
 
 The filters narrow on:
 
@@ -96,8 +99,9 @@ abstract, folded after about fifteen lines; the keywords as tags; a timeline of 
 reference holds in plain words, such as "4–9 Dec 2017"; the rest of the record under headings;
 and lists of more by the same authors and of what else appeared in the same journal, drawn with
 the [reference card](displaying.md#show-a-reference-as-a-card). The timeline is drawn only when
-the reference holds more than one date. A date held only as text, such as "circa 1922", is not
-drawn on the page; it appears in the citation.
+the reference holds more than one date. A date held only as text, such as "circa 1922", is shown
+as that text in the timeline; when it is the reference's only date, no timeline is drawn and it
+appears in the citation.
 
 **Complete this record** tells an editor what a reference of its type usually holds and this one
 lacks: a journal article without a DOI or pages, a book without a publisher or an ISBN. Each is a
