@@ -1983,3 +1983,200 @@ class TestBrowserRefill:
         assert edit_page.evaluate(
             "document.activeElement.closest('[data-editor-refill-dialog]') !== null"
         )
+
+
+def open_new(page, live_server, item_type):
+    """Open the add page on the form for a new reference of *item_type*."""
+    page.goto(f"{live_server.url}{reverse(ADD)}?type={item_type}")
+    page.wait_for_selector("[data-editor-form]", state="visible")
+
+
+@in_browser
+class TestBrowserStartOver:
+    def test_declining_the_question_keeps_the_form(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}")
+        signed_in.click('[data-editor-type="book"]')
+        signed_in.fill("#field-title", "A title")
+        signed_in.on("dialog", lambda dialog: dialog.dismiss())
+        signed_in.click("[data-editor-start-over]", no_wait_after=True)
+        expect(signed_in.locator("[data-editor-form]")).to_be_visible()
+        assert signed_in.input_value("#field-title") == "A title"
+
+
+@in_browser
+class TestBrowserMoreDetails:
+    def test_a_field_other_types_use_is_offered_only_with_the_toggle_on(
+        self, signed_in, live_server
+    ):
+        open_new(signed_in, live_server, "article-journal")
+        signed_in.click("#sec-more > button")
+        expect(signed_in.locator("#field-dimensions")).to_have_count(0)
+        signed_in.check("[data-editor-show-all]")
+        expect(signed_in.locator("#field-dimensions")).to_have_count(1)
+        signed_in.uncheck("[data-editor-show-all]")
+        expect(signed_in.locator("#field-dimensions")).to_have_count(0)
+
+    def test_the_count_follows_the_fields_filled_in_under_more_details(
+        self, signed_in, live_server
+    ):
+        open_new(signed_in, live_server, "article-journal")
+        signed_in.click("#sec-more > button")
+        signed_in.check("[data-editor-show-all]")
+        badge = "#sec-more > button .badge"
+        expect(signed_in.locator(badge)).to_be_hidden()
+        signed_in.fill("#field-dimensions", "12 cm")
+        expect(signed_in.locator(badge)).to_contain_text("1")
+        signed_in.fill("#field-scale", "1:50")
+        expect(signed_in.locator(badge)).to_contain_text("2")
+        signed_in.fill("#field-dimensions", "")
+        expect(signed_in.locator(badge)).to_contain_text("1")
+
+
+@in_browser
+class TestBrowserSections:
+    def test_a_section_is_ticked_in_the_rail_once_it_holds_a_value(self, editor_page):
+        editor_page.set_viewport_size({"width": 1280, "height": 700})
+        tick = '[data-editor-rail] a[href="#sec-what"] .text-success'
+        # The tick's icon is a font glyph with no size without the font, so the
+        # check is on whether the element is shown at all, not on its box.
+        expect(editor_page.locator(tick)).to_have_css("display", "none")
+        editor_page.fill("#field-title", "A title")
+        expect(editor_page.locator(tick)).not_to_have_css("display", "none")
+        editor_page.fill("#field-title", "")
+        expect(editor_page.locator(tick)).to_have_css("display", "none")
+
+    def test_a_rail_link_scrolls_to_its_section(self, editor_page):
+        editor_page.set_viewport_size({"width": 1280, "height": 600})
+        editor_page.click('[data-editor-rail] a[href="#sec-abstract"]')
+        editor_page.wait_for_function(
+            """() => {
+                const top = document.getElementById("sec-abstract")
+                    .getBoundingClientRect().top;
+                return top >= 0 && top < 300;
+            }"""
+        )
+
+    def test_the_rail_link_to_more_details_opens_it(self, editor_page):
+        editor_page.set_viewport_size({"width": 1280, "height": 700})
+        expect(editor_page.locator("#more-body")).to_be_hidden()
+        editor_page.click('[data-editor-rail] a[href="#sec-more"]')
+        expect(editor_page.locator("#more-body")).to_be_visible()
+
+
+@in_browser
+class TestBrowserDragging:
+    def add_editor(self, page):
+        page.click('[data-editor-add-role="editor"]')
+        page.locator(f"{ROW} {FAMILY}").nth(2).fill("Parmar")
+
+    def test_an_author_dragged_onto_another_author_swaps_places(self, editor_page):
+        paste(editor_page, FAMILY, "Vaswani, Ashish; Shazeer, Noam")
+        self.add_editor(editor_page)
+        rows = editor_page.locator(ROW)
+        rows.nth(0).locator("[data-handle]").drag_to(rows.nth(1))
+        assert families(editor_page) == ["Shazeer", "Vaswani", "Parmar"]
+
+    def test_an_author_dragged_onto_an_editor_moves_nothing(self, editor_page):
+        paste(editor_page, FAMILY, "Vaswani, Ashish; Shazeer, Noam")
+        self.add_editor(editor_page)
+        rows = editor_page.locator(ROW)
+        rows.nth(0).locator("[data-handle]").drag_to(rows.nth(2))
+        state = browser_state(editor_page)["contributors"]
+        assert [(row["family"], row["role"]) for row in state] == [
+            ("Vaswani", "author"),
+            ("Shazeer", "author"),
+            ("Parmar", "editor"),
+        ]
+
+
+@in_browser
+class TestBrowserPastingNames:
+    @pytest.mark.parametrize("count", [2, 3, 5])
+    def test_pasting_a_list_announces_how_many_names_were_added(
+        self, editor_page, count
+    ):
+        names = "; ".join(f"Family{n}, Given{n}" for n in range(count))
+        paste(editor_page, FAMILY, names)
+        announced = editor_page.locator("[data-literature-toasts]")
+        expect(announced).to_contain_text(str(count))
+
+    def test_the_dialog_lists_the_names_before_adding_and_leaves_no_empty_row(
+        self, editor_page
+    ):
+        editor_page.click("[data-editor-open-paste]")
+        editor_page.fill(
+            "[data-editor-paste-area]",
+            "Vaswani, Ashish; Shazeer, Noam; Parmar, Niki",
+        )
+        listed = editor_page.locator("[data-editor-paste-preview] li")
+        expect(listed).to_have_count(3)
+        assert "Vaswani" in listed.nth(0).inner_text()
+        assert families(editor_page) == [""]
+        editor_page.click("[data-editor-paste-apply]")
+        assert families(editor_page) == ["Vaswani", "Shazeer", "Parmar"]
+        expect(editor_page.locator("[data-literature-toasts]")).to_contain_text("3")
+
+
+@in_browser
+class TestBrowserToday:
+    def test_today_fills_in_the_accessed_date(self, signed_in, live_server):
+        open_new(signed_in, live_server, "webpage")
+        signed_in.click('[data-editor-add-identifier="URL"]')
+        signed_in.keyboard.type("https://example.org/page")
+        signed_in.click("#sec-find [x-on\\:click=\"today('accessed')\"]")
+        today = signed_in.evaluate(
+            """() => {
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, "0");
+                return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-"
+                    + pad(now.getDate());
+            }"""
+        )
+        assert browser_state(signed_in)["dates"]["accessed"]["begin"] == today
+        assert signed_in.input_value("#date-accessed") != ""
+
+
+@in_browser
+class TestBrowserKeywordCasing:
+    def test_a_keyword_already_there_in_other_casing_is_not_added_twice(
+        self, editor_page
+    ):
+        editor_page.fill("#keyword-input", "Deep")
+        editor_page.press("#keyword-input", "Enter")
+        editor_page.fill("#keyword-input", "deep")
+        editor_page.press("#keyword-input", "Enter")
+        assert browser_state(editor_page)["fields"]["keyword"] == "Deep"
+
+
+@in_browser
+class TestBrowserLinkedFields:
+    def follow(self, page, live_server, item, fragment):
+        base = reverse("literature:item-update", args=[item.pk])
+        page.goto(f"{live_server.url}{base}#{fragment}")
+        page.wait_for_selector("[data-editor-form]", state="visible")
+
+    def test_a_link_to_a_field_kept_under_more_details_opens_and_focuses_it(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.WEBPAGE)
+        self.follow(signed_in, live_server, item, "field-page")
+        expect(signed_in.locator("#more-body")).to_be_visible()
+        expect(signed_in.locator("#field-page")).to_be_focused()
+
+    def test_a_link_to_the_accessed_date_opens_and_focuses_it(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.BOOK)
+        self.follow(signed_in, live_server, item, "date-accessed")
+        expect(signed_in.locator("#date-accessed")).to_be_focused()
+
+    def test_a_link_to_an_identifier_the_reference_lacks_adds_a_row_for_it(
+        self, signed_in, live_server
+    ):
+        item = ItemFactory(type=ItemType.ARTICLE_JOURNAL)
+        self.follow(signed_in, live_server, item, "identifier-DOI")
+        identifiers = browser_state(signed_in)["identifiers"]
+        assert [row["type"] for row in identifiers] == ["DOI"]
+        expect(
+            signed_in.locator("#sec-find [data-editor-identifiers] input")
+        ).to_be_focused()

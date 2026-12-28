@@ -2624,9 +2624,7 @@ class TestItemDeleteView:
         assert response.redirect_chain[-1][0] == reverse("literature:item-list")
         assert str(ItemListView.empty_state_heading) in response.content.decode()
 
-    def test_deleting_one_of_several_references_leaves_no_empty_state(
-        self, client, db
-    ):
+    def test_deleting_one_of_several_references_leaves_no_empty_state(self, client, db):
         from literature.ui.views import ItemListView
 
         item, _kept = ItemFactory(), ItemFactory()
