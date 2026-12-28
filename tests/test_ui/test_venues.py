@@ -1,5 +1,8 @@
 """Tests for ``literature/ui/venues.py``."""
 
+import html
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -282,3 +285,92 @@ class TestFacetsView:
     )
     def test_a_request_it_cannot_answer_is_not_found(self, client, params):
         assert self.facets(client, **params).status_code == 404
+
+
+@pytest.fixture
+def held_by_a_journal_and_a_publisher(db):
+    """Two references of different types, both in one journal and from one publisher."""
+    contributor = NameFactory(family="Larsen", given="")
+    for item_type in (JOURNAL, ItemType.REVIEW):
+        item = ItemFactory(
+            type=item_type, container_title="Nature", publisher="Springer"
+        )
+        ItemNameFactory(item=item, name=contributor, role=NameRole.AUTHOR)
+    return contributor
+
+
+@pytest.mark.django_db
+class TestVenuePagesAreOpenToAnyone:
+    @pytest.mark.parametrize(
+        ("route_name", "params", "shown"),
+        [
+            ("literature:journal-index", {}, "Nature"),
+            ("literature:publisher-index", {}, "Springer"),
+            ("literature:journal-detail", {"name": "Nature"}, "Nature"),
+            ("literature:publisher-detail", {"name": "Springer"}, "Springer"),
+        ],
+    )
+    def test_open_for_a_visitor_who_is_not_signed_in(
+        self,
+        anonymous_client,
+        held_by_a_journal_and_a_publisher,
+        route_name,
+        params,
+        shown,
+    ):
+        response = anonymous_client.get(reverse(route_name), params)
+        assert response.status_code == 200
+        assert shown in response.content.decode()
+
+    def test_the_sidebar_data_answers_a_visitor_who_is_not_signed_in(
+        self, anonymous_client, held_by_a_journal_and_a_publisher
+    ):
+        response = anonymous_client.get(
+            reverse("literature:facets"),
+            {"of": "people", "scope": "journal", "value": "Nature"},
+        )
+        assert response.status_code == 200
+        assert [row["label"] for row in response.json()["results"]] == [
+            name_text(held_by_a_journal_and_a_publisher)
+        ]
+
+
+@pytest.mark.django_db
+class TestNeitherIndexLinksToTheOther:
+    def test_the_journals_index_holds_no_link_to_the_publishers_index(
+        self, client, held_by_a_journal_and_a_publisher
+    ):
+        content = client.get(reverse("literature:journal-index")).content.decode()
+        assert f'href="{reverse("literature:publisher-index")}"' not in content
+
+    def test_the_publishers_index_holds_no_link_to_the_journals_index(
+        self, client, held_by_a_journal_and_a_publisher
+    ):
+        content = client.get(reverse("literature:publisher-index")).content.decode()
+        assert f'href="{reverse("literature:journal-index")}"' not in content
+
+
+@pytest.mark.django_db
+class TestVenueToolbarCountAndClearLink:
+    @pytest.mark.parametrize(
+        ("route_name", "name"),
+        [
+            ("literature:journal-detail", "Nature"),
+            ("literature:publisher-detail", "Springer"),
+        ],
+    )
+    def test_states_the_count_and_offers_the_way_back_only_under_a_filter(
+        self, client, held_by_a_journal_and_a_publisher, route_name, name
+    ):
+        url = reverse(route_name)
+        unfiltered = client.get(url, {"name": name}).content.decode()
+        response = client.get(url, {"name": name, "type": ItemType.REVIEW})
+        filtered = response.content.decode()
+        count = r"data-result-count[^>]*>\s*([^<]*?)\s*<"
+        assert re.search(count, unfiltered).group(1) == "2 references"
+        assert "data-clear-filters" not in unfiltered
+        assert re.search(count, filtered).group(1) == "1 reference"
+        link = re.search(r"<a\b[^>]*data-clear-filters[^>]*>", filtered).group(0)
+        href = html.unescape(re.search(r'href="([^"]*)"', link).group(1))
+        assert href == response.context["clear_filters_url"]
+        assert client.get(href).context["result_count"] == 2
