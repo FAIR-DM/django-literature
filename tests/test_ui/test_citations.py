@@ -797,6 +797,16 @@ class TestBrowserNothingLeavesTheSite:
         asked = []
         page.on("request", lambda request: asked.append(request.url))
         own_host = urlsplit(live_server.url).netloc
+        # A request is recorded before it is routed, so stopping the outside world here
+        # keeps the test off the network without hiding what the page asked for.
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if urlsplit(route.request.url).netloc == own_host
+                else route.abort()
+            ),
+        )
 
         open_reference(page, live_server, reference)
         page.select_option(STYLE, "ieee")
