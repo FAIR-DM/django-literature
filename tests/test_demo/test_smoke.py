@@ -16,9 +16,9 @@ from django.urls import reverse
 
 from demo.smoke import (
     BODY_EXCERPT_LIMIT,
+    CITATION_BAR_RE,
     CONFIRM_IMPORT_RE,
     CONTRIBUTOR_LINK_RE,
-    CITATION_BAR_RE,
     CREATE_LINK_RE,
     DELETE_LINK_RE,
     EDIT_LINK_RE,
