@@ -660,7 +660,6 @@ class TestBrowserCopyingACitation:
         self, clipboard, live_server, reference
     ):
         open_reference(clipboard, live_server, reference)
-        clipboard.select_option(STYLE, "ieee")
         expect(clipboard.locator(ENTRY)).to_be_visible()
 
         clipboard.click("[data-literature-copy-entry]")
