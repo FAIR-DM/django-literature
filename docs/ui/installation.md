@@ -5,8 +5,7 @@ reference and each contributor, pages to add, edit, delete and import references
 picker for your own forms. It is built on [django-mvp](https://github.com/django-mvp) and installed
 on top of the core, so [install the core](../developer/installation.md) first.
 
-The web interface needs Python 3.12 or later and Django 5.2 or later. A project on an older Python or
-Django keeps the core and cannot install the extra.
+The core and the web interface share the same floors: Python 3.12 or later and Django 5.2 or later.
 
 ## Steps
 

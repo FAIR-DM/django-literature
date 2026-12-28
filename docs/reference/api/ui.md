@@ -267,29 +267,28 @@ and `label`, under the route name `literature:item-autocomplete`. It is open to 
 catalogue list. Text containing a NUL character answers 400. No text answers the first page of
 the catalogue by title.
 
-`CatalogueListMixin` carries the card configuration that `ItemListView` and
-`ContributorDetailView` share — the model, the card template, the page title and the
-prefetching a row needs. The contributor page composes it without the search box and
-filters, which belong to the catalogue alone.
+`CatalogueListMixin` carries the card configuration the catalogue's cards and the
+contributor, journal and publisher pages share — the model, the card template, the page
+title and the prefetching a row needs. Each page chooses its own filter set.
 
 `ItemTableView` draws the search box and every filter in its toolbar, and leaves out a
 choice filter the catalogue holds nothing for, such as Language when no reference
-records one. Its template, `literature/ui/item_table_page.html`, declares django-mvp-tables'
-toolbar with an Import button in its `actions` slot, which puts Import before the Filters button. `ItemListView` renders django-mvp's list page as it ships,
-with the filters in a drawer opened from the toolbar at every screen width.
+records one. Its template, `literature/ui/item_table_page.html`, fills the toolbar with the filter form
+and, after it, the Import button. `ItemListView`'s template draws the same filter toolbar and
+no Import button.
 
 `ItemImportView` serves the import page, reached from the Import action on the table
 catalogue. It renders the format choice and file control on a `GET`. On a
-valid `POST` it stages the uploaded file and redirects to the preview. Where the reader
-ticked the skip-preview control it instead runs the chosen format immediately and
+valid `POST` it stages the uploaded file and redirects to the preview. Where the editor
+chose Import without a preview it instead runs the chosen format immediately and
 renders the report in that same response, which is the only path that still does.
 
 `ItemImportPreviewView` serves the preview at an address of its own. It holds no result:
 every `GET` reads the staged file back and runs the format over it again with
 `dry_run=True`, so reloading the address reports the same outcomes and writes nothing
-either time. It carries no import form. The rows it hands the table each carry the
-outcome the filter below matches on, and the counts it renders above the table come
-straight off the report, so narrowing the table never changes them. Reaching the address
+either time. It carries no import form. Each row carries its outcome, which the four
+count buttons narrow the list by in the browser; the counts come straight off the report, so
+they describe the whole file and never follow the narrowing. Reaching the address
 with nothing staged sets `nothing_staged` in the context and renders a notice rather than
 raising.
 
@@ -440,12 +439,12 @@ key.
 
 ## `literature.ui.forms`
 
-`ImportForm` is the format choice, file control and skip-preview checkbox the import page renders
+`ImportForm` is the format choice, the file control and `skip_preview`, which the page's Import without a preview button posts,
 — a plain `forms.Form`, not a `ModelForm`, since nothing on it maps to `Item` directly. The format
 resolves the file into entries and the entries into items, never this form. Its format choices are
 read from `available_formats()` when the form is instantiated, not when the class is defined, so a
-format configured after import time still appears. The skip-preview checkbox is unticked by
-default, so a plain submission previews rather than imports.
+format configured after import time still appears. `skip_preview` is off by default, so a plain
+submission previews rather than imports.
 
 `ConfirmImportForm` names nothing the staged file can be found by. The file and the format it
 was staged as are read from the session, never posted back. Its one hidden field names which
@@ -514,6 +513,33 @@ and the ordering it sorts by.
 
 ```{eval-rst}
 .. automodule:: literature.ui.tables
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.mounted`
+
+`LiteratureApp` is the catalogue as a django-mvp mounted app. A project mounts it with
+django-mvp's `mount()` and adds `literature.menu_item()` to its own menu; the catalogue's pages
+then carry the catalogue's sidebar menu, `LiteratureMenu`.
+
+```{eval-rst}
+.. automodule:: literature.ui.mounted
+   :members:
+   :undoc-members: False
+   :show-inheritance:
+```
+
+## `literature.ui.kinds`
+
+How each reference type is drawn. `FAMILIES` groups the CSL types into seven families, each with a
+label, a colour and an icon, and `TYPE_FAMILY` maps every type to its family. `family`, `variant`
+and `icon` look a type up; `variant` and `icon` are the `type_variant` and `type_icon` template
+filters.
+
+```{eval-rst}
+.. automodule:: literature.ui.kinds
    :members:
    :undoc-members: False
    :show-inheritance:
