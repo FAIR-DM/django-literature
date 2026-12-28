@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+<!-- scriv-insert-here -->
+
+## [v0.6.1] - 2026-12-28
+
+### Changed
+
+- Pull request checks skip draft pull requests, and skip the test suite when only documentation or a release changed. Changes are recorded as files in `changelog.d/` instead of lines in `CHANGELOG.md`; run `uvx scriv create` to add one.
+
+- The `ui` extra accepts django-mvp 0.53.
+
+- Tested with django-partial-dates 0.1.2 and django-mvp-tables 0.4.1.
+
 ## [v0.6.0] - 2026-12-21
 
 ### Fixed
