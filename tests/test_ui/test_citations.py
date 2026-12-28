@@ -809,8 +809,14 @@ class TestBrowserNothingLeavesTheSite:
         )
 
         open_reference(page, live_server, reference)
-        page.select_option(STYLE, "ieee")
-        expect(page.locator(ENTRY)).to_be_visible()
+        citation_url = reverse("literature:item-citation", args=[reference.pk])
+        with page.expect_response(
+            lambda response: (
+                citation_url in response.url and "style=ieee" in response.url
+            )
+        ):
+            page.select_option(STYLE, "ieee")
+        expect(page.locator(ENTRY)).to_be_visible(timeout=15_000)
         page.click("[data-literature-copy-entry]")
         page.click("[data-literature-copy-in-text]")
         for kind in ("bibtex", "ris", "csl-json"):
