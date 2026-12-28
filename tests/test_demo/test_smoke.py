@@ -16,11 +16,14 @@ from django.urls import reverse
 
 from demo.smoke import (
     BODY_EXCERPT_LIMIT,
+    CITATION_BAR_RE,
     CONFIRM_IMPORT_RE,
     CONTRIBUTOR_LINK_RE,
     CREATE_LINK_RE,
     DELETE_LINK_RE,
     EDIT_LINK_RE,
+    EXPORT_KINDS,
+    EXPORT_LINK_RE,
     IMPORT_LINK_RE,
     ITEM_LINK_RE,
     RESTART_IMPORT_RE,
@@ -120,6 +123,42 @@ class TestContributorLinkPattern:
             "literature:contributor-detail", kwargs={"pk": item_name.name.pk}
         )
         assert match.group("text") == name_text(item_name.name)
+
+
+class TestReferencePagePatterns:
+    @pytest.fixture
+    def body(self, client, db):
+        item = ItemFactory()
+
+        response = client.get(reverse("literature:item-detail", kwargs={"pk": item.pk}))
+        return item, response.content.decode()
+
+    def test_the_citation_bar_pattern_matches_the_bar_the_reference_page_renders(
+        self, body
+    ):
+        _item, content = body
+
+        assert CITATION_BAR_RE.search(content) is not None
+
+    def test_the_citation_bar_pattern_does_not_match_a_page_without_the_bar(self):
+        assert CITATION_BAR_RE.search('<div class="footer"></div>') is None
+
+    def test_the_export_pattern_finds_one_link_for_each_download_the_page_renders(
+        self, body
+    ):
+        item, content = body
+
+        found = {
+            match.group("kind"): match.group("path")
+            for match in EXPORT_LINK_RE.finditer(content)
+        }
+
+        assert found == {
+            kind: reverse(
+                "literature:item-export", kwargs={"pk": item.pk, "kind": kind}
+            )
+            for kind in EXPORT_KINDS
+        }
 
 
 class TestPatternPrefix:

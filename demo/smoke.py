@@ -32,6 +32,14 @@ CONTRIBUTOR_LINK_RE = re.compile(
     r'href="(?P<path>/catalogue/contributors/\d+/)"[^>]*>(?P<text>[^<]+)<'
 )
 
+# A reference page's citation bar, and its Export list: one download link for each
+# format (FS-018 US-1).
+CITATION_BAR_RE = re.compile(r"<[^>]+\bdata-literature-preview-bar\b")
+EXPORT_LINK_RE = re.compile(
+    r'<a\b[^>]*\bhref="(?P<path>/catalogue/\d+/export/(?P<kind>[a-z-]+)/)"'
+)
+EXPORT_KINDS = ("csl-json", "bibtex", "ris")
+
 # The toolbar controls: a single choice travels in a hidden input joined to the filter
 # form by `form="filterForm"`, so these look for the named control, not ``form_fields``.
 SEARCH_INPUT_RE = re.compile(r'<input[^>]+type="search"[^>]+name="q"')
@@ -317,6 +325,7 @@ class DemoWalk:
 
         self.walk_narrowed_catalogue(list_url, list_body)
         self.walk_to_contributor(item_links)
+        self.walk_reference_page(item_links)
 
         # A visitor who is not signed in is offered no way to write.
         if CREATE_LINK_RE.search(list_body) or IMPORT_LINK_RE.search(list_body):
@@ -448,6 +457,36 @@ class DemoWalk:
                 "the narrowed result's second page repeats a reference from its first page",
                 second_page_body,
             )
+
+    def walk_reference_page(self, item_links):
+        """Check the first reference page carries the citation bar and every export link.
+
+        Specified in FS-018 US-1.
+
+        Args:
+            item_links: ``(path, title)`` pairs from the catalogue list.
+        """
+        item_url = f"{self.base_url}{item_links[0][0]}"
+        item_body = self.get(item_url)
+        if CITATION_BAR_RE.search(item_body) is None:
+            self.fail(
+                item_url, 200, "reference page carries no citation bar", item_body
+            )
+
+        exports = {
+            match.group("kind"): match.group("path")
+            for match in EXPORT_LINK_RE.finditer(item_body)
+        }
+        missing = [kind for kind in EXPORT_KINDS if kind not in exports]
+        if missing:
+            self.fail(
+                item_url,
+                200,
+                f"reference page has no export link for {', '.join(missing)}",
+                item_body,
+            )
+        for kind in EXPORT_KINDS:
+            self.get(f"{self.base_url}{exports[kind]}")
 
     def walk_to_contributor(self, item_links):
         """Follow the list's reference links in order until one has a contributor.
