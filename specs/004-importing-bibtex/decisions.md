@@ -806,7 +806,7 @@ Checked against the code at the source commit. Each item names the material abov
 ### Recovering values
 
 - **The DOI and ISBN normalizers live in `literature/importers/normalizers.py`** (D15's and D16's `_normalize_isbn` in `bibtex.py`; D26's "Normalization now repeats until the value stops changing"). They were moved into `IdentifierNormalizer` so the RIS format could share them (3e83c83); `_IDENTIFIER_NORMALIZERS` in `bibtex.py` maps `doi` to `IdentifierNormalizer.normalize_doi` and `isbn` to `IdentifierNormalizer.normalize_isbn`. `normalize_doi` strips a resolver prefix and a `doi:` label in up to four passes, which covers every combination of the two wrappers.
-- **An identifier value that cannot be recovered fails its entry when it is longer than 500 characters** (FR-019, "MUST NOT cause its entry to fail"; D13's narrow preservation, "written under its own source field name in `custom`"; D20's "it still becomes an `ItemIdentifier` row"). `BibTeXFormat.to_csl_json` writes such a value flat on `custom` under its field name (`custom["doi"]`), and `from_csl_json` turns every flat string on `custom` into an `ItemIdentifier` row whose `value` holds at most 500 characters, so a longer value fails `full_clean` and the whole entry with it. A shorter one is stored as an identifier row of the lower-case type `doi`, `isbn`, `issn` or `url`, as D13 intended. Put forward as a defect in an issue.
+- **An identifier value that cannot be recovered is kept under `custom["bibtex"]`** (FR-019, "MUST NOT cause its entry to fail"). `BibTeXFormat.to_csl_json` puts it with the entry's other kept fields, keyed by its field name, so no identifier row is made for it and its length cannot fail the entry. This matches the RIS format.
 
 ### Dependencies and names
 

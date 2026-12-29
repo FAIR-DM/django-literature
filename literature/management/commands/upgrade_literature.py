@@ -239,7 +239,7 @@ class Command(BaseCommand):
         for pk, citation_key, item_type, item in cursor.fetchall():
             data = json.loads(item) if isinstance(item, str) else dict(item)
             data["citation-key"] = citation_key
-            data.setdefault("type", item_type)
+            data["type"] = item_type
             if pk in tags:
                 data["keyword"] = self.merge_keywords(data.get("keyword"), tags[pk])
             references.append((pk, data))

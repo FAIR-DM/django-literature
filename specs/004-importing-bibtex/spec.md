@@ -144,7 +144,7 @@ A BibLaTeX `date` decides `issued` on its own: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`
 
 ### Identifiers
 
-`IDENTIFIER_FIELD_TABLE` maps `doi`, `isbn`, `issn` and `url` to `DOI`, `ISBN`, `ISSN` and `URL`. Each value is decoded and then normalised (`_clean_identifier`): a DOI through `IdentifierNormalizer.normalize_doi`, which strips a resolver prefix and a `doi:` label in any order, an ISBN through `IdentifierNormalizer.normalize_isbn`, which strips its label. The result is checked with `validate_identifier`, the same check every other write path uses. A value that passes is stored as that identifier. One that does not is written under its own field name on `custom` (`custom["doi"]`), which the conversion stores as an identifier row of that lower-case type. Such a row holds at most 500 characters, so a longer value that cannot be recovered fails its entry.
+`IDENTIFIER_FIELD_TABLE` maps `doi`, `isbn`, `issn` and `url` to `DOI`, `ISBN`, `ISSN` and `URL`. Each value is decoded and then normalised (`_clean_identifier`): a DOI through `IdentifierNormalizer.normalize_doi`, which strips a resolver prefix and a `doi:` label in any order, an ISBN through `IdentifierNormalizer.normalize_isbn`, which strips its label. The result is checked with `validate_identifier`, the same check every other write path uses. A value that passes is stored as that identifier. One that does not is kept with the entry's other kept fields under `custom["bibtex"]`, keyed by its field name (`custom["bibtex"]["doi"]`), and no identifier row is made for it, whatever its length.
 
 ### What is kept
 

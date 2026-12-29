@@ -84,6 +84,24 @@ class TestUpgradeLiterature:
 
         assert Item.objects.get(pk=old.pk).citation_key == "row-key"
 
+    def test_keeps_the_rows_type_over_the_jsons(self, legacy_item):
+        old = legacy_item("row-type", **{**PAPER, "type": "book"})
+        legacy_item_model = old.__class__
+        legacy_item_model.objects.filter(pk=old.pk).update(type="report")
+
+        call_command("upgrade_literature")
+
+        assert Item.objects.get(pk=old.pk).type == "report"
+
+    def test_uses_the_rows_type_when_the_json_has_none(self, legacy_item):
+        paper = {k: v for k, v in PAPER.items() if k != "type"}
+        old = legacy_item("no-json-type", **paper)
+        old.__class__.objects.filter(pk=old.pk).update(type="report")
+
+        call_command("upgrade_literature")
+
+        assert Item.objects.get(pk=old.pk).type == "report"
+
     def test_carries_tags_into_keywords(self, legacy_item, legacy_tag):
         old = legacy_item(**PAPER, keyword="heat flow, geothermics")
         old.keyword.add(legacy_tag("geothermics"), legacy_tag("crust"))

@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.db import router, transaction
 from django.utils.translation import gettext as _
 from partial_dates import PartialDate
 
@@ -422,6 +423,15 @@ def from_csl_json(data: dict, *, pk: int | None = None) -> Any:
     for csl_key, value in data.items():
         if csl_key in non_scalar:
             continue
+        if csl_key == "custom" and isinstance(value, dict):
+            # A string under an unknown key becomes an identifier below, so it is
+            # not stored a second time here.
+            item_fields[csl_key] = {
+                key: kept
+                for key, kept in value.items()
+                if key in _KNOWN_IDENTIFIER_TYPES or not isinstance(kept, str)
+            }
+            continue
         if csl_key in ("categories", "custom"):
             item_fields[csl_key] = value
             continue
@@ -440,46 +450,47 @@ def from_csl_json(data: dict, *, pk: int | None = None) -> Any:
     if "event" in data and "event_title" not in item_fields:
         item_fields["event_title"] = data["event"]
 
-    item = Item(pk=pk, **item_fields)
-    item.full_clean()
-    item.save()
+    with transaction.atomic(using=router.db_for_write(Item)):
+        item = Item(pk=pk, **item_fields)
+        item.full_clean()
+        item.save()
 
-    for role_key in _NAME_VARIABLE_KEYS:
-        names_data = data.get(role_key, [])
-        order = 0
-        for name_data in names_data:
-            if _import_name_variable(name_data, item, role_key, order):
-                order += 1
+        for role_key in _NAME_VARIABLE_KEYS:
+            names_data = data.get(role_key, [])
+            order = 0
+            for name_data in names_data:
+                if _import_name_variable(name_data, item, role_key, order):
+                    order += 1
 
-    for date_key in _DATE_VARIABLE_KEYS:
-        date_data = data.get(date_key)
-        if date_data is not None:
-            _import_date_variable(date_data, item, date_key)
+        for date_key in _DATE_VARIABLE_KEYS:
+            date_data = data.get(date_key)
+            if date_data is not None:
+                _import_date_variable(date_data, item, date_key)
 
-    for id_type in _KNOWN_IDENTIFIER_TYPES:
-        value = data.get(id_type)
-        if value:
-            text = str(value)
-            if id_type == IdentifierType.DOI:
-                text = normalize_doi(text)
-            elif id_type == IdentifierType.ISSN:
-                text = normalize_issn(text)
-            ident = ItemIdentifier(item=item, type=id_type, value=text)
-            ident.full_clean()
-            ident.save()
-
-    custom_data = data.get("custom") or {}
-    if isinstance(custom_data, dict):
-        for key, value in custom_data.items():
-            if key not in _KNOWN_IDENTIFIER_TYPES and isinstance(value, str):
-                logger.warning(
-                    "Unknown identifier type '%s' for item '%s'", key, citation_key
-                )
-                ident = ItemIdentifier(item=item, type=key, value=value)
+        for id_type in _KNOWN_IDENTIFIER_TYPES:
+            value = data.get(id_type)
+            if value:
+                text = str(value)
+                if id_type == IdentifierType.DOI:
+                    text = normalize_doi(text)
+                elif id_type == IdentifierType.ISSN:
+                    text = normalize_issn(text)
+                ident = ItemIdentifier(item=item, type=id_type, value=text)
                 ident.full_clean()
                 ident.save()
 
-    return item
+        custom_data = data.get("custom") or {}
+        if isinstance(custom_data, dict):
+            for key, value in custom_data.items():
+                if key not in _KNOWN_IDENTIFIER_TYPES and isinstance(value, str):
+                    logger.warning(
+                        "Unknown identifier type '%s' for item '%s'", key, citation_key
+                    )
+                    ident = ItemIdentifier(item=item, type=key, value=value)
+                    ident.full_clean()
+                    ident.save()
+
+        return item
 
 
 def from_csl_json_list(data: list[dict]) -> list[Any]:
