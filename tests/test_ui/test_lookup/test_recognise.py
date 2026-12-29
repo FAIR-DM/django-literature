@@ -169,9 +169,9 @@ class TestSplitPaste:
                 assert len(items) == lines
             return min(runs)
 
-        # Doubling the input doubles the work when each line is handled once;
-        # a quadratic loop would take four times as long.
-        assert fastest(20_000) < 3 * fastest(10_000)
+        # Four times the input takes about four times as long when each line is
+        # handled once; a quadratic loop would take sixteen times as long.
+        assert fastest(20_000) < 8 * fastest(5_000)
 
     def test_a_repeated_unrecognised_line_is_kept_once(self):
         assert len(split_paste("nonsense\nnonsense")) == 1
