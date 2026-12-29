@@ -7,6 +7,7 @@ from literature.duplicates import (
     MIN_TITLE_LENGTH,
     find_duplicates,
     find_matches,
+    held_by_title,
     isbn_key,
     pubmed_key,
 )
@@ -106,6 +107,31 @@ class TestKeys:
 
     def test_a_pubmed_id_is_read_trimmed(self):
         assert pubmed_key({"PMID": " 12345 "}) == "12345"
+
+
+@pytest.mark.django_db
+class TestTitlesWithCapitalsOutsideAscii:
+    def test_a_stored_title_with_such_a_capital_is_found_written_either_way(self):
+        stored = ItemFactory(title="Über die Wärmeleitung der Erdkruste")
+
+        assert find_duplicates([{"title": "Über die Wärmeleitung der Erdkruste"}]) == {
+            0: stored
+        }
+        assert find_duplicates([{"title": "über die wärmeleitung der erdkruste"}]) == {
+            0: stored
+        }
+
+    def test_no_titles_to_look_for_finds_nothing(self):
+        ItemFactory(title="Über die Wärmeleitung der Erdkruste")
+
+        assert held_by_title(set()) == {}
+
+    def test_a_stored_title_in_lower_case_is_found_written_with_the_capital(self):
+        stored = ItemFactory(title="études géologiques du massif")
+
+        assert find_matches([{"title": "ÉTUDES géologiques du massif"}]) == {
+            0: [stored]
+        }
 
 
 @pytest.mark.django_db

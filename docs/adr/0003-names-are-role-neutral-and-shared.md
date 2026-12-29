@@ -15,7 +15,8 @@ duplicating a name per item, or by separating the person/organization from its r
 particles, `suffix`, `literal`, plus CSL flags), no role and no position, and may represent a
 person *or* an organization (via `literal`). The `ItemName` through-model carries the **role**
 (`NameRole`, 26 values) and the **ordered position** (`django-ordered-model`, ordered within each
-`(item, role)`), unique on `(item, role, name)`.
+`(item, role)`), unique on `(item, role, name)`. Ordering mechanism superseded by ADR 0005:
+`order` is assigned in `ItemName.save()`.
 
 ## Consequences
 

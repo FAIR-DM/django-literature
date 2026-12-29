@@ -4,7 +4,9 @@
   <div class="pt-4 md:pt-8 max-w-4xl mx-auto w-full flex flex-col gap-6" x-data="{ show: 'all', skips: {{ flagged_positions|safe }}, base: {{ report.created }} }" data-import-preview-page>
     <header class="flex flex-col gap-2">
       <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">{% translate "Review import" %}</h1>
-      <p class="text-base-content/70 text-lg">{% translate "This is what the file holds. Nothing has been saved yet." %}</p>
+      {% if not nothing_staged %}
+        <p class="text-base-content/70 text-lg">{% translate "This is what the file holds. Nothing has been saved yet." %}</p>
+      {% endif %}
     </header>
     {% if nothing_staged %}
       <c-alert variant="warning" soft icon="warning">
@@ -30,9 +32,10 @@
         <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'" data-show-all>{% translate "Show all" %}</button>
       </div>
       {% if report.flagged %}
-        {% blocktranslate with n=report.flagged asvar duplicates_title %}{{ n }} of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
-        {% blocktranslate with n=report.flagged asvar duplicates_live %}__SKIPPED__ of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
-        <c-alert variant="warning" soft icon="warning" role="status" title="{{ duplicates_title }}" x-effect='$el.querySelector(".font-semibold").textContent = $el.dataset.live.replace("__SKIPPED__", skips.length)' data-live="{{ duplicates_live }}" data-import-duplicates>
+        {% blocktranslate with skipped=report.flagged total=report.flagged count counter=report.flagged asvar duplicates_title %}{{ skipped }} of {{ total }} possible duplicate will be skipped{% plural %}{{ skipped }} of {{ total }} possible duplicates will be skipped{% endblocktranslate %}
+        {% blocktranslate with skipped="{skipped}" total=report.flagged count counter=1 asvar duplicates_one %}{{ skipped }} of {{ total }} possible duplicate will be skipped{% plural %}{{ skipped }} of {{ total }} possible duplicates will be skipped{% endblocktranslate %}
+        {% blocktranslate with skipped="{skipped}" total=report.flagged count counter=2 asvar duplicates_other %}{{ skipped }} of {{ total }} possible duplicate will be skipped{% plural %}{{ skipped }} of {{ total }} possible duplicates will be skipped{% endblocktranslate %}
+        <c-alert variant="warning" soft icon="warning" role="status" title="{{ duplicates_title }}" x-effect='$el.querySelector(".font-semibold").textContent = (skips.length === 1 ? $el.dataset.one : $el.dataset.other).replace("{skipped}", skips.length)' data-one="{{ duplicates_one }}" data-other="{{ duplicates_other }}" data-import-duplicates>
           <p class="mt-2">{% translate "Each is ticked to be skipped. Untick any that aren't the same reference, and it will be added." %}</p>
           <div class="flex flex-wrap gap-2 -ms-2 mt-2">
             <c-button size="xs" ghost type="button" class="leading-5" x-on:click="show = 'flagged'" x-show="show !== 'flagged'" text="{% translate 'Review them' %}" data-review-duplicates />
@@ -50,8 +53,10 @@
           {% if report.created %}
             <form id="confirm-form" method="post" action="{% url 'literature:item-import-confirm' %}" class="ms-auto">{% csrf_token %}
               {{ confirm_form.preview }}
+              {% blocktranslate with n="{n}" count counter=1 asvar add_one %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}
+              {% blocktranslate with n="{n}" count counter=2 asvar add_other %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}
               <c-button type="submit" size="sm" variant="primary" icon="check" x-bind:disabled="base - skips.length < 1" data-import-confirm>
-                <span x-text='"{% translate "Add" %} " + (base - skips.length) + " " + (base - skips.length === 1 ? "{% translate "reference" %}" : "{% translate "references" %}")'>{% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</span>
+                <span x-text='(base - skips.length === 1 ? $el.dataset.one : $el.dataset.other).replace("{n}", base - skips.length)' data-one="{{ add_one }}" data-other="{{ add_other }}">{% blocktranslate count n=report.created %}Add {{ n }} reference{% plural %}Add {{ n }} references{% endblocktranslate %}</span>
               </c-button>
             </form>
           {% else %}

@@ -1,6 +1,8 @@
 # ADR-0030 — The import page accepts an unbounded upload from anyone who can reach it
 
-- **Status:** Accepted
+- **Status:** Accepted. The permission part ("nothing in the front end checks permissions") is
+  superseded by [ADR 0036](0036-writing-asks-for-a-model-permission.md): the upload is accepted only
+  from users holding `literature.add_item`.
 - **Context date:** FS-014 (US-1, and its Behaviour, *Limits*), FS-006 (decisions.md, 011's D12),
   issue #50
 

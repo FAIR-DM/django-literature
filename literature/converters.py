@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # Django field name → CSL JSON key, for fields that don't follow the default
 # snake_case → hyphen-case pattern.
 _DJANGO_TO_CSL: dict[str, str] = {
-    "citation_key": "citation-key",  # exported as both "citation-key" and "id"
+    "citation_key": "citation-key",  # exported as "id"
     "title_short": "title-short",
     "original_title": "original-title",
     "container_title": "container-title",

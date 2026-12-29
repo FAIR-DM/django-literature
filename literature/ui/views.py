@@ -192,16 +192,6 @@ class ItemListView(CatalogueListMixin, MVPListView):
     empty_state_heading = _("Nothing in the catalogue yet")
     empty_state_message = _("References imported or created will appear here.")
 
-    directory: list[str] = ["create", "import"]
-    show_import_action = HasPermission(ADD_PERMISSION)
-
-    def get_url_kwargs(self, action):
-        """Resolve "import" as collection-level, like the "list"/"create" default."""
-        # A list view's empty self.kwargs would otherwise leave directory.import_url unresolved.
-        if action == "import":
-            return {}
-        return super().get_url_kwargs(action)
-
 
 class ItemTableView(MVPTableView):
     """The catalogue as a table (FS-008 US-1, #87).

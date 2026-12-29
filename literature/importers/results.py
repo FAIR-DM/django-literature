@@ -71,7 +71,7 @@ class ImportResult:
         entries: One result per entry the format found, in the order they occur
             in the source file, each appearing exactly once.
         dry_run: Whether this run was a rehearsal that wrote nothing.
-        format_name: The registered name used, when the import was run by name.
+        format_name: The name of the format that ran the import.
     """
 
     entries: list[EntryResult] = field(default_factory=list)

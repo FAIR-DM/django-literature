@@ -5,8 +5,8 @@ from django.utils.translation import gettext_lazy as _
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
 
 #: Field membership, one field in exactly one group. CSL publishes no type-to-field
-#: mapping, so this one follows D-1 of the plan kept at
-#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/008-add-edit-remove-references/plan.md
+#: mapping, so this one is authored here at group level rather than field level
+#: (docs/adr/0020-the-item-type-field-mapping-is-ours.md).
 #: It governs presentation, never what can be stored.
 GROUPS: dict[str, tuple[str, ...]] = {
     "core": ("type", "citation_key", "title", "abstract"),
@@ -81,8 +81,20 @@ GROUP_LABELS = {
 }
 
 #: Groups each type shows beyond ``core`` and ``general``; the code beside each entry is
-#: the criterion that decided it (D-1 of the same plan,
-#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/008-add-edit-remove-references/plan.md).
+#: the criterion that decided it, applied in this order:
+#:
+#: - C1: the type's definition in CSL's Appendix III names the group.
+#: - C2: a variable's definition in Appendix IV is written in terms of the type, so the
+#:   group holding that variable is used.
+#: - C2a: a type that sits inside a container takes ``container``, not ``numbering``
+#:   alone, since a page range without the thing it is in is not a usable form.
+#: - C3: ``archive``, for the types whose subject is a held object.
+#: - C4: ``numbering``, where the type is or sits inside a numbered sequence. C4a is a
+#:   periodical article with its own volume, issue and page; C4b one embedded in a
+#:   paginated host; C4c one identified by an official or report number.
+#: - C5: ``original``, where republication or translation is ordinary for the type.
+#: - C6: otherwise the group is not used. Absence is the default, so the form stays
+#:   short.
 #: ``titles`` is assigned to no type, so it is reached only through "Show every field".
 TYPE_GROUPS: dict[str, frozenset[str]] = {
     ItemType.ARTICLE: frozenset({"numbering"}),  # C4a
@@ -139,9 +151,20 @@ TYPE_GROUPS: dict[str, frozenset[str]] = {
 }
 
 #: Date slots that lead for each type beyond ``issued``, which is always on; the code
-#: beside each entry is the criterion that decided it. Both are defined in D-5 of
-#: https://github.com/FAIR-DM/django-literature/blob/dbaf274a0616476cdec0c474f12edbb17ed4b45c/specs/012-reference-contributors-dates/plan.md,
-#: which also says why this is not in ``GROUPS``.
+#: beside each entry is the criterion that decided it, taken from Appendix III (the
+#: types) and Appendix IV (the date variables) alone. This is a mapping of its own
+#: because ``GROUPS`` is flattened into the form's fields, which only model columns
+#: can be.
+#:
+#: - DC1: ``accessed``, where Appendix III's definition of the type uses the word
+#:   "online".
+#: - DC2: ``available-date``, where Appendix IV's definition of ``available-date`` names
+#:   the type by example.
+#: - DC3: ``event-date``, where the type carries ``event`` in ``TYPE_GROUPS``.
+#: - DC4: ``original-date``, where the type carries ``original`` in ``TYPE_GROUPS``.
+#: - DC5: ``submitted``, where Appendix IV's definition of ``submitted`` names the type
+#:   by example.
+#: - DC6: otherwise ``issued`` alone.
 TYPE_DATE_SLOTS: dict[str, frozenset[str]] = {
     ItemType.ARTICLE: frozenset(),  # DC6
     ItemType.ARTICLE_JOURNAL: frozenset({DateType.AVAILABLE_DATE}),  # DC2

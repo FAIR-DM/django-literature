@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from django.db.models import Value
-from django.db.models.functions import Lower, Replace, Trim, Upper
+from django.db.models.functions import Length, Lower, Replace, Trim, Upper
 
 from literature.choices import IdentifierType
 from literature.importers.normalizers import IdentifierNormalizer
@@ -40,7 +40,7 @@ def doi_key(entry: Mapping[str, Any]) -> str:
 
 
 def title_key(entry: Mapping[str, Any]) -> str:
-    """Return the entry's title trimmed and lower-cased.
+    """Return the entry's title trimmed and case-folded.
 
     Args:
         entry: The entry as CSL JSON.
@@ -48,7 +48,7 @@ def title_key(entry: Mapping[str, Any]) -> str:
     Returns:
         The title, or an empty string when it is too short to match on.
     """
-    title = str(entry.get("title") or "").strip().lower()
+    title = str(entry.get("title") or "").strip().casefold()
     return title if len(title) >= MIN_TITLE_LENGTH else ""
 
 
@@ -104,21 +104,30 @@ def held_by_identifier(type_: str, annotation, keys: set[str]) -> dict[str, list
 def held_by_title(keys: set[str]) -> dict[str, list[Item]]:
     """Return the stored references with one of the titles.
 
+    A stored title is trimmed and case-folded here, the way an entry's title is, so a
+    capital outside ASCII matches on every database: SQLite's ``LOWER()`` changes
+    only the 26 ASCII letters. The database only narrows the candidates by length,
+    since case-folding never makes a title shorter.
+
     Args:
-        keys: The titles, trimmed and lower-cased.
+        keys: The titles, trimmed and case-folded.
 
     Returns:
         The stored references by title, earliest stored first.
     """
-    stored = (
-        Item.objects.annotate(key=Lower(Trim("title")))
-        .filter(key__in=keys)
+    candidates = (
+        Item.objects.annotate(length=Length(Trim("title")))
+        .filter(length__lte=max(map(len, keys), default=0))
         .order_by("pk")
+        .values_list("pk", "title")
     )
-    held: dict[str, list[Item]] = {}
-    for item in stored:
-        held.setdefault(item.key, []).append(item)
-    return held
+    pks: dict[str, list[int]] = {}
+    for pk, title in candidates:
+        key = title.strip().casefold()
+        if key in keys:
+            pks.setdefault(key, []).append(pk)
+    items = Item.objects.in_bulk({pk for held in pks.values() for pk in held})
+    return {key: [items[pk] for pk in held] for key, held in pks.items()}
 
 
 def find_matches(
@@ -131,7 +140,7 @@ def find_matches(
     ``doi:`` label), ignoring case. An ISBN is compared without hyphens and spaces, on
     both sides. A PubMed id is compared as it is. A title is compared whole, ignoring
     case and the space around it, and never when shorter than ``MIN_TITLE_LENGTH``.
-    One query per kind answers any number of entries.
+    A fixed number of queries per kind answers any number of entries.
 
     Args:
         entries: Each entry as CSL JSON, in order; ``None`` for one that could not be
@@ -188,7 +197,8 @@ def find_duplicates(
 
     Compares as :func:`find_matches` does, on DOI and title only. When both match
     different references the DOI wins; among several references matching the same
-    way, the earliest stored is named. Two queries answer any number of entries.
+    way, the earliest stored is named. A fixed number of queries answers any number of
+    entries.
 
     Args:
         entries: Each entry as CSL JSON, in file order; ``None`` for one a format could

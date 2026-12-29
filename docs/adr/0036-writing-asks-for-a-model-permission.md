@@ -38,4 +38,4 @@ needs one.
 
 - The import page's upload (ADR 0030) is now accepted only from users holding
   `literature.add_item`. It is still unbounded by the package itself.
-- The demo creates an editor account when it is seeded, and signs in through its admin.
+- The demo creates an editor account when it is seeded, and signs in through django-mvp's development sign-in page.
