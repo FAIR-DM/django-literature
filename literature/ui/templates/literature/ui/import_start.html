@@ -61,7 +61,7 @@
             </label>
           {% endfor %}
         </div>
-        <p class="text-xs text-base-content/60" x-show="file && format" x-cloak>{% translate "Chosen from the file's name. Change it if that's wrong." %}</p>
+        <p class="text-xs text-base-content/60" x-show="file && format" x-cloak data-format-hint>{% translate "Chosen from the file's name. Change it if that's wrong." %}</p>
         {% if form.format.errors %}<p id="id_format_error" class="text-error text-sm">{{ form.format.errors|join:" " }}</p>{% endif %}
       </fieldset>
 

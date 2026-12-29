@@ -83,6 +83,17 @@ class TestImportRouteReverses:
         assert resolve("/catalogue/import/").func.view_class is views.ItemImportView
 
 
+class TestImportConfirmRouteReverses:
+    def test_item_import_confirm_reverses(self):
+        assert reverse("literature:item-import-confirm") == "/catalogue/import/confirm/"
+
+    def test_item_import_confirm_resolves_to_the_confirm_view(self):
+        assert (
+            resolve("/catalogue/import/confirm/").func.view_class
+            is views.ItemImportConfirmView
+        )
+
+
 class TestImportPreviewAndRestartRoutesReverse:
     def test_item_import_preview_reverses(self):
         assert reverse("literature:item-import-preview") == "/catalogue/import/preview/"
