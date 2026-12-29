@@ -48,7 +48,7 @@ from django.core.exceptions import ValidationError
 try:
     item = from_csl_json({"type": "article-journal"})  # no id or citation-key
 except ValidationError as exc:
-    print(exc.message_dict)
+    print(exc.messages)
 ```
 
 To import a list, pass it to `from_csl_json_list()`. It skips a record it cannot store, logs a

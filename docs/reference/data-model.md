@@ -35,7 +35,7 @@ Date variables are stored in `ItemDate`. Identifiers are stored in `ItemIdentifi
 
 | Django field | CSL JSON field | Notes |
 |---|---|---|
-| `citation_key` | `citation-key` | Required; application-level unique (not DB UNIQUE); used as CSL `id` on export |
+| `citation_key` | `citation-key` | Required; not unique; used as CSL `id` on export |
 | `type` | `type` | Required; one of the 45 known {class}`~literature.choices.ItemType` values |
 | `title` | `title` | |
 | `container_title` | `container-title` | Journal, book series, etc. |
@@ -125,6 +125,7 @@ at most one date per slot (enforced by `UNIQUE(item, date_type)`).
 | `season` | `season` | Seasonal qualifier (e.g. `"Spring"`) |
 | `circa` | `circa` | Approximate date flag |
 | `literal` | `literal` | Free-text date fallback |
+| `raw` | `raw` | A date string the source gave unparsed |
 | `raw_date_parts` | `date-parts` | JSONField fallback when structured parsing is not possible |
 
 ### Date precision
@@ -175,7 +176,8 @@ whose check digit does not satisfy the standard's modulo-11 checksum raises
 `invalid_issn_checksum`, and a value that does not match `\d{4}-\d{3}[\dX]` at all raises
 `invalid_issn`.
 
-Unknown identifier types are accepted without format validation (a warning is logged).
+Unknown identifier types are accepted without format validation. The CSL JSON import logs a
+warning when it reads one from `custom`; the model logs nothing.
 
 `bulk_create()` does not call `save()`, so it bypasses these checks. That is
 Django's behaviour for every model. Call `full_clean()` yourself when you build

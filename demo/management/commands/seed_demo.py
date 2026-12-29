@@ -20,8 +20,8 @@ DEFAULT_SEED_PATH = (
 )
 
 
-#: The demo's one account: holds every write permission, and ``is_staff`` lets it sign in
-#: through the admin's login page, the demo's only one.
+#: The demo's editor account: holds every write permission and signs in at the demo's
+#: sign-in page. The other accounts hold none.
 EDITOR_USERNAME = "editor.user"
 EDITOR_PASSWORD = "password"  # noqa: S105 — a published demo login, not a secret
 EDITOR_PERMISSIONS = ("add_item", "change_item", "delete_item")
@@ -80,12 +80,13 @@ def key_of(entry):
 class Command(BaseCommand):
     """Delete every ``Item`` and ``Name``, reload the demo catalogue, and seed the editor.
 
-    Destructive: anything entered through the admin is lost.
+    Destructive: anything entered through the demo's pages or its admin is lost.
     """
 
     help = (
         "Delete every Item and every Name, then reload the demo catalogue from "
-        "demo/seed/catalogue.json. Destructive: anything entered through the admin is lost."
+        "demo/seed/catalogue.json. Destructive: anything entered through the demo's "
+        "pages or its admin is lost."
     )
 
     def handle(self, *args, **options):

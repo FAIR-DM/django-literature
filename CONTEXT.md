@@ -113,7 +113,7 @@ and "importer" conflates the file syntax with the act of importing.
 The set of formats one installation can read, declared under the namespaced `LITERATURE` setting
 (`LITERATURE = {"BIB_FORMATS": ["path.to.Format", ...]}`) and enumerable through
 `literature.importers.available_formats()` without knowing what is in it. Defaults to the formats
-this package ships — currently none, so an empty set with no configuration required (Article X).
+this package ships, BibTeX and RIS, so the built-in behaviour needs no configuration (Article X).
 Not a registry: nothing is registered by a decorator or mutated at runtime, and the mapping is
 resolved from settings on first read.
 
@@ -150,7 +150,8 @@ Not *status*, which suggests something that changes over time. An outcome is set
 The report from one import. An **import result** holds one **entry result** per entry the format
 found, in source order, says whether the run was a dry run, and carries the format's own name. An
 entry result carries its outcome, its index in the file, the source's own handle for it where the
-syntax has one, the `Item` it produced, and — when and only when it failed — the reason.
+syntax has one, the `Item` it produced, a reason when it failed, and, when it was skipped, a reason where the
+format gave one.
 
 The result is the **only** reporting channel. Logging may carry the same failures for operator
 visibility, but a failure that appears solely in a log is a defect: a caller must never have to
@@ -233,10 +234,10 @@ way `entry` and `Item` are two names for the two sides of a record.
 ### UI app
 
 The opt-in Django app carrying the interface, `literature.ui`. Installed alongside the core, it adds
-a list page and a reference page over what the core already stores. The core has no dependency on
+a complete interface over what the core stores. The core has no dependency on
 it, at import time or otherwise — a project can add `literature` on its own and never resolve the
 UI app at all. Built on [django-mvp](https://github.com/django-mvp), which owns the interface's look
-end to end; the UI app ships no styling of its own.
+end to end. It ships no built stylesheet, only a Tailwind source that a project's own build reads.
 
 ### Lookup
 
@@ -312,8 +313,8 @@ own pages. Part of the **UI app**.
 
 ## Notes for spec authors
 
-- `citation_key` uniqueness is batch-scoped, not global — a spec that assumes global uniqueness is
-  wrong against the current model.
+- A citation key is not unique and is stored exactly as given (ADR 0023) — a spec that assumes
+  uniqueness at any scope is wrong against the current model.
 - `ItemIdentifier.type` is deliberately un-validated at the choices layer; a spec that adds
   `choices=` to it would break the store-unknown-types contract (FS-001 US-4).
 - One identifier per `(item, type)` and one date per `(item, date_type)` are current design limits,

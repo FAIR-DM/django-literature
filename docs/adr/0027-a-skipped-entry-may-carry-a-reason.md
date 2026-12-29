@@ -46,9 +46,8 @@ saying nothing.
 
 ## Consequences
 
-- A skipped row in the import report renders its reason in the same column a failed row's reason
-  already uses (`literature/ui/tables.py`'s `ImportReportTable.reason`, `literature/ui/importing.py`'s
-  `ImportReportRow.reason`) — neither needed a code change, since neither ever branched on outcome to
+- A skipped row in the import report renders its reason in the same place a failed row's reason
+  is drawn (`literature/ui/importing.py`'s `ImportReportRow.reason`, drawn by `<c-literature.import-rows>`) — neither needed a code change, since neither ever branched on outcome to
   decide whether to carry a reason through.
 - A format with an unusual `SkipEntry` may still leave the reason `None`; nothing requires one.
 - Two tests in `tests/test_importers/` asserted the old invariant directly and were written before

@@ -123,7 +123,9 @@ class TestTitlesWithCapitalsOutsideAscii:
     def test_a_stored_title_in_lower_case_is_found_written_with_the_capital(self):
         stored = ItemFactory(title="études géologiques du massif")
 
-        assert find_matches([{"title": "ÉTUDES géologiques du massif"}]) == {0: [stored]}
+        assert find_matches([{"title": "ÉTUDES géologiques du massif"}]) == {
+            0: [stored]
+        }
 
 
 @pytest.mark.django_db

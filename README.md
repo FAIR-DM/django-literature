@@ -246,8 +246,11 @@ generated from the mapping tables themselves, so it cannot fall out of step with
 #### Reading RIS
 
 `ris` reads a `.ris` file the way EndNote, Web of Science and Scopus write it, with no producer
-detection: one format, reading every tag the original specification defines and every tag these
-producers use beyond it, decided from the tag itself rather than from which tool wrote the file.
+detection: one format, reading the tags listed on the
+[generated mapping page](https://fair-dm.github.io/django-literature/reference/format-mapping/ris.html),
+which follows the 2011 specification and the conventions of EndNote, Web of Science and Scopus, and
+keeping every other tag under `custom["ris"]`. It decides from the tag itself rather than from
+which tool wrote the file.
 RIS supplies no cite key of its own — where an entry carries no `ID` tag, one is minted from its
 own author, year and title instead, and importing the same file twice mints the same key both
 times.
@@ -256,8 +259,8 @@ Bibliographic exports vary more than any one specification can promise to cover,
 reads the common producers as best it can. It makes no promise that every variant imports
 perfectly, and its coverage grows over time through bug reports and feature requests rather than
 a fixed target: EndNote is the primary support target, with Web of Science and Scopus supported
-secondarily. A file from a producer this package does not name is still read — tags the
-specification defines are read, and tags it does not are preserved rather than dropped.
+secondarily. A file from a producer this package does not name is still read — the tags on the
+mapping page are read, and every other tag is preserved under `custom["ris"]` rather than dropped.
 
 Tags with no CSL equivalent are kept with the record rather than discarded, the same as BibTeX's
 own bookkeeping fields:

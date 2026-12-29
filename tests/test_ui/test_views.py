@@ -569,9 +569,7 @@ class TestCatalogueImportAction:
     def test_the_card_catalogue_carries_no_import_link_even_for_an_editor(
         self, client, db, django_user_model
     ):
-        editor = django_user_model.objects.create_user(
-            username="editor", password="password"
-        )
+        editor = django_user_model.objects.create_user(username="editor")
         editor.user_permissions.add(Permission.objects.get(codename="add_item"))
         client.force_login(editor)
         ItemFactory()

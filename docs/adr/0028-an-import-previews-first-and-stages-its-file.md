@@ -1,6 +1,9 @@
 # ADR-0028 — An import previews first, and stages its file against the session
 
-- **Status:** Accepted
+- **Status:** Accepted, in part superseded by [ADR 0036](0036-writing-asks-for-a-model-permission.md)
+  (permissions) and by later changes to the pages: the import views ask for `literature.add_item`,
+  the skip is the **Import without a preview** button rather than a checkbox, and the preview has its
+  own address and carries no upload form.
 - **Context date:** FS-014 (US-2, US-5, US-6, US-8, US-11),
   `literature/ui/staging.py`, `literature/ui/views.py`, issue #108
 
