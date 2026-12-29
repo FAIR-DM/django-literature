@@ -1994,6 +1994,34 @@ def open_new(page, live_server, item_type):
 
 @in_browser
 class TestBrowserStartOver:
+    @staticmethod
+    def record_dialogs(page):
+        seen = []
+
+        def accept(dialog):
+            seen.append(dialog.type)
+            dialog.accept()
+
+        page.on("dialog", accept)
+        return seen
+
+    def test_with_only_a_type_chosen_it_asks_nothing(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}")
+        signed_in.click('[data-editor-type="book"]')
+        seen = self.record_dialogs(signed_in)
+        signed_in.click("[data-editor-start-over]")
+        expect(signed_in.locator("[data-editor-start]")).to_be_visible()
+        assert seen == []
+
+    def test_after_typing_it_asks_once(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse(ADD)}")
+        signed_in.click('[data-editor-type="book"]')
+        signed_in.fill("#field-title", "A title")
+        seen = self.record_dialogs(signed_in)
+        signed_in.click("[data-editor-start-over]")
+        expect(signed_in.locator("[data-editor-start]")).to_be_visible()
+        assert seen == ["confirm"]
+
     def test_declining_the_question_keeps_the_form(self, signed_in, live_server):
         signed_in.goto(f"{live_server.url}{reverse(ADD)}")
         signed_in.click('[data-editor-type="book"]')
