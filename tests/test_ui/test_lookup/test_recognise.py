@@ -158,15 +158,20 @@ class TestSplitPaste:
 
         assert [i.kind for i in items] == ["doi", "arxiv"]
 
-    def test_a_long_paste_of_distinct_lines_is_split_quickly(self):
-        text = "\n".join(f"10.1000/line{number}" for number in range(20_000))
+    def test_the_cost_of_splitting_a_paste_grows_with_its_length_not_faster(self):
+        def fastest(lines):
+            text = "\n".join(f"10.1000/line{number}" for number in range(lines))
+            runs = []
+            for _ in range(3):
+                started = time.perf_counter()
+                items = split_paste(text)
+                runs.append(time.perf_counter() - started)
+                assert len(items) == lines
+            return min(runs)
 
-        started = time.perf_counter()
-        items = split_paste(text)
-        elapsed = time.perf_counter() - started
-
-        assert len(items) == 20_000
-        assert elapsed < 1.0
+        # Doubling the input doubles the work when each line is handled once;
+        # a quadratic loop would take four times as long.
+        assert fastest(20_000) < 3 * fastest(10_000)
 
     def test_a_repeated_unrecognised_line_is_kept_once(self):
         assert len(split_paste("nonsense\nnonsense")) == 1
