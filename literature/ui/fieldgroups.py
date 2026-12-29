@@ -93,7 +93,8 @@ GROUP_LABELS = {
 #:   periodical article with its own volume, issue and page; C4b one embedded in a
 #:   paginated host; C4c one identified by an official or report number.
 #: - C5: ``original``, where republication or translation is ordinary for the type.
-#: - C6: otherwise the group is not used. Absence is the default, so the form stays short.
+#: - C6: otherwise the group is not used. Absence is the default, so the form stays
+#:   short.
 #: ``titles`` is assigned to no type, so it is reached only through "Show every field".
 TYPE_GROUPS: dict[str, frozenset[str]] = {
     ItemType.ARTICLE: frozenset({"numbering"}),  # C4a
@@ -152,9 +153,11 @@ TYPE_GROUPS: dict[str, frozenset[str]] = {
 #: Date slots that lead for each type beyond ``issued``, which is always on; the code
 #: beside each entry is the criterion that decided it, taken from Appendix III (the
 #: types) and Appendix IV (the date variables) alone. This is a mapping of its own
-#: because ``GROUPS`` is flattened into the form's fields, which only model columns can be.
+#: because ``GROUPS`` is flattened into the form's fields, which only model columns
+#: can be.
 #:
-#: - DC1: ``accessed``, where Appendix III's definition of the type uses the word "online".
+#: - DC1: ``accessed``, where Appendix III's definition of the type uses the word
+#:   "online".
 #: - DC2: ``available-date``, where Appendix IV's definition of ``available-date`` names
 #:   the type by example.
 #: - DC3: ``event-date``, where the type carries ``event`` in ``TYPE_GROUPS``.

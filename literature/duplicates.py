@@ -197,7 +197,8 @@ def find_duplicates(
 
     Compares as :func:`find_matches` does, on DOI and title only. When both match
     different references the DOI wins; among several references matching the same
-    way, the earliest stored is named. A fixed number of queries answers any number of entries.
+    way, the earliest stored is named. A fixed number of queries answers any number of
+    entries.
 
     Args:
         entries: Each entry as CSL JSON, in file order; ``None`` for one a format could
