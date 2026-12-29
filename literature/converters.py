@@ -374,7 +374,9 @@ def from_csl_json(data: dict, *, pk: int | None = None) -> Any:
     to ``id``, stored exactly as given; a key the store already holds is not
     rewritten, per docs/adr/0023-citation-key-uniqueness-is-the-readers-concern.md), maps scalar fields, and creates the related
     Name/ItemName, ItemDate and ItemIdentifier records. Every model instance
-    is validated with ``full_clean()`` before saving.
+    is validated with ``full_clean()`` before saving. The whole record is stored in
+    one transaction, so a record refused part way stores nothing. A string under an
+    unknown ``custom`` key becomes an identifier and is left out of ``Item.custom``.
 
     Args:
         data: A Python dict containing CSL JSON data for a single bibliographic item.
