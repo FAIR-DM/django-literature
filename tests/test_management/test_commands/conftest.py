@@ -9,7 +9,7 @@ the fixture puts the current schema back, because the database outlives the test
 
 import pytest
 from django.apps import apps
-from django.db import connection, connections
+from django.db import connection, connections, models
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.migrations.state import ProjectState
@@ -147,6 +147,50 @@ def legacy_collection(legacy_database):
         )
 
     return create
+
+
+@pytest.fixture
+def legacy_shelf(legacy_database):
+    """Return a function that shelves an old reference on a plain many-to-many field.
+
+    A host model ``Shelf`` with ``references = ManyToManyField(Item)`` is registered
+    for the test only: in ``tests/host/models.py`` it would give every other upgrade
+    test a join table the old schema lacks. Its join table is built as the old
+    package left it, with the reference column still named ``literatureitem_id``.
+    """
+
+    class Shelf(models.Model):
+        references = models.ManyToManyField("literature.Item")
+
+        class Meta:
+            app_label = "host"
+
+    with connection.cursor() as cursor:
+        cursor.execute('CREATE TABLE "host_shelf" ("id" integer PRIMARY KEY)')
+        cursor.execute(
+            'CREATE TABLE "host_shelf_references" ("id" integer PRIMARY KEY,'
+            ' "shelf_id" integer NOT NULL REFERENCES "host_shelf" ("id"),'
+            ' "literatureitem_id" integer NOT NULL'
+            ' REFERENCES "literature_literatureitem" ("id"))'
+        )
+
+    def shelve(reference_id):
+        with connection.cursor() as cursor:
+            cursor.execute('INSERT INTO "host_shelf" ("id") VALUES (1)')
+            cursor.execute(
+                'INSERT INTO "host_shelf_references"'
+                ' ("id", "shelf_id", "literatureitem_id") VALUES (1, 1, %s)',
+                [reference_id],
+            )
+
+    yield shelve
+
+    with connection.cursor() as cursor:
+        for table in ("host_shelf_references", "host_shelf"):
+            cursor.execute(f'DROP TABLE IF EXISTS "{table}"')
+    for model_name in ("shelf", "shelf_references"):
+        del apps.all_models["host"][model_name]
+    apps.clear_cache()
 
 
 @pytest.fixture
