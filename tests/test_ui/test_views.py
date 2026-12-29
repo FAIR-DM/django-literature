@@ -2563,8 +2563,8 @@ class TestBrowserImportStart:
     @pytest.fixture
     def start(self, signed_in, live_server):
         signed_in.goto(f"{live_server.url}{reverse('literature:item-import')}")
-        # A file chosen before Alpine has set the page up is never seen by its handlers:
-        # the hint gets its inline style when Alpine reaches it, the last part of the page.
+        # A file chosen before Alpine has set the page up is never seen by its
+        # handlers. The hint gets its inline style when Alpine reaches it, last.
         signed_in.wait_for_load_state("networkidle")
         signed_in.wait_for_selector("[data-format-hint][style]", state="attached")
         return signed_in
@@ -2701,7 +2701,8 @@ class TestBrowserImportPreviewDuplicates:
         expect(preview.locator("[data-import-confirm]")).to_contain_text(
             re.compile(r"\b2\b")
         )
-        # "1 of 2 possible duplicates will be skipped": the numbers fell, the total did not.
+        # "1 of 2 possible duplicates will be skipped": the count fell, the total
+        # did not.
         expect(preview.locator("[data-import-duplicates] .font-semibold")).to_have_text(
             re.compile(r"^\s*1\D+2\D*$")
         )
@@ -2727,7 +2728,7 @@ class TestBrowserImportPreviewDuplicates:
 
 @in_browser
 class TestBrowserImportConfirmControl:
-    def test_the_add_button_is_disabled_while_everything_new_is_a_flagged_entry_left_ticked(
+    def test_the_add_button_is_disabled_while_every_new_entry_is_flagged_and_ticked(
         self, signed_in, live_server, held_references, preview_import
     ):
         preview_import("held.ris", "ris", content=HELD_ONLY_RIS)

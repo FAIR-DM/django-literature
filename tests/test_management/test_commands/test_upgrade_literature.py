@@ -221,7 +221,7 @@ class TestUpgradeLiterature:
         assert "literature_literatureitem" in table_names()
         assert "literature_item" not in table_names()
 
-    def test_stops_before_changing_anything_at_a_join_column_still_named_for_the_old_model(
+    def test_stops_before_changing_anything_at_an_old_join_column(
         self, legacy_item, legacy_shelf
     ):
         legacy_shelf(legacy_item(**PAPER).pk)
