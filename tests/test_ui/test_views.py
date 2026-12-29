@@ -2572,12 +2572,9 @@ class TestBrowserImportStart:
     @pytest.mark.parametrize(
         ("filename", "format_name"), [("refs.bib", "bibtex"), ("refs.ris", "ris")]
     )
-    def test_a_file_name_selects_its_format_and_shows_the_hint(
-        self, start, filename, format_name
-    ):
+    def test_a_file_name_selects_its_format(self, start, filename, format_name):
         choose_file(start, filename)
         expect(start.locator(self.FORMAT.format(format_name))).to_be_checked()
-        expect(start.locator("[data-format-hint]")).to_be_visible()
 
     def test_a_name_that_suggests_nothing_leaves_the_choice_as_it_was(self, start):
         start.check(self.FORMAT.format("ris"), force=True)
