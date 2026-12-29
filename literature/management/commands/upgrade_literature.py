@@ -8,7 +8,13 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management.color import no_style
-from django.db import DEFAULT_DB_ALIAS, connections, router, transaction
+from django.db import (
+    DEFAULT_DB_ALIAS,
+    IntegrityError,
+    connections,
+    router,
+    transaction,
+)
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.migrations.state import ProjectState
@@ -29,6 +35,10 @@ LEGACY_TABLES = (
     "literature_tag",
     "literature_collection",
 )
+
+#: The reference column of a join table the ``LiteratureItem`` schema created for a
+#: plain many-to-many field. A field to ``Item`` expects ``item_id``.
+LEGACY_JOIN_COLUMN = "literatureitem_id"
 
 
 class Command(BaseCommand):
@@ -85,7 +95,41 @@ class Command(BaseCommand):
                 f"{', '.join(sorted(unconverted))}. Nothing was changed. Run again with "
                 "--discard-unconverted to upgrade without them."
             )
+        self.check_join_columns(connection)
 
+        try:
+            # Rows already linking to a missing record would fail the first schema
+            # change's check, after something had been written.
+            connection.check_constraints()
+            repointed = self.upgrade(connection, references)
+        except IntegrityError as error:
+            raise CommandError(f"{error} Nothing was changed.") from error
+
+        self.stdout.write(f"Upgraded {len(references)} references.")
+        for label in repointed:
+            self.stdout.write(f"Pointed {label} at the current reference table.")
+        if unconverted:
+            self.stdout.write(
+                f"Discarded collections, supplementary material and files of "
+                f"{len(unconverted)} references."
+            )
+
+    def upgrade(self, connection, references):
+        """Build the current tables, convert, repoint and drop, in one transaction.
+
+        Args:
+            connection: The connection to the database being upgraded.
+            references: The ``(primary key, CSL JSON dict)`` pairs to convert.
+
+        Returns:
+            The ``app_label.Model.field`` label of each field it pointed at ``Item``.
+
+        Raises:
+            CommandError: When a reference cannot be converted.
+            IntegrityError: When a row links to a record that does not exist.
+        """
+        database = connection.alias
+        recorder = MigrationRecorder(connection)
         with (
             connection.constraint_checks_disabled(),
             transaction.atomic(using=database),
@@ -108,21 +152,64 @@ class Command(BaseCommand):
                 self.carry_timestamps(cursor)
                 for sql in connection.ops.sequence_reset_sql(no_style(), [Item]):
                     cursor.execute(sql)
-            with connection.schema_editor() as editor:
+            # Not atomic: SQLite's editor checks the links before releasing its own
+            # savepoint, so a failure there would leave this transaction open.
+            with connection.schema_editor(atomic=False) as editor:
                 repointed = self.repoint_foreign_keys(editor, database)
                 for table in LEGACY_TABLES:
                     editor.execute(
                         editor.sql_delete_table % {"table": editor.quote_name(table)}
                     )
+        return repointed
 
-        self.stdout.write(f"Upgraded {len(references)} references.")
-        for label in repointed:
-            self.stdout.write(f"Pointed {label} at the current reference table.")
-        if unconverted:
-            self.stdout.write(
-                f"Discarded collections, supplementary material and files of "
-                f"{len(unconverted)} references."
-            )
+    def check_join_columns(self, connection):
+        """Stop when a many-to-many join table still has its old reference column.
+
+        Args:
+            connection: The connection to the database being upgraded.
+
+        Raises:
+            CommandError: Naming the first join table whose reference column is
+                still ``literatureitem_id``.
+        """
+        with connection.cursor() as cursor:
+            tables = set(connection.introspection.table_names(cursor))
+            for field in self.host_links(connection.alias):
+                table = field.model._meta.db_table
+                if not field.model._meta.auto_created or table not in tables:
+                    continue
+                columns = {
+                    column.name
+                    for column in connection.introspection.get_table_description(
+                        cursor, table
+                    )
+                }
+                if LEGACY_JOIN_COLUMN in columns:
+                    raise CommandError(
+                        f"The column {LEGACY_JOIN_COLUMN} of {table} still names the "
+                        "old model. Rename it to item_id and run the command again. "
+                        "Nothing was changed."
+                    )
+
+    def host_links(self, database):
+        """Yield each host model field with a database constraint to ``Item``.
+
+        Args:
+            database: The alias of the database being upgraded.
+
+        Yields:
+            Each such field, those of many-to-many join tables included.
+        """
+        for model in apps.get_models(include_auto_created=True):
+            if (
+                model._meta.app_label == "literature"
+                or not model._meta.managed
+                or not router.allow_migrate_model(database, model)
+            ):
+                continue
+            for field in model._meta.local_fields:
+                if field.related_model is Item and field.db_constraint:
+                    yield field
 
     def read_references(self, cursor):
         """Return each old reference as ``(pk, CSL JSON)``, its tags among its keywords.
@@ -248,18 +335,10 @@ class Command(BaseCommand):
             The ``app_label.Model.field`` label of each field it pointed at ``Item``.
         """
         repointed = []
-        for model in apps.get_models(include_auto_created=True):
-            if (
-                model._meta.app_label == "literature"
-                or not model._meta.managed
-                or not router.allow_migrate_model(database, model)
-            ):
-                continue
-            for field in model._meta.local_fields:
-                if field.related_model is Item and field.db_constraint:
-                    unconstrained = copy.copy(field)
-                    unconstrained.db_constraint = False
-                    editor.alter_field(model, field, unconstrained)
-                    editor.alter_field(model, unconstrained, field)
-                    repointed.append(f"{model._meta.label}.{field.name}")
+        for field in self.host_links(database):
+            unconstrained = copy.copy(field)
+            unconstrained.db_constraint = False
+            editor.alter_field(field.model, field, unconstrained)
+            editor.alter_field(field.model, unconstrained, field)
+            repointed.append(f"{field.model._meta.label}.{field.name}")
         return repointed

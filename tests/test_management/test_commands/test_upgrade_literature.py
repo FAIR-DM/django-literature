@@ -11,6 +11,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 
 from literature.choices import DateType, IdentifierType, NameRole
+from literature.management.commands.upgrade_literature import Command
 from literature.models import Item
 from tests.factories import CitationFactory, ItemFactory
 from tests.fixtures.legacy_schema import (
@@ -219,6 +220,46 @@ class TestUpgradeLiterature:
 
         assert "literature_literatureitem" in table_names()
         assert "literature_item" not in table_names()
+
+    def test_stops_before_changing_anything_at_an_old_join_column(
+        self, legacy_item, legacy_shelf
+    ):
+        legacy_shelf(legacy_item(**PAPER).pk)
+        before = database_snapshot()
+
+        with pytest.raises(CommandError) as error:
+            call_command("upgrade_literature")
+
+        assert "host_shelf_references" in str(error.value)
+        assert "literatureitem_id" in str(error.value)
+        assert database_snapshot() == before
+
+    def test_changes_nothing_when_a_host_row_links_to_a_missing_reference(
+        self, legacy_item, legacy_citation
+    ):
+        legacy_item(**PAPER)
+        with connection.constraint_checks_disabled():
+            legacy_citation(reference_id=999)
+        before = database_snapshot()
+
+        with pytest.raises(CommandError, match="host_citation"):
+            call_command("upgrade_literature")
+
+        assert database_snapshot() == before
+
+    def test_changes_nothing_when_a_link_fails_its_check_after_the_first_write(
+        self, legacy_item, legacy_shelf, monkeypatch
+    ):
+        legacy_shelf(legacy_item(**PAPER).pk)
+        monkeypatch.setattr(
+            Command, "check_join_columns", lambda self, connection: None
+        )
+        before = database_snapshot()
+
+        with pytest.raises(CommandError, match="host_shelf_references"):
+            call_command("upgrade_literature")
+
+        assert database_snapshot() == before
 
     def test_reports_a_reference_whose_json_is_malformed(self, legacy_item):
         legacy_item("odd-date", **{**PAPER, "issued": "1993"})

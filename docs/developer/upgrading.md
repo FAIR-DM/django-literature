@@ -42,6 +42,11 @@ fails its check digit, or one field holds several ISSNs or ISBNs (an item stores
 each type), the command changes nothing and lists every such reference with the reason. Correct the JSON in the
 `item` column of `literature_literatureitem`, or delete the row, and run it again.
 
+If a row in any table links to a record that does not exist, for example a row of yours whose
+foreign key names a reference that was deleted while foreign key checks were off, the command
+stops before changing anything and names the table and the row. Fix or delete that row, and run
+it again.
+
 ## Before you start
 
 Back up the database, and run the whole procedure against a copy of it first.

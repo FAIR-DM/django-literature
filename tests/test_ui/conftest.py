@@ -1,8 +1,10 @@
 """Shared fixtures for the opt-in front end's tests."""
 
+import fcntl
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -148,12 +150,26 @@ def in_browser(cls):
 
 @pytest.fixture(scope="session")
 def chromium_installed():
-    """Install Chromium where the job has none: the browser tests never skip."""
+    """Install Chromium where the job has none: the browser tests never skip.
+
+    Each parallel worker runs this once, and the system packages are installed with
+    apt, which refuses a second run while one holds its lock. The workers take turns.
+    """
     if os.environ.get("CI"):
-        subprocess.run(
-            [sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"],
-            check=True,
-        )
+        lock_path = Path(tempfile.gettempdir()) / "playwright-install.lock"
+        with lock_path.open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "playwright",
+                    "install",
+                    "--with-deps",
+                    "chromium",
+                ],
+                check=True,
+            )
 
 
 @pytest.fixture

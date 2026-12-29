@@ -2,8 +2,9 @@
 
 import html
 import json
+import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
@@ -17,12 +18,15 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.template.loader import get_template
 from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from playwright.sync_api import expect
 
 import literature
 from literature.choices import DateType, IdentifierType, ItemType, NameRole
@@ -34,7 +38,8 @@ from literature.ui.editor import EditorState
 from literature.ui.exports import ItemExport
 from literature.ui.fieldgroups import COMMON_TYPES, FieldLabels
 from literature.ui.filters import ItemFilterSet, ItemTableFilterSet
-from literature.ui.staging import StagedUpload
+from literature.ui.importing import FORMAT_EXTENSIONS
+from literature.ui.staging import RETENTION_WINDOW, StagedUpload
 from literature.ui.views import (
     SEARCH_LIMIT,
     ContributorDetailView,
@@ -50,6 +55,7 @@ from tests.factories import (
     NameFactory,
     UserFactory,
 )
+from tests.test_ui.conftest import in_browser
 
 #: Real, single-entry fixtures rather than hand-rolled minimal ones — one
 #: DOI-bearing article, shared by the BibTeX and RIS upload scenarios below.
@@ -2298,6 +2304,438 @@ class TestItemImportSkipPreview:
         assert (
             set(Item.objects.values_list("citation_key", flat=True)) == after_one_step
         )
+
+
+def import_rows(response):
+    """Return the markup of each entry the page draws, in order."""
+    return re.findall(
+        r"<li\b[^>]*data-import-row.*?</li>", response.content.decode(), re.DOTALL
+    )
+
+
+def breadcrumb_links(response):
+    """Return where each link of the page's breadcrumb goes."""
+    content = response.content.decode()
+    crumbs = content[content.index('class="mvp-crumbs') :]
+    crumbs = crumbs[: crumbs.index("</nav>")]
+    return re.findall(r'<a\b[^>]*href="([^"]*)"', crumbs)
+
+
+class TestItemImportSweepsAbandonedFiles:
+    @pytest.mark.parametrize("method", ["get", "post"])
+    def test_every_request_to_the_import_page_removes_an_expired_staged_file(
+        self, client, db, method
+    ):
+        staging = StagedUpload()
+        token = staging.save(ContentFile(b"abandoned", name="abandoned.bib"))
+        expired = (timezone.now() - RETENTION_WINDOW - timedelta(minutes=1)).timestamp()
+        os.utime(staging.storage.path(f"{staging.directory}/{token}"), (expired,) * 2)
+
+        getattr(client, method)(reverse("literature:item-import"))
+
+        assert StagedUpload().open(token) is None
+
+
+class TestItemImportConfirmRoute:
+    def test_a_get_goes_back_to_the_import_page(self, client, db):
+        response = client.get(reverse("literature:item-import-confirm"))
+        assert response.status_code == 302
+        assert response.url == reverse("literature:item-import")
+
+
+class TestItemImportBreadcrumb:
+    def test_every_import_page_has_one_link_up_to_the_catalogue(
+        self, client, db, stage_import
+    ):
+        start = client.get(reverse("literature:item-import"))
+        stage_import("held.bib", "bibtex", content=SAMPLE_BIB)
+        preview = client.get(reverse("literature:item-import-preview"))
+        finished = stage_import(skip_preview="on")
+
+        assert breadcrumb_links(start) == [reverse("literature:item-list")]
+        assert breadcrumb_links(preview) == [reverse("literature:item-list")]
+        assert breadcrumb_links(finished) == [reverse("literature:item-list")]
+
+
+class TestItemImportFormatSuggestions:
+    @staticmethod
+    def suggestions(client):
+        response = client.get(reverse("literature:item-import"))
+        return json.loads(response.context["format_extensions"])
+
+    def test_an_ending_a_project_adds_for_a_configured_format_is_suggested(
+        self, client, db, monkeypatch
+    ):
+        monkeypatch.setitem(FORMAT_EXTENSIONS, ".refs", "ris")
+        assert self.suggestions(client)[".refs"] == "ris"
+
+    def test_an_ending_mapped_to_a_format_not_configured_is_left_out(
+        self, client, db, monkeypatch
+    ):
+        monkeypatch.setitem(FORMAT_EXTENSIONS, ".refs", "not-a-configured-format")
+        assert ".refs" not in self.suggestions(client)
+
+
+#: Five entries in the shapes a preview tells apart: two the catalogue holds (by
+#: title), one it lacks, one that is only a reference type (skipped), one with no
+#: reference type (fails).
+HELD_TITLES = ("A First Held Reference", "A Second Held Reference")
+HELD_ONLY_RIS = f"""TY  - JOUR
+ID  - held1
+AU  - Doe, Jane
+TI  - {HELD_TITLES[0]}
+PY  - 2020
+JO  - Journal of Testing
+ER  -
+
+TY  - JOUR
+ID  - held2
+AU  - Doe, Jane
+TI  - {HELD_TITLES[1]}
+PY  - 2021
+JO  - Journal of Testing
+ER  -
+"""
+MIXED_RIS = (
+    HELD_ONLY_RIS
+    + """
+TY  - JOUR
+ID  - fresh
+AU  - Roe, Jan
+TI  - A Fresh Reference
+PY  - 2022
+JO  - Journal of Testing
+ER  -
+
+TY  - JOUR
+ER  -
+
+AU  - Roe, Jan
+T1  - A Record With No Reference Type
+ER  -
+"""
+)
+
+
+@pytest.fixture
+def held_references(db):
+    """Store the two references ``MIXED_RIS`` repeats."""
+    return [ItemFactory(title=title) for title in HELD_TITLES]
+
+
+@pytest.fixture
+def mixed_preview(held_references, preview_import):
+    """Return the preview of ``MIXED_RIS``."""
+    return preview_import("mixed.ris", "ris", content=MIXED_RIS)
+
+
+class TestItemImportRowsAreDrawnAsTheReference:
+    FOUR_AUTHORS = """TY  - JOUR
+ID  - Alpha2020
+AU  - Alpha, Anna
+AU  - Bravo, Ben
+AU  - Charlie, Cleo
+AU  - Delta, Dan
+TI  - A Reference With Four Authors
+PY  - 2020
+T2  - Journal of Testing
+ER  -
+"""
+    NO_TITLE = """TY  - JOUR
+ID  - Untitled2021
+AU  - Echo, Eve
+PY  - 2021
+ER  -
+"""
+
+    def test_a_row_shows_title_three_names_year_and_container(self, db, preview_import):
+        response = preview_import("four.ris", "ris", content=self.FOUR_AUTHORS)
+        (row,) = import_rows(response)
+
+        for shown in (
+            "A Reference With Four Authors",
+            "Alpha",
+            "Bravo",
+            "Charlie",
+            "2020",
+            "Journal of Testing",
+        ):
+            assert shown in row
+        assert "Delta" not in row
+
+    def test_the_citation_key_sits_beside_the_badge_of_an_entry_with_a_title(
+        self, db, preview_import
+    ):
+        response = preview_import("four.ris", "ris", content=self.FOUR_AUTHORS)
+        (row,) = import_rows(response)
+        assert re.search(r"<code\b[^>]*>\s*Alpha2020\s*</code>", row)
+
+    def test_the_citation_key_stands_in_for_the_title_of_an_entry_without_one(
+        self, db, preview_import
+    ):
+        response = preview_import("none.ris", "ris", content=self.NO_TITLE)
+        (row,) = import_rows(response)
+        assert "Untitled2021" in row
+        assert "<code" not in row
+
+
+class TestItemImportRowReasons:
+    def test_a_skipped_entrys_reason_is_drawn_in_its_row(self, mixed_preview):
+        report = mixed_preview.context["report"]
+        skipped = next(row for row in report.rows if row.outcome.value == "skipped")
+        rows = import_rows(mixed_preview)
+
+        assert skipped.reason
+        assert skipped.reason in html.unescape(rows[skipped.position - 1])
+
+
+class TestItemImportPreviewStates:
+    def test_with_nothing_staged_it_points_back_to_the_import_page(self, client, db):
+        content = client.get(reverse("literature:item-import-preview")).content.decode()
+        assert f'href="{reverse("literature:item-import")}"' in content
+        assert "data-import-counts" not in content
+
+    def test_a_file_with_nothing_addable_offers_no_confirm_control(
+        self, db, preview_import
+    ):
+        failing = "AU  - Roe, Jan\nT1  - No Reference Type\nER  -\n"
+        response = preview_import("none.ris", "ris", content=failing)
+        assert response.context["report"].created == 0
+        assert 'id="confirm-form"' not in response.content.decode()
+
+
+class TestItemImportConfirmMessage:
+    def test_the_message_carries_the_added_and_the_unreadable_counts(
+        self, client, db, preview_import
+    ):
+        content = (
+            RIS_ONE_GOOD_ENTRY
+            + "\n"
+            + RIS_ONE_GOOD_ENTRY.replace("Working", "Second")
+            + "\n"
+            + RIS_ONE_GOOD_ENTRY.replace("Working", "Third")
+            + "\nAU  - Roe, Jan\nT1  - No Reference Type\nER  -\n"
+        )
+        preview_import("counts.ris", "ris", content=content)
+        response = client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": client.session["literature_import_preview"]},
+            follow=True,
+        )
+
+        (message,) = get_messages(response.wsgi_request)
+        assert re.search(r"\b3\b", str(message))
+        assert re.search(r"\b1\b", str(message))
+
+
+class TestItemImportConfirmKeepsEarlierEntries:
+    def test_entries_added_before_a_later_one_fails_stay_added(
+        self, client, db, preview_import
+    ):
+        content = (
+            RIS_ONE_GOOD_ENTRY
+            + "\nAU  - Roe, Jan\nT1  - No Reference Type\nER  -\n\n"
+            + RIS_ONE_GOOD_ENTRY.replace("Working", "Later")
+        )
+        preview_import("partial.ris", "ris", content=content)
+        client.post(
+            reverse("literature:item-import-confirm"),
+            {"preview": client.session["literature_import_preview"]},
+        )
+
+        assert set(Item.objects.values_list("title", flat=True)) == {
+            "A Working RIS Reference",
+            "A Later RIS Reference",
+        }
+
+
+def choose_file(page, name, content=b"x"):
+    """Choose a file called ``name`` in the file control."""
+    page.set_input_files(
+        "#id_file", {"name": name, "mimeType": "text/plain", "buffer": content}
+    )
+
+
+@in_browser
+class TestBrowserImportStart:
+    FORMAT = "input[name=format][value={}]"
+
+    @pytest.fixture
+    def start(self, signed_in, live_server):
+        signed_in.goto(f"{live_server.url}{reverse('literature:item-import')}")
+        # A file chosen before Alpine has set the page up is never seen by its
+        # handlers. The hint gets its inline style when Alpine reaches it, last.
+        signed_in.wait_for_load_state("networkidle")
+        signed_in.wait_for_selector("[data-format-hint][style]", state="attached")
+        return signed_in
+
+    @pytest.mark.parametrize(
+        ("filename", "format_name"), [("refs.bib", "bibtex"), ("refs.ris", "ris")]
+    )
+    def test_a_file_name_selects_its_format(self, start, filename, format_name):
+        choose_file(start, filename)
+        expect(start.locator(self.FORMAT.format(format_name))).to_be_checked()
+
+    def test_a_name_that_suggests_nothing_leaves_the_choice_as_it_was(self, start):
+        start.check(self.FORMAT.format("ris"), force=True)
+        choose_file(start, "refs.txt")
+        expect(start.locator("[data-chosen-file]")).to_be_visible()
+        expect(start.locator(self.FORMAT.format("ris"))).to_be_checked()
+        expect(start.locator(self.FORMAT.format("bibtex"))).not_to_be_checked()
+
+    def test_the_editor_can_choose_another_format_after_a_suggestion(self, start):
+        choose_file(start, "refs.bib")
+        expect(start.locator(self.FORMAT.format("bibtex"))).to_be_checked()
+        start.click('[data-format="ris"]')
+        expect(start.locator(self.FORMAT.format("ris"))).to_be_checked()
+        expect(start.locator(self.FORMAT.format("bibtex"))).not_to_be_checked()
+
+    def test_dropping_a_file_suggests_its_format_the_same_way(self, start):
+        start.evaluate(
+            """() => {
+                const transfer = new DataTransfer();
+                transfer.items.add(new File(['x'], 'dropped.ris'));
+                document.querySelector('[data-dropzone]').dispatchEvent(
+                    new DragEvent('drop', {
+                        dataTransfer: transfer, bubbles: true, cancelable: true,
+                    })
+                );
+            }"""
+        )
+        expect(start.locator(self.FORMAT.format("ris"))).to_be_checked()
+        expect(start.locator("[data-format-hint]")).to_be_visible()
+
+    def test_neither_import_button_works_until_a_file_and_a_format_are_chosen(
+        self, start
+    ):
+        buttons = start.locator("[data-import-preview], [data-import-now]")
+        expect(buttons).to_have_count(2)
+        for button in buttons.all():
+            expect(button).to_be_disabled()
+
+        choose_file(start, "refs.txt")  # a file whose name suggests no format
+        for button in buttons.all():
+            expect(button).to_be_disabled()
+
+        start.click('[data-format="bibtex"]')
+        for button in buttons.all():
+            expect(button).to_be_enabled()
+
+    def test_choosing_a_format_without_a_file_enables_neither_button(self, start):
+        start.click('[data-format="bibtex"]')
+        expect(start.locator(self.FORMAT.format("bibtex"))).to_be_checked()
+        for button in start.locator("[data-import-preview], [data-import-now]").all():
+            expect(button).to_be_disabled()
+
+
+def count_of(page, kind):
+    """Return the number a count button of the preview shows."""
+    return int(page.locator(f"[data-count={kind}] .tabular-nums").inner_text())
+
+
+@pytest.fixture
+def preview(signed_in, live_server, mixed_preview):
+    """Return the browser on the preview of ``MIXED_RIS``."""
+    signed_in.goto(f"{live_server.url}{reverse('literature:item-import-preview')}")
+    expect(signed_in.locator("[data-import-row]")).to_have_count(5)
+    return signed_in
+
+
+@in_browser
+class TestBrowserImportPreviewNarrowing:
+    # The mixed file holds, in order: two flagged entries, a new one, a skipped
+    # one and a failed one. Flagged entries start ticked, so they count as skipped.
+    ROWS_LISTED = {"created": 1, "flagged": 2, "skipped": 3, "failed": 1}
+
+    @pytest.mark.parametrize("kind", ROWS_LISTED)
+    def test_pressing_a_count_lists_only_that_kind_without_a_request(
+        self, preview, kind
+    ):
+        requests = []
+        preview.on("request", lambda request: requests.append(request.url))
+
+        preview.click(f"[data-count={kind}]")
+
+        visible = preview.locator("[data-import-row]:visible")
+        expect(visible).to_have_count(self.ROWS_LISTED[kind])
+        assert requests == []
+
+    def test_pressing_the_same_count_again_lists_every_entry(self, preview):
+        preview.click("[data-count=failed]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(1)
+        preview.click("[data-count=failed]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(5)
+
+    def test_show_all_lists_every_entry(self, preview):
+        preview.click("[data-count=failed]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(1)
+        preview.click("[data-show-all]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(5)
+
+    def test_narrowing_never_changes_the_counts(self, preview):
+        before = {kind: count_of(preview, kind) for kind in self.ROWS_LISTED}
+        preview.click("[data-count=flagged]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(2)
+        assert {kind: count_of(preview, kind) for kind in self.ROWS_LISTED} == before
+
+
+@in_browser
+class TestBrowserImportPreviewDuplicates:
+    @staticmethod
+    def flagged_ticks(page):
+        return page.locator("[data-import-row][data-flagged] input[type=checkbox]")
+
+    def test_unticking_a_flagged_entry_adds_it_and_moves_the_numbers(self, preview):
+        first = preview.locator("[data-import-row][data-flagged]").first
+        badge = first.locator("[data-row-badge]")
+        expect(badge).to_have_attribute("data-state", "skipped")
+
+        first.locator("input[type=checkbox]").uncheck()
+
+        expect(badge).to_have_attribute("data-state", "new")
+        expect(preview.locator("[data-count=created] .tabular-nums")).to_have_text("2")
+        expect(preview.locator("[data-count=skipped] .tabular-nums")).to_have_text("2")
+        expect(preview.locator("[data-import-confirm]")).to_contain_text(
+            re.compile(r"\b2\b")
+        )
+        # "1 of 2 possible duplicates will be skipped": the count fell, the total
+        # did not.
+        expect(preview.locator("[data-import-duplicates] .font-semibold")).to_have_text(
+            re.compile(r"^\s*1\D+2\D*$")
+        )
+
+    def test_add_them_all_unticks_every_flagged_entry(self, preview):
+        preview.click("[data-keep-all]")
+        for tick in self.flagged_ticks(preview).all():
+            expect(tick).not_to_be_checked()
+
+    def test_skip_them_all_ticks_every_flagged_entry_again(self, preview):
+        preview.click("[data-keep-all]")
+        preview.click("[data-skip-all]")
+        for tick in self.flagged_ticks(preview).all():
+            expect(tick).to_be_checked()
+
+    def test_review_them_lists_only_the_flagged_entries(self, preview):
+        preview.click("[data-review-duplicates]")
+        expect(preview.locator("[data-import-row]:visible")).to_have_count(2)
+        expect(
+            preview.locator("[data-import-row][data-flagged]:visible")
+        ).to_have_count(2)
+
+
+@in_browser
+class TestBrowserImportConfirmControl:
+    def test_the_add_button_is_disabled_while_every_new_entry_is_flagged_and_ticked(
+        self, signed_in, live_server, held_references, preview_import
+    ):
+        preview_import("held.ris", "ris", content=HELD_ONLY_RIS)
+        signed_in.goto(f"{live_server.url}{reverse('literature:item-import-preview')}")
+        confirm = signed_in.locator("[data-import-confirm]")
+        expect(confirm).to_be_disabled()
+
+        signed_in.locator("[data-import-row][data-flagged] input").first.uncheck()
+
+        expect(confirm).to_be_enabled()
 
 
 class TestItemDetailView:

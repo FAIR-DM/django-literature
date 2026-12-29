@@ -781,6 +781,9 @@
         chooseType(value) {
           this.state.type = value;
           if (!this.state.contributors.length) this.state.contributors.push(NameParser.blank(this.typicalRoles[0]));
+          // The type and the blank row it adds are where editing starts, not a change.
+          this.autoKey();
+          this.setSaved();
           this.mode = "edit";
           const url = new URL(window.location.href);
           url.searchParams.set("type", value);
@@ -789,6 +792,7 @@
         },
         startOver() {
           if (this.dirty && !window.confirm(this.t("start.over.confirm"))) return;
+          this.submitted = true;
           window.location.assign(this.$root.dataset.startUrl);
         },
         focusId(id) {

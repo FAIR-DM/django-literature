@@ -1068,7 +1068,7 @@ wheels = [
 [[package]]
 name = "fairdm-docs"
 version = "0.0.4"
-source = { git = "https://github.com/FAIR-DM/fairdm-docs#27c83133b1ee4f8b3652e883421d5e59d708318f" }
+source = { git = "https://github.com/FAIR-DM/fairdm-docs#09df6b2f317d042642051fff2ad7fc3783c92adc" }
 dependencies = [
     { name = "docutils" },
     { name = "jinja2" },
