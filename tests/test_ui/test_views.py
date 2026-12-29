@@ -2636,17 +2636,19 @@ def count_of(page, kind):
     return int(page.locator(f"[data-count={kind}] .tabular-nums").inner_text())
 
 
+@pytest.fixture
+def preview(signed_in, live_server, mixed_preview):
+    """Return the browser on the preview of ``MIXED_RIS``."""
+    signed_in.goto(f"{live_server.url}{reverse('literature:item-import-preview')}")
+    expect(signed_in.locator("[data-import-row]")).to_have_count(5)
+    return signed_in
+
+
 @in_browser
 class TestBrowserImportPreviewNarrowing:
     # The mixed file holds, in order: two flagged entries, a new one, a skipped
     # one and a failed one. Flagged entries start ticked, so they count as skipped.
     ROWS_LISTED = {"created": 1, "flagged": 2, "skipped": 3, "failed": 1}
-
-    @pytest.fixture
-    def preview(self, signed_in, live_server, mixed_preview):
-        signed_in.goto(f"{live_server.url}{reverse('literature:item-import-preview')}")
-        expect(signed_in.locator("[data-import-row]")).to_have_count(5)
-        return signed_in
 
     @pytest.mark.parametrize("kind", ROWS_LISTED)
     def test_pressing_a_count_lists_only_that_kind_without_a_request(
@@ -2670,7 +2672,7 @@ class TestBrowserImportPreviewNarrowing:
     def test_show_all_lists_every_entry(self, preview):
         preview.click("[data-count=failed]")
         expect(preview.locator("[data-import-row]:visible")).to_have_count(1)
-        preview.get_by_role("button", name="Show all").click()
+        preview.click("[data-show-all]")
         expect(preview.locator("[data-import-row]:visible")).to_have_count(5)
 
     def test_narrowing_never_changes_the_counts(self, preview):
@@ -2682,12 +2684,6 @@ class TestBrowserImportPreviewNarrowing:
 
 @in_browser
 class TestBrowserImportPreviewDuplicates:
-    @pytest.fixture
-    def preview(self, signed_in, live_server, mixed_preview):
-        signed_in.goto(f"{live_server.url}{reverse('literature:item-import-preview')}")
-        expect(signed_in.locator("[data-import-row]")).to_have_count(5)
-        return signed_in
-
     @staticmethod
     def flagged_ticks(page):
         return page.locator("[data-import-row][data-flagged] input[type=checkbox]")

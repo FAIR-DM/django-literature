@@ -27,7 +27,7 @@
       </div>
       <div class="flex items-center justify-between gap-2 text-sm">
         <span class="text-base-content/70">{% blocktranslate count n=report.total %}{{ n }} entry{% plural %}{{ n }} entries{% endblocktranslate %}</span>
-        <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'">{% translate "Show all" %}</button>
+        <button type="button" class="link link-primary" x-show="show !== 'all'" x-cloak x-on:click="show = 'all'" data-show-all>{% translate "Show all" %}</button>
       </div>
       {% if report.flagged %}
         {% blocktranslate with n=report.flagged asvar duplicates_title %}{{ n }} of {{ n }} possible duplicates will be skipped{% endblocktranslate %}
