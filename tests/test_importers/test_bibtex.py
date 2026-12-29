@@ -358,7 +358,32 @@ class TestIdentifiers:
             entry(isbn="978-0-306-40615-0")
         )  # wrong check digit
         assert "ISBN" not in csl
-        assert csl["custom"]["isbn"] == "978-0-306-40615-0"
+        assert csl["custom"]["bibtex"]["isbn"] == "978-0-306-40615-0"
+
+
+class TestUnrecoverableIdentifierValue:
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("field", ["doi", "isbn", "issn", "url"])
+    def test_a_value_over_500_characters_is_kept_with_the_entry(self, field):
+        value = "x" * 600
+        source = f"@article{{a, title={{T}}, {field}={{{value}}}}}"
+
+        result = get_format("bibtex")().import_file(io.StringIO(source))
+
+        assert result.ok, [e.reason for e in result.failed]
+        item = Item.objects.get(citation_key="a")
+        assert not item.item_identifiers.exists()
+        assert item.custom["bibtex"][field] == value
+
+    @pytest.mark.django_db
+    def test_it_is_kept_beside_the_entrys_other_unmapped_fields(self):
+        source = "@article{a, title={T}, doi={not a doi}, mystery={kept}}"
+
+        result = get_format("bibtex")().import_file(io.StringIO(source))
+
+        assert result.ok, [e.reason for e in result.failed]
+        item = Item.objects.get(citation_key="a")
+        assert item.custom["bibtex"] == {"doi": "not a doi", "mystery": "kept"}
 
 
 class TestBlocks:
@@ -548,8 +573,8 @@ class TestRecovery:
 
         item = Item.objects.get(citation_key="doi_not_a_doi")
         assert "DOI" not in [i.type for i in item.item_identifiers.all()]
-        preserved = item.item_identifiers.get(type="doi")
-        assert preserved.value == "see the publisher website"
+        assert not item.item_identifiers.filter(type="doi").exists()
+        assert item.custom["bibtex"]["doi"] == "see the publisher website"
 
     @pytest.mark.django_db
     def test_an_unresolvable_date_lands_in_the_records_own_fallback(self):

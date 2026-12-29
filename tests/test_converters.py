@@ -749,6 +749,70 @@ class TestFromCslJsonListStillWarns:
         assert record.name == "literature.converters"
 
 
+class TestRefusedRecordStoresNothing:
+    """A record refused part way leaves no item and no related rows (FS-002)."""
+
+    REFUSED = {
+        "identifier": {"DOI": "not-a-doi", "author": [{"family": "A"}]},
+        "date": {"issued": {"date-parts": [[2020, 13]]}},
+        "name": {"author": [{"family": "A"}, {"family": "B" * 300}]},
+    }
+
+    @staticmethod
+    def record(case):
+        return {"type": "book", "id": "bad1", "title": "T", **case}
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("case", REFUSED.values(), ids=REFUSED.keys())
+    def test_from_csl_json_stores_nothing(self, case):
+        with pytest.raises(ValidationError):
+            from_csl_json(self.record(case))
+
+        assert not Item.objects.exists()
+        assert not Name.objects.exists()
+        assert not ItemName.objects.exists()
+        assert not ItemDate.objects.exists()
+        assert not ItemIdentifier.objects.exists()
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("case", REFUSED.values(), ids=REFUSED.keys())
+    def test_from_csl_json_list_stores_nothing(self, case):
+        assert from_csl_json_list([self.record(case)]) == []
+
+        assert not Item.objects.exists()
+        assert not Name.objects.exists()
+
+
+class TestUnknownIdentifierIsStoredOnce:
+    @pytest.mark.django_db
+    def test_removing_the_identifier_removes_it_from_the_export(self):
+        item = from_csl_json(
+            {"type": "book", "id": "c1", "custom": {"arXiv": "1234.5678"}}
+        )
+        assert to_csl_json(item)["custom"] == {"arXiv": "1234.5678"}
+
+        item.item_identifiers.filter(type="arXiv").delete()
+
+        assert "custom" not in to_csl_json(item)
+
+    @pytest.mark.django_db
+    def test_other_custom_keys_are_kept(self):
+        item = from_csl_json(
+            {
+                "type": "book",
+                "id": "c2",
+                "custom": {"arXiv": "1234.5678", "note": {"a": 1}, "tag": 3},
+            }
+        )
+
+        assert item.custom == {"note": {"a": 1}, "tag": 3}
+        assert to_csl_json(item)["custom"] == {
+            "arXiv": "1234.5678",
+            "note": {"a": 1},
+            "tag": 3,
+        }
+
+
 class TestDjangoFieldToCslKey:
     @pytest.mark.parametrize(
         "field_name,csl_key",

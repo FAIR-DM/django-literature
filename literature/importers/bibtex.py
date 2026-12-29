@@ -724,6 +724,7 @@ class BibTeXFormat(BibFormat):
             result["accessed"] = _parse_biblatex_date(urldate) or {"literal": urldate}
             consumed.add("urldate")
 
+        unmapped: dict[str, str] = {}
         for bib_key, mapping in IDENTIFIER_FIELD_TABLE.items():
             value = raw.get(bib_key)
             if not value:
@@ -733,12 +734,12 @@ class BibTeXFormat(BibFormat):
             try:
                 validate_identifier(mapping.csl, cleaned)
             except ValidationError:
-                # Kept under its own field name rather than failing the entry.
-                result.setdefault("custom", {})[bib_key] = cleaned
+                # Kept with the entry's other kept fields rather than failing it.
+                unmapped[bib_key] = cleaned
             else:
                 result[mapping.csl] = cleaned
 
-        unmapped = _unmapped_fields(raw, consumed)
+        unmapped.update(_unmapped_fields(raw, consumed))
         if unmapped:
             result.setdefault("custom", {})["bibtex"] = unmapped
 

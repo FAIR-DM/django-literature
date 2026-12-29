@@ -36,7 +36,7 @@ item = from_csl_json(csl, pk=42)
 ```
 
 Each record is stored with its contributors, dates and identifiers in one transaction, so a record
-that fails stores nothing. `from_csl_json()` raises `ValidationError` when:
+that fails stores nothing, whether you call it for one record or through `from_csl_json_list()`. `from_csl_json()` raises `ValidationError` when:
 
 - `type` is absent or not a known CSL item type,
 - both `citation-key` and `id` are absent or blank,
