@@ -566,6 +566,18 @@ class TestCatalogueImportAction:
         ).content.decode()
         assert f'href="{reverse("literature:item-import")}"' not in content
 
+    def test_the_card_catalogue_carries_no_import_link_even_for_an_editor(
+        self, client, db, django_user_model
+    ):
+        editor = django_user_model.objects.create_user(
+            username="editor", password="password"
+        )
+        editor.user_permissions.add(Permission.objects.get(codename="add_item"))
+        client.force_login(editor)
+        ItemFactory()
+        content = client.get(reverse("item-list-cards")).content.decode()
+        assert f'href="{reverse("literature:item-import")}"' not in content
+
     def test_the_table_catalogue_still_renders_search_filter_and_create(
         self, client, db
     ):
@@ -2589,6 +2601,18 @@ class TestBrowserImportStart:
         start.click('[data-format="ris"]')
         expect(start.locator(self.FORMAT.format("ris"))).to_be_checked()
         expect(start.locator(self.FORMAT.format("bibtex"))).not_to_be_checked()
+
+    def test_the_hint_is_not_shown_for_a_format_the_editor_chose(self, start):
+        start.click('[data-format="ris"]')
+        choose_file(start, "refs.txt")
+        expect(start.locator("[data-chosen-file]")).to_be_visible()
+        expect(start.locator(self.FORMAT.format("ris"))).to_be_checked()
+        expect(start.locator("[data-format-hint]")).to_be_hidden()
+
+        choose_file(start, "refs.bib")
+        expect(start.locator("[data-format-hint]")).to_be_visible()
+        start.click('[data-format="ris"]')
+        expect(start.locator("[data-format-hint]")).to_be_hidden()
 
     def test_dropping_a_file_suggests_its_format_the_same_way(self, start):
         start.evaluate(

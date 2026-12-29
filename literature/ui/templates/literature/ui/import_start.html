@@ -6,12 +6,14 @@
          over: false,
          file: null,
          format: '{{ form.format.value|default:''|escapejs }}',
+         suggestedFormat: false,
          extensions: {{ format_extensions }},
          pick(files) {
            if (!files || !files.length) return;
            this.file = files[0];
            const name = this.file.name.toLowerCase();
            const suggested = this.extensions[name.slice(name.lastIndexOf('.'))];
+           this.suggestedFormat = Boolean(suggested);
            if (suggested) this.format = suggested;
          },
          size(n) { return 1048576 < n ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; },
@@ -56,12 +58,12 @@
         <div class="flex flex-wrap gap-2" role="radiogroup">
           {% for value, label in formats %}
             <label class="btn btn-sm" :class="format === '{{ value }}' ? 'btn-primary' : 'btn-outline'" data-format="{{ value }}">
-              <input type="radio" name="format" value="{{ value }}" class="sr-only" x-model="format" {% if form.format.value == value %}checked{% endif %}>
+              <input type="radio" name="format" value="{{ value }}" class="sr-only" x-model="format" x-on:change="suggestedFormat = false" {% if form.format.value == value %}checked{% endif %}>
               {{ label }}
             </label>
           {% endfor %}
         </div>
-        <p class="text-xs text-base-content/60" x-show="file && format" x-cloak data-format-hint>{% translate "Chosen from the file's name. Change it if that's wrong." %}</p>
+        <p class="text-xs text-base-content/60" x-show="suggestedFormat" x-cloak data-format-hint>{% translate "Chosen from the file's name. Change it if that's wrong." %}</p>
         {% if form.format.errors %}<p id="id_format_error" class="text-error text-sm">{{ form.format.errors|join:" " }}</p>{% endif %}
       </fieldset>
 
