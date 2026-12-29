@@ -117,7 +117,7 @@ def held_by_title(keys: set[str]) -> dict[str, list[Item]]:
     """
     candidates = (
         Item.objects.annotate(length=Length(Trim("title")))
-        .filter(length__lte=max(map(len, keys)))
+        .filter(length__lte=max(map(len, keys), default=0))
         .order_by("pk")
         .values_list("pk", "title")
     )

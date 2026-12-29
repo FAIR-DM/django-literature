@@ -7,6 +7,7 @@ from literature.duplicates import (
     MIN_TITLE_LENGTH,
     find_duplicates,
     find_matches,
+    held_by_title,
     isbn_key,
     pubmed_key,
 )
@@ -119,6 +120,11 @@ class TestTitlesWithCapitalsOutsideAscii:
         assert find_duplicates([{"title": "über die wärmeleitung der erdkruste"}]) == {
             0: stored
         }
+
+    def test_no_titles_to_look_for_finds_nothing(self):
+        ItemFactory(title="Über die Wärmeleitung der Erdkruste")
+
+        assert held_by_title(set()) == {}
 
     def test_a_stored_title_in_lower_case_is_found_written_with_the_capital(self):
         stored = ItemFactory(title="études géologiques du massif")
