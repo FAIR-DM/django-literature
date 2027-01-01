@@ -229,13 +229,13 @@ def to_csl_json(item: Any) -> dict[str, Any]:
     for item_date in item.item_dates.all():
         date_obj: dict[str, Any] = {}
 
-        if item_date.begin is not None:
+        if item_date.raw_date_parts:
+            date_obj["date-parts"] = item_date.raw_date_parts
+        elif item_date.begin is not None:
             parts = [_partial_date_to_parts(item_date.begin)]
             if item_date.end is not None:
                 parts.append(_partial_date_to_parts(item_date.end))
             date_obj["date-parts"] = parts
-        elif item_date.raw_date_parts:
-            date_obj["date-parts"] = item_date.raw_date_parts
 
         if item_date.literal:
             date_obj["literal"] = item_date.literal
@@ -243,6 +243,8 @@ def to_csl_json(item: Any) -> dict[str, Any]:
             date_obj["season"] = item_date.season
         if item_date.circa:
             date_obj["circa"] = item_date.circa
+        if item_date.raw:
+            date_obj["raw"] = item_date.raw
 
         if date_obj:
             result[item_date.date_type] = date_obj
@@ -346,11 +348,10 @@ def _import_date_variable(data: dict, item: Any, date_type: str) -> None:
         end_parts = date_parts[1] if len(date_parts) >= 2 else []
 
         begin = parse_date_parts(begin_parts)
-        if begin is None and begin_parts:
-            raw_date_parts_fallback = date_parts
-
         if end_parts:
             end = parse_date_parts(end_parts)
+        if (begin is None and begin_parts) or (end is None and end_parts):
+            raw_date_parts_fallback = date_parts
 
     item_date = ItemDate(
         item=item,

@@ -42,6 +42,10 @@ csl = to_csl_json(item)
 - `id`, set to the citation key, and `type` are always present.
 - A blank field is left out rather than written as an empty string or `null`.
 - Names are listed in their stored order within each role.
+- A date that the package could not read is written as it arrived. A date held only as `raw`
+  text, such as `{"raw": "Spring 1999"}`, is written with that `raw`. A `date-parts` span whose
+  start or end is not numbers is written with the original parts, end included. A date with a
+  readable start and `raw` text writes both.
 - DOI, ISBN, ISSN, PMID, PMCID and URL are top-level keys. An identifier of any other type is
   written under `custom`.
 

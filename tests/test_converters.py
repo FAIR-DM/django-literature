@@ -16,6 +16,7 @@ from literature.converters import (
     to_csl_json,
 )
 from literature.models import Item, ItemDate, ItemIdentifier, ItemName, Name
+from literature.utils import parse_date_parts
 from tests.factories import (
     ItemDateFactory,
     ItemFactory,
@@ -727,6 +728,41 @@ class TestRoundTripFidelity:
             }
 
         assert _identifier_signature(reimported) == _identifier_signature(original)
+
+
+@pytest.mark.django_db
+class TestUnreadableDateRoundTrip:
+    def _round_trip(self, date_variable):
+        record = {
+            "type": "article-journal",
+            "citation-key": "Unreadable2027",
+            "issued": date_variable,
+        }
+        return to_csl_json(from_csl_json(record))["issued"]
+
+    def test_raw_only_date_comes_back_with_its_raw(self):
+        assert self._round_trip({"raw": "Spring 1999"}) == {"raw": "Spring 1999"}
+
+    def test_span_with_unreadable_end_keeps_the_original_parts(self):
+        parts = [[1999, 3], ["spring"]]
+        assert self._round_trip({"date-parts": parts}) == {"date-parts": parts}
+
+    def test_readable_start_and_raw_are_both_written(self):
+        item = ItemFactory()
+        ItemDate.objects.create(
+            item=item,
+            date_type=DateType.ISSUED,
+            begin=parse_date_parts([1999, 3]),
+            raw="March 1999",
+        )
+        assert to_csl_json(item)["issued"] == {
+            "date-parts": [[1999, 3]],
+            "raw": "March 1999",
+        }
+
+    def test_readable_span_is_written_from_its_dates(self):
+        parts = [[2019, 8, 12], [2019, 8, 16]]
+        assert self._round_trip({"date-parts": parts}) == {"date-parts": parts}
 
 
 @pytest.mark.django_db
