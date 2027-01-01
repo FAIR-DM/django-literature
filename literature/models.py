@@ -538,7 +538,7 @@ class Name(models.Model):
         super().clean()
 
     def save(self, *args, **kwargs):
-        """Validate the name rule before writing, so a direct ``save()`` cannot skip it."""
+        """Validate the name rule before writing, so ``save()`` cannot skip it."""
         self.clean()
         return super().save(*args, **kwargs)
 
