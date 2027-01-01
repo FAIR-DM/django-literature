@@ -700,12 +700,12 @@ requires-dist = [
     { name = "django", specifier = ">=5.2" },
     { name = "django-crispy-forms", marker = "extra == 'ui'", specifier = ">=2.7,<3" },
     { name = "django-filter", marker = "extra == 'ui'", specifier = ">=26.1,<27" },
-    { name = "django-flex-menus", marker = "extra == 'ui'", specifier = ">=0.4.7,<0.5" },
-    { name = "django-mvp", marker = "extra == 'ui'", specifier = ">=0.50.0,<0.54" },
-    { name = "django-mvp-forms", marker = "extra == 'ui'", specifier = ">=0.11.5,<0.13" },
-    { name = "django-mvp-tables", marker = "extra == 'ui'", specifier = ">=0.3.1,<0.5" },
-    { name = "django-object-preferences", marker = "extra == 'ui'", specifier = ">=0.3.1,<0.4" },
-    { name = "django-partial-dates", specifier = ">=0.1.0,<0.2" },
+    { name = "django-flex-menus", marker = "extra == 'ui'", specifier = ">=0.4.7" },
+    { name = "django-mvp", marker = "extra == 'ui'", specifier = ">=0.50.0" },
+    { name = "django-mvp-forms", marker = "extra == 'ui'", specifier = ">=0.11.5" },
+    { name = "django-mvp-tables", marker = "extra == 'ui'", specifier = ">=0.3.1" },
+    { name = "django-object-preferences", marker = "extra == 'ui'", specifier = ">=0.3.1" },
+    { name = "django-partial-dates", specifier = ">=0.1.0" },
     { name = "django-tables2", marker = "extra == 'ui'", specifier = ">=3.0,<4" },
     { name = "django-tomselect", marker = "extra == 'ui'", specifier = ">=2026.6.2" },
 ]
@@ -1068,7 +1068,7 @@ wheels = [
 [[package]]
 name = "fairdm-docs"
 version = "0.0.4"
-source = { git = "https://github.com/FAIR-DM/fairdm-docs#09df6b2f317d042642051fff2ad7fc3783c92adc" }
+source = { git = "https://github.com/FAIR-DM/fairdm-docs#c93ed7cccf0c601c55f1994aa89549d6716f3dfe" }
 dependencies = [
     { name = "docutils" },
     { name = "jinja2" },
