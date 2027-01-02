@@ -72,7 +72,7 @@ class TestToCslJson:
         assert "citation-key" not in result
 
     def test_a_name_with_nothing_filled_is_left_out_of_the_export(self, item):
-        empty = NameFactory(family="", given="", literal="")
+        empty = Name.objects.bulk_create([Name()])[0]
         filled = NameFactory(family="Jennings", given="Sam")
         ItemNameFactory(item=item, name=empty, role=NameRole.AUTHOR)
         ItemNameFactory(item=item, name=filled, role=NameRole.AUTHOR)
@@ -82,9 +82,8 @@ class TestToCslJson:
         assert result["author"] == [{"family": "Jennings", "given": "Sam"}]
 
     def test_an_item_whose_only_name_is_empty_has_no_array_for_the_role(self, item):
-        ItemNameFactory(
-            item=item, name=NameFactory(family="", given="", literal=""), role="author"
-        )
+        empty = Name.objects.bulk_create([Name()])[0]
+        ItemNameFactory(item=item, name=empty, role="author")
 
         assert "author" not in to_csl_json(item)
 
@@ -756,6 +755,8 @@ class TestRefusedRecordStoresNothing:
         "identifier": {"DOI": "not-a-doi", "author": [{"family": "A"}]},
         "date": {"issued": {"date-parts": [[2020, 13]]}},
         "name": {"author": [{"family": "A"}, {"family": "B" * 300}]},
+        "empty name": {"author": [{"family": "A"}, {}]},
+        "name of only a suffix": {"editor": [{"suffix": "Jr."}]},
     }
 
     @staticmethod

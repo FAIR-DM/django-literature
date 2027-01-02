@@ -528,6 +528,20 @@ class Name(models.Model):
             models.Index(fields=["family", "given"], name="name_family_given_idx"),
         ]
 
+    def clean(self) -> None:
+        """Require at least one of ``family``, ``given`` or ``literal``.
+
+        Specified in FS-001.
+        """
+        if not any(part.strip() for part in (self.family, self.given, self.literal)):
+            raise ValidationError(_("A contributor needs a name."))
+        super().clean()
+
+    def save(self, *args, **kwargs):
+        """Validate the name rule before writing, so ``save()`` cannot skip it."""
+        self.clean()
+        return super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         """Return 'family, given' or literal when family/given are empty."""
         if self.family or self.given:
