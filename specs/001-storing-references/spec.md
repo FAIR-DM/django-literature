@@ -101,7 +101,9 @@ Delivered before this spec was written; described from the code in https://githu
 4. **Given** a list of items loaded with their identifiers, dates and credits prefetched, **When** these values are read for every item, **Then** no further query is made.
 5. **Given** a project that mounts the web interface's URLs, **When** `get_absolute_url()` is called, **Then** it is the reference's own page, addressed by primary key. Without those URLs it raises `NoReverseMatch`.
 
-### US-9 — A developer is refused a contributor who has no name
+### US-9 — A developer is refused a contributor who has no name — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-literature/pull/286
 
 Issue: https://github.com/FAIR-DM/django-literature/issues/248
 
