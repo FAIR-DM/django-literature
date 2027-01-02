@@ -107,7 +107,9 @@ Delivered before this spec was written; described from the code in https://githu
 1. **Given** the published mapping page `docs/reference/format-mapping/ris.md`, **When** it is compared with what the mapping tables generate, **Then** the two are the same, and every reference type and every tag row appears on it.
 2. **Given** the page, **When** a developer reads it, **Then** it states how contributor roles depend on the reference type, which date tag wins, how `SN` is resolved, and how a citation key is minted.
 
-### US-8 — A developer finds an entry's keywords, journal abbreviation and database on the item's own fields
+### US-8 — A developer finds an entry's keywords, journal abbreviation and database on the item's own fields — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-literature/pull/292
 
 Issue: https://github.com/FAIR-DM/django-literature/issues/250
 
@@ -120,7 +122,9 @@ Tags whose CSL variable the catalogue stores are mapped to it, as the BibTeX for
 3. **Given** an entry with `DB`, **When** it is imported, **Then** the item's `source` is that value.
 4. **Given** the mapping page, **When** it is read, **Then** it lists these rows.
 
-### US-9 — A developer imports a file written with the original RIS specification's tags
+### US-9 — A developer imports a file written with the original RIS specification's tags — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-literature/pull/292
 
 Issue: https://github.com/FAIR-DM/django-literature/issues/250
 
