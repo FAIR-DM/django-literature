@@ -1058,6 +1058,42 @@ class TestBrowserContributors:
         roles = [row["role"] for row in browser_state(editor_page)["contributors"]]
         assert roles == ["author", "editor", "editor"]
 
+    def test_a_role_a_row_holds_gets_its_own_add_button_after_the_types_own(
+        self, editor_page
+    ):
+        paste(editor_page, FAMILY, "Vaswani, Ashish")
+        editor_page.locator(f"{ROW} [data-editor-role]").first.select_option("director")
+        buttons = editor_page.locator("[data-editor-add-role]")
+        values = buttons.evaluate_all("els => els.map(e => e.dataset.editorAddRole)")
+        assert values == ["author", "editor", "translator", "illustrator", "director"]
+
+    def test_choosing_a_held_roles_button_adds_a_row_at_the_end_of_its_group(
+        self, editor_page
+    ):
+        paste(editor_page, FAMILY, "Vaswani, Ashish; Shazeer, Noam")
+        editor_page.locator(f"{ROW} [data-editor-role]").nth(1).select_option(
+            "director"
+        )
+        editor_page.click('[data-editor-add-role="author"]')
+        editor_page.click('[data-editor-add-role="director"]')
+        roles = [row["role"] for row in browser_state(editor_page)["contributors"]]
+        assert roles == ["author", "author", "director", "director"]
+
+    def test_the_held_roles_button_goes_with_its_last_row(self, editor_page):
+        paste(editor_page, FAMILY, "Vaswani, Ashish")
+        editor_page.locator(f"{ROW} [data-editor-role]").first.select_option("director")
+        held = editor_page.locator('[data-editor-add-role="director"]')
+        expect(held).to_have_count(1)
+        editor_page.locator(f"{ROW} [data-editor-remove-contributor]").first.click()
+        expect(held).to_have_count(0)
+
+    def test_a_role_the_type_credits_keeps_its_button_once_no_row_holds_it(
+        self, editor_page
+    ):
+        expect(
+            editor_page.locator('[data-editor-add-role="translator"]')
+        ).to_have_count(1)
+
     def test_enter_in_the_last_name_starts_the_next_row(self, editor_page):
         editor_page.fill(f"{ROW} {FAMILY}", "Vaswani")
         editor_page.press(f"{ROW} {FAMILY}", "Enter")

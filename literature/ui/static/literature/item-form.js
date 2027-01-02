@@ -767,7 +767,12 @@
           return this.config.typeRoles[this.state.type] || ["author"];
         },
         get roleButtons() {
-          return this.typicalRoles.map((r) => this.config.roles.find((x) => x.value === r)).filter(Boolean);
+          // The type's own roles first, in its order, then any other role a row already holds.
+          const roles = [...this.typicalRoles];
+          for (const row of this.state.contributors) {
+            if (!roles.includes(row.role)) roles.push(row.role);
+          }
+          return roles.map((r) => this.config.roles.find((x) => x.value === r)).filter(Boolean);
         },
         get roleChoices() {
           const typical = new Set(this.typicalRoles);
