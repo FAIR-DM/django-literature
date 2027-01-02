@@ -40,7 +40,8 @@ that fails stores nothing, whether you call it for one record or through `from_c
 
 - `type` is absent or not a known CSL item type,
 - both `citation-key` and `id` are absent or blank,
-- an identifier value fails its format check, such as a malformed DOI.
+- an identifier value fails its format check, such as a malformed DOI,
+- a contributor has none of `family`, `given` or `literal`, such as an empty `{}` name object.
 
 ```python
 from django.core.exceptions import ValidationError

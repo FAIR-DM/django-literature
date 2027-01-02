@@ -180,7 +180,7 @@ class TestSpellingQ:
         assert set(Name.objects.filter(spelling_q(plato))) == {plato}
 
     def test_a_name_with_no_part_at_all_is_spelled_like_nothing(self):
-        empty = NameFactory(family="", given="", literal="")
+        empty = Name.objects.bulk_create([Name()])[0]
         NameFactory(family="Smith", given="J", literal="")
         assert not Name.objects.filter(spelling_q(empty)).exists()
 

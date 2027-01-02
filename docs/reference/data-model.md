@@ -86,6 +86,13 @@ any contributor whose name cannot be split into structured parts. These are hand
 correctly on both import and export.
 :::
 
+A `Name` needs at least one of `family`, `given` or `literal`. `full_clean()` and `save()`
+both raise a `ValidationError` ("A contributor needs a name.") for one with none of them,
+a part of only spaces counting as empty, so `Name.objects.create()` with no parts stores
+nothing. A `Name` with only a `suffix`, a particle or a processor flag is refused too.
+`bulk_create()` runs no validation, so call `full_clean()` yourself when you build names
+in bulk.
+
 ---
 
 ## `ItemName` — Contributor link
