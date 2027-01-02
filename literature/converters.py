@@ -348,10 +348,14 @@ def _import_date_variable(data: dict, item: Any, date_type: str) -> None:
         end_parts = date_parts[1] if len(date_parts) >= 2 else []
 
         begin = parse_date_parts(begin_parts)
-        if end_parts:
-            end = parse_date_parts(end_parts)
-        if (begin is None and begin_parts) or (end is None and end_parts):
+        if begin is None and begin_parts:
+            # The end is not read: a model date has no end without a begin,
+            # and the parts kept here export back exactly as given.
             raw_date_parts_fallback = date_parts
+        elif begin is not None and end_parts:
+            end = parse_date_parts(end_parts)
+            if end is None:
+                raw_date_parts_fallback = date_parts
 
     item_date = ItemDate(
         item=item,
