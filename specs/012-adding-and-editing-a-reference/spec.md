@@ -107,7 +107,9 @@ Delivered before this spec was written; described from the code in https://githu
 8. **Given** Enter pressed in a name box, **When** the row is the last, **Then** a new row in the same role is started; otherwise the next row's name box is focused.
 9. **Given** more than twelve contributors, **When** the form is shown, **Then** the list folds after ten behind "Show all", and a row added or carrying a problem is always shown.
 
-### US-9 — An editor adds another contributor in a role the reference already credits
+### US-9 — An editor adds another contributor in a role the reference already credits — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-literature/pull/291
 
 Issue: https://github.com/FAIR-DM/django-literature/issues/251
 
