@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from playwright.sync_api import expect
 
 from literature.choices import DateType, NameRole
 from literature.models import Item
@@ -136,12 +137,27 @@ def scalar_field_names():
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 
+@pytest.fixture
+def patient_browser(page):
+    """Give every wait in a browser test room for a machine under load.
+
+    Playwright waits 5 seconds for an expected state and 30 for an action. In a
+    whole-suite run on several workers a page can take longer than that to draw a
+    change the test made, so a test that passes alone failed in the parallel run.
+    """
+    expect.set_options(timeout=15_000)
+    page.set_default_timeout(60_000)
+    yield
+    expect.set_options(timeout=5_000)
+
+
 def in_browser(cls):
     """Mark a test class as needing a browser and a live server."""
     marks = (
         pytest.mark.e2e,
         pytest.mark.django_db(transaction=True),
         pytest.mark.usefixtures("chromium_installed"),
+        pytest.mark.usefixtures("patient_browser"),
     )
     for mark in marks:
         cls = mark(cls)
