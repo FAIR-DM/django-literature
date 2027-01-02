@@ -61,7 +61,9 @@ Delivered before this spec was written; described from the code in https://githu
 3. **Given** a date of each form (year, year and month, full date, a span, a span whose ends differ in precision), **When** it is exported and imported again, **Then** it comes back at the same precision.
 4. **Given** a CSL JSON record, **When** it is imported and exported again, **Then** the result is the same record, less the five variables a citation processor assigns.
 
-### US-5 — A developer round-trips a date the package could not read, without losing it
+### US-5 — A developer round-trips a date the package could not read, without losing it — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-literature/pull/288
 
 Issue: https://github.com/FAIR-DM/django-literature/issues/249
 
