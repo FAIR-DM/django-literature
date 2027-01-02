@@ -391,6 +391,34 @@ class TestFromCslJson:
         assert date.begin is None
         assert date.raw_date_parts == unparseable_parts
 
+    def test_an_unreadable_start_with_a_readable_end_keeps_the_parts_as_given(self):
+        date_parts = [["spring"], [1999, 6]]
+
+        item = from_csl_json(
+            {
+                "type": "article-journal",
+                "citation-key": "SpringEnd1999",
+                "issued": {"date-parts": date_parts},
+            }
+        )
+
+        date = ItemDate.objects.get(item=item, date_type=DateType.ISSUED)
+        assert date.begin is None
+        assert date.end is None
+        assert date.raw_date_parts == date_parts
+
+    def test_an_unreadable_start_with_a_readable_end_exports_as_given(self):
+        date_parts = [["spring"], [1999, 6]]
+        item = from_csl_json(
+            {
+                "type": "article-journal",
+                "citation-key": "SpringEnd1999",
+                "issued": {"date-parts": date_parts},
+            }
+        )
+
+        assert to_csl_json(item)["issued"] == {"date-parts": date_parts}
+
     def test_literal_name(self):
         item = from_csl_json(
             {
