@@ -364,7 +364,7 @@ class TestNameModel:
         assert str(name) == "Harvard University"
 
     def test_str_pk_fallback(self):
-        name = NameFactory(family="", given="", literal="")
+        name = Name.objects.bulk_create([Name()])[0]
         assert str(name) == f"Name #{name.pk}"
 
     def test_str_literal_only(self):
@@ -372,6 +372,49 @@ class TestNameModel:
         result = str(name)
         assert len(result) > 0
         assert "World Health Organization" in result
+
+    @pytest.mark.parametrize(
+        "parts",
+        [
+            {},
+            {"family": "   ", "given": "\t", "literal": " "},
+            {"suffix": "Jr.", "dropping_particle": "von", "parse_names": True},
+        ],
+        ids=["no parts", "blank parts", "only particles and flags"],
+    )
+    def test_a_name_with_no_family_given_or_literal_is_refused(self, parts):
+        name = Name(**parts)
+
+        with pytest.raises(ValidationError, match="needs a name"):
+            name.full_clean()
+        with pytest.raises(ValidationError, match="needs a name"):
+            name.save()
+
+        assert not Name.objects.exists()
+
+    @pytest.mark.parametrize("part", ["family", "given", "literal"])
+    def test_any_one_of_family_given_or_literal_is_stored(self, part):
+        name = Name(**{part: "Darwin"})
+
+        name.full_clean()
+        name.save()
+
+        assert Name.objects.get(pk=name.pk) == name
+
+    def test_an_objects_create_cannot_skip_the_rule(self):
+        with pytest.raises(ValidationError):
+            Name.objects.create()
+
+        assert not Name.objects.exists()
+
+    def test_a_stored_name_cannot_be_blanked(self):
+        name = NameFactory(family="Darwin", given="")
+
+        name.family = ""
+
+        with pytest.raises(ValidationError):
+            name.save()
+        assert Name.objects.get(pk=name.pk).family == "Darwin"
 
 
 @pytest.mark.django_db
