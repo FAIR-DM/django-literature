@@ -20,6 +20,15 @@ from literature.validators import (
     validate_url,
 )
 
+__all__ = [
+    "CONFERENCE_TYPES",
+    "FIELD_TABLE",
+    "REFERENCE_TYPE_TABLE",
+    "RISEntry",
+    "RISFormat",
+    "RISParser",
+]
+
 
 @dataclasses.dataclass(frozen=True)
 class RISEntry:
@@ -355,6 +364,19 @@ FIELD_TABLE: dict[str, str] = {
     "ET": "edition",
     "PB": "publisher",
     "CY": "publisher-place",
+    "J2": "container-title-short",
+    "DB": "source",
+}
+
+#: Tags of the original RIS specification, each with the 2011 tag it stands in for
+#: and the CSL variable it then maps to. The 2011 tag wins where an entry carries
+#: both, and the original is kept under ``custom["ris"]``. ``JO`` is left out on
+#: purpose: several producers write the full journal name there, against the
+#: specification. ``A1`` is handled with the contributors.
+ORIGINAL_TAGS: dict[str, tuple[str, str | None]] = {
+    "T1": ("TI", "title"),
+    "N2": ("AB", "abstract"),
+    "JF": ("T2", None),
 }
 
 #: Reference types that are their own container, so ``T2`` names their series rather than a
@@ -482,7 +504,7 @@ def _add_contributors(
 
 
 #: The contributor tags this module reads, in the order their roles are resolved.
-_CONTRIBUTOR_TAGS: tuple[str, ...] = ("AU", "ED", "A2", "A3", "A4")
+_CONTRIBUTOR_TAGS: tuple[str, ...] = ("AU", "A1", "ED", "A2", "A3", "A4")
 
 
 def _contributor_role(tag: str, ref_type: str) -> str | None:
@@ -499,7 +521,7 @@ def _contributor_role(tag: str, ref_type: str) -> str | None:
     Returns:
         The CSL role, or ``None`` where the tag names none on this type.
     """
-    if tag == "AU":
+    if tag in ("AU", "A1"):
         return "editor" if ref_type in _AU_EDITOR_TYPES else "author"
     if tag == "ED":
         return "editor"
@@ -514,6 +536,19 @@ def _contributor_role(tag: str, ref_type: str) -> str | None:
     if tag == "A4":
         return "translator" if ref_type in _A4_TRANSLATOR_TYPES else None
     return None
+
+
+def has_value(raw: RISEntry, tag: str) -> bool:
+    """Return whether ``raw`` carries a non-blank value under ``tag``.
+
+    Args:
+        raw: The entry.
+        tag: A two-character RIS tag.
+
+    Returns:
+        ``True`` when at least one value is not blank.
+    """
+    return any(value.strip() for value in raw.values(tag))
 
 
 def _contributors(raw: RISEntry, ref_type: str) -> dict[str, list[dict[str, Any]]]:
@@ -532,6 +567,8 @@ def _contributors(raw: RISEntry, ref_type: str) -> dict[str, list[dict[str, Any]
     roles: dict[str, list[dict[str, Any]]] = {}
 
     for tag in _CONTRIBUTOR_TAGS:
+        if tag == "A1" and has_value(raw, "AU"):
+            continue
         role = _contributor_role(tag, ref_type)
         if role:
             _add_contributors(roles, role, raw.values(tag))
@@ -774,7 +811,24 @@ def _add_preserved(
 #: Every tag this module resolves whatever the reference type. The type-conditional contributor
 #: tags are absent, since :func:`_consumed_tags` decides those per entry.
 _ALWAYS_CONSUMED_TAGS: frozenset[str] = frozenset(FIELD_TABLE) | frozenset(
-    {"TY", "ID", "T2", "SP", "AU", "ED", "PY", "DA", "Y1", "Y2", "DO", "UR", "SN"}
+    {
+        "TY",
+        "ID",
+        "T2",
+        "SP",
+        "EP",
+        "KW",
+        "AU",
+        "ED",
+        "PY",
+        "DA",
+        "Y1",
+        "Y2",
+        "DO",
+        "UR",
+        "SN",
+    }
+    | set(ORIGINAL_TAGS)
 )
 
 
@@ -796,6 +850,58 @@ def _consumed_tags(ref_type: str) -> frozenset[str]:
     )
 
 
+def superseded_original_tags(raw: RISEntry) -> frozenset[str]:
+    """Return the original tags this entry carries beside their 2011 counterparts.
+
+    Those tags map to nothing, so the unmapped sweep keeps them.
+
+    Args:
+        raw: The entry.
+
+    Returns:
+        The tags to keep under ``custom["ris"]``.
+    """
+    superseded = {
+        original for original, pair in ORIGINAL_TAGS.items() if has_value(raw, pair[0])
+    }
+    if has_value(raw, "AU"):
+        superseded.add("A1")
+    return frozenset(superseded)
+
+
+def joins_pages(raw: RISEntry, ref_type: str) -> bool:
+    """Return whether ``EP`` is consumed into the page range of this entry.
+
+    Args:
+        raw: The entry.
+        ref_type: The entry's ``TY`` value.
+
+    Returns:
+        ``True`` when the entry has ``SP`` and ``EP`` on a type where ``SP`` is
+        a locator.
+    """
+    return (
+        ref_type not in _PAGE_COUNT_TYPES
+        and bool(raw.first("SP"))
+        and bool(raw.first("EP"))
+    )
+
+
+def page_range(raw: RISEntry) -> str:
+    """Return the entry's page, joining ``EP`` to ``SP`` unless ``SP`` is a range.
+
+    Args:
+        raw: The entry, known to carry ``SP`` and ``EP``.
+
+    Returns:
+        ``SP-EP``, or ``SP`` alone when it holds a range or equals ``EP``.
+    """
+    start, end = raw.first("SP"), raw.first("EP")
+    if start == end or re.search("[-\u2013\u2014]", start):
+        return start
+    return f"{start}-{end}"
+
+
 def _unmapped(raw: RISEntry, ref_type: str) -> dict[str, str | list[str]]:
     """Return every tag this entry carries that nothing else maps, so nothing is silently dropped.
 
@@ -814,6 +920,9 @@ def _unmapped(raw: RISEntry, ref_type: str) -> dict[str, str | list[str]]:
     consumed = _consumed_tags(ref_type)
     if ref_type in CONFERENCE_TYPES and not raw.first("T2"):
         consumed |= {"C3"}
+    consumed -= superseded_original_tags(raw)
+    if not joins_pages(raw, ref_type):
+        consumed -= {"EP"}
     preserved: dict[str, str | list[str]] = {}
     seen: set[str] = set()
     for tag, _value in raw.tags:
@@ -945,7 +1054,7 @@ def _first_author_family(raw: RISEntry) -> str | None:
     Returns:
         The family name, or ``None`` when there is no ``AU`` or the first is a literal name.
     """
-    au_values = raw.values("AU")
+    au_values = raw.values("AU") if has_value(raw, "AU") else raw.values("A1")
     if not au_values:
         return None
     family = _name_to_csl(au_values[0]).get("family")
@@ -976,7 +1085,7 @@ def _mint_citation_key(raw: RISEntry, issued: dict[str, Any] | None, index: int)
         date_parts = issued.get("date-parts")
         if date_parts and date_parts[0]:
             year = date_parts[0][0]
-    ti_values = raw.values("TI")
+    ti_values = raw.values("TI") if has_value(raw, "TI") else raw.values("T1")
     word = _first_significant_title_word(ti_values[0]) if ti_values else None
 
     if family and year and word:
@@ -1051,8 +1160,11 @@ def _mapping_document() -> str:
     ]
     lines += [
         "",
-        "`T2`, `C3` and `SP` map to different CSL variables depending on the entry's",
-        "reference type, so they carry no single row above:",
+        "`KW`, `T2`, `C3`, `SP` and `EP` map to a CSL variable by something other",
+        "than the tag alone, so they carry no single row above:",
+        "",
+        "- `KW` is `keyword`. An entry repeats it once per keyword, and the values",
+        "  are joined with a comma and a space, in the file's order.",
         "",
         "- `T2` is `collection-title` on "
         + ", ".join(f"`{t}`" for t in sorted(_BOOK_LIKE_TYPES))
@@ -1065,6 +1177,29 @@ def _mapping_document() -> str:
         + ", ".join(f"`{t}`" for t in sorted(_PAGE_COUNT_TYPES))
         + " — a whole work rather than something with a locator inside a container — and `page` "
         + "everywhere else.",
+        "- `EP` is joined to `SP` as `SP-EP` in `page`, except on "
+        + ", ".join(f"`{t}`" for t in sorted(_PAGE_COUNT_TYPES))
+        + ", and when `SP` already holds a range or equals `EP`. In those cases,",
+        '  and when the entry has no `SP`, `EP` is kept under `custom["ris"]`.',
+        "",
+        "## Original specification tags",
+        "",
+        "The original RIS specification names some tags differently from the 2011",
+        "revision. They are read when the entry has no tag of the 2011 revision for",
+        "the same thing:",
+        "",
+        "| Original tag | Used when the entry has no | CSL variable |",
+        "| --- | --- | --- |",
+        "| `A1` | `AU` | the role `AU` gives on the reference type |",
+        "| `T1` | `TI` | `title` |",
+        "| `JF` | `T2` | the variable `T2` gives on the reference type |",
+        "| `N2` | `AB` | `abstract` |",
+        "",
+        "Where an entry carries both, the 2011 tag is used and the original is kept",
+        'under `custom["ris"]`. A minted citation key uses the first `A1` and the `T1`',
+        "title when there is no `AU` or `TI`. `JO` is not read: several producers",
+        "write the full journal name there,",
+        "against the specification.",
         "",
         "## Contributors",
         "",
@@ -1237,7 +1372,16 @@ class RISFormat(BibFormat):
             if value:
                 result[csl_key] = value
 
-        t2 = raw.first("T2")
+        for original, (modern, variable) in ORIGINAL_TAGS.items():
+            value = raw.first(original)
+            if variable and value and not raw.first(modern):
+                result[variable] = value
+
+        keywords = [k.strip() for k in raw.values("KW") if k.strip()]
+        if keywords:
+            result["keyword"] = ", ".join(keywords)
+
+        t2 = raw.first("T2") or raw.first("JF")
         if t2:
             result[_container_or_collection_variable(ref_type)] = t2
         elif ref_type in CONFERENCE_TYPES and raw.first("C3"):
@@ -1245,7 +1389,9 @@ class RISFormat(BibFormat):
 
         sp = raw.first("SP")
         if sp:
-            result[_page_variable(ref_type)] = sp
+            result[_page_variable(ref_type)] = (
+                page_range(raw) if joins_pages(raw, ref_type) else sp
+            )
 
         result.update(_contributors(raw, ref_type))
 

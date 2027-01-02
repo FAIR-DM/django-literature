@@ -1338,8 +1338,10 @@ class TestUnmappedTagPreservation:
         assert "N1" not in csl["custom"]
 
     def test_several_unmapped_tags_each_land_under_their_own_key(self):
-        csl = RISFormat().to_csl_json(entry(db="Scopus", ad="An address", c7="e12345"))
-        assert csl["custom"]["ris"]["DB"] == "Scopus"
+        csl = RISFormat().to_csl_json(
+            entry(c1="Custom one", ad="An address", c7="e12345")
+        )
+        assert csl["custom"]["ris"]["C1"] == "Custom one"
         assert csl["custom"]["ris"]["AD"] == "An address"
         assert csl["custom"]["ris"]["C7"] == "e12345"
 
@@ -1992,6 +1994,158 @@ class TestUntrustedInput:
             entries = list(RISParser().parse(io.BytesIO(source.encode("utf-8"))))
             assert len(entries) == 1, newline
             assert dict(entries[0].tags)["TI"] == "A title", newline
+
+
+class TestKeywordsAbbreviationAndDatabase:
+    def test_several_kw_values_join_in_file_order(self):
+        csl = RISFormat().to_csl_json(entry(kw=["fossils", "jurassic", "sauropod"]))
+        assert csl["keyword"] == "fossils, jurassic, sauropod"
+
+    def test_kw_is_not_also_kept_under_custom(self):
+        csl = RISFormat().to_csl_json(entry(kw=["fossils", "jurassic"]))
+        assert "ris" not in csl.get("custom", {})
+
+    def test_blank_kw_values_are_left_out(self):
+        csl = RISFormat().to_csl_json(entry(kw=["fossils", "  ", "jurassic"]))
+        assert csl["keyword"] == "fossils, jurassic"
+
+    def test_no_kw_leaves_no_keyword(self):
+        assert "keyword" not in RISFormat().to_csl_json(entry(ti="A title"))
+
+    def test_j2_is_the_short_container_title(self):
+        csl = RISFormat().to_csl_json(entry(j2="J. Vert. Paleontol."))
+        assert csl["container-title-short"] == "J. Vert. Paleontol."
+        assert "ris" not in csl.get("custom", {})
+
+    def test_db_is_the_source(self):
+        csl = RISFormat().to_csl_json(entry(db="Scopus"))
+        assert csl["source"] == "Scopus"
+        assert "ris" not in csl.get("custom", {})
+
+    @pytest.mark.django_db
+    def test_the_stored_item_holds_all_three(self):
+        data = (
+            b"TY  - JOUR\nTI  - A title\nKW  - one\nKW  - two\nJ2  - J. Abbr.\n"
+            b"DB  - EndNote\nER  - \n"
+        )
+        result = RISFormat().import_file(io.BytesIO(data))
+        item = result.created[0].item
+        assert item.keyword == "one, two"
+        assert item.container_title_short == "J. Abbr."
+        assert item.source == "EndNote"
+
+
+class TestOriginalSpecificationTags:
+    def test_a1_authors_are_stored_in_file_order(self):
+        csl = RISFormat().to_csl_json(entry(a1=["Boisvert, C.", "Smith, J."]))
+        assert [n["family"] for n in csl["author"]] == ["Boisvert", "Smith"]
+
+    def test_a1_on_an_edited_type_is_an_editor(self):
+        csl = RISFormat().to_csl_json(entry(ty="EDBOOK", a1=["Boisvert, C."]))
+        assert [n["family"] for n in csl["editor"]] == ["Boisvert"]
+        assert "author" not in csl
+
+    def test_a_key_is_minted_from_the_first_a1(self):
+        csl = RISFormat().to_csl_json(
+            entry(a1=["Boisvert, C.", "Smith, J."], py="2024", t1="Description of it")
+        )
+        assert csl["citation-key"] == "boisvert2024description"
+
+    def test_t1_is_the_title_without_ti(self):
+        csl = RISFormat().to_csl_json(entry(t1="A new specimen"))
+        assert csl["title"] == "A new specimen"
+        assert "ris" not in csl.get("custom", {})
+
+    def test_jf_is_the_container_title_without_t2(self):
+        csl = RISFormat().to_csl_json(entry(jf="Journal of Things"))
+        assert csl["container-title"] == "Journal of Things"
+        assert "ris" not in csl.get("custom", {})
+
+    def test_n2_is_the_abstract_without_ab(self):
+        csl = RISFormat().to_csl_json(entry(n2="A specimen is described."))
+        assert csl["abstract"] == "A specimen is described."
+        assert "ris" not in csl.get("custom", {})
+
+    def test_an_entry_in_the_original_tags_only_has_everything(self):
+        csl = RISFormat().to_csl_json(
+            entry(
+                a1="Boisvert, C.",
+                t1="A new specimen",
+                jf="Journal of Things",
+                n2="Described.",
+                y1="2024///",
+            )
+        )
+        assert csl["author"][0]["family"] == "Boisvert"
+        assert csl["title"] == "A new specimen"
+        assert csl["container-title"] == "Journal of Things"
+        assert csl["abstract"] == "Described."
+        assert csl["citation-key"] == "boisvert2024new"
+
+    @pytest.mark.parametrize(
+        ("modern", "original", "key", "csl_variable"),
+        [
+            ("ti", "t1", "T1", "title"),
+            ("t2", "jf", "JF", "container-title"),
+            ("ab", "n2", "N2", "abstract"),
+        ],
+    )
+    def test_the_2011_tag_wins_and_the_original_is_kept(
+        self, modern, original, key, csl_variable
+    ):
+        csl = RISFormat().to_csl_json(
+            entry(**{modern: "Modern value", original: "Original value"})
+        )
+        assert csl[csl_variable] == "Modern value"
+        assert csl["custom"]["ris"][key] == "Original value"
+
+    def test_au_wins_over_a1_and_a1_is_kept(self):
+        csl = RISFormat().to_csl_json(
+            entry(au="Boisvert, C.", a1=["Smith, J.", "Jones, K."])
+        )
+        assert [n["family"] for n in csl["author"]] == ["Boisvert"]
+        assert csl["custom"]["ris"]["A1"] == ["Smith, J.", "Jones, K."]
+
+    def test_a_blank_2011_tag_does_not_hide_the_original(self):
+        csl = RISFormat().to_csl_json(entry(ti="  ", t1="A new specimen"))
+        assert csl["title"] == "A new specimen"
+
+
+class TestEndPageJoinedToStartPage:
+    def test_sp_and_ep_join_as_a_range(self):
+        csl = RISFormat().to_csl_json(entry(sp="549", ep="565"))
+        assert csl["page"] == "549-565"
+        assert "ris" not in csl.get("custom", {})
+
+    def test_a_range_already_in_sp_is_kept(self):
+        csl = RISFormat().to_csl_json(entry(sp="549-565", ep="565"))
+        assert csl["page"] == "549-565"
+
+    def test_equal_pages_stay_a_single_page(self):
+        assert RISFormat().to_csl_json(entry(sp="549", ep="549"))["page"] == "549"
+
+    @pytest.mark.parametrize("ref_type", ["BOOK", "EBOOK", "EDBOOK", "THES"])
+    def test_a_page_count_type_does_not_join(self, ref_type):
+        csl = RISFormat().to_csl_json(entry(ty=ref_type, sp="312", ep="320"))
+        assert csl["number-of-pages"] == "312"
+
+    def test_ep_without_sp_is_kept_aside(self):
+        csl = RISFormat().to_csl_json(entry(ep="565"))
+        assert "page" not in csl
+        assert csl["custom"]["ris"]["EP"] == "565"
+
+    @pytest.mark.django_db
+    def test_mendeley_and_endnote_give_the_same_pages(self):
+        def pages(name):
+            with fixture(f"genuine/{name}") as handle:
+                result = RISFormat().import_file(handle)
+            return {c.item.title: c.item.page for c in result.created}
+
+        mendeley = pages("mendeley.ris")
+        endnote = pages("endnote.ris")
+        shared = [t for t in mendeley if endnote.get(t)]
+        assert shared
+        assert {t: mendeley[t] for t in shared} == {t: endnote[t] for t in shared}
 
 
 class TestPublishedMapping:
